@@ -67,20 +67,52 @@ public sealed class Game
         _walk = new WalkEngine(State, settings, random, Behaviours, CreateContext, _phenomena);
     }
 
+    private const int UndoDepth = 20;
+    private readonly List<GameState> _undo = [];
+
+    /// <summary>Runs <paramref name="action"/>; when it succeeds, the state from before it ran becomes an undo snapshot.</summary>
+    private ActionResult Undoable(Func<ActionResult> action)
+    {
+        var before = State.Clone();
+        var result = action();
+        if (result.Ok)
+        {
+            _undo.Add(before);
+            if (_undo.Count > UndoDepth) _undo.RemoveAt(0);
+        }
+        return result;
+    }
+
+    /// <summary>Null when <see cref="Undo"/> is allowed.</summary>
+    public string? UndoBlockedReason => _undo.Count == 0 ? "Nothing to undo" : null;
+
+    /// <summary>Restores the state from before the last successful action.</summary>
+    public ActionResult Undo()
+    {
+        if (UndoBlockedReason is { } blocked) return ActionResult.Refused(blocked);
+        var snapshot = _undo[^1];
+        _undo.RemoveAt(_undo.Count - 1);
+        State.RestoreFrom(snapshot);
+        return new ActionResult(true, null, [new UndoPerformed()]);
+    }
+
     public ActionResult Start() => _walk.Start();
 
     /// <summary>Sets Pending = ChoosingWalkTarget.</summary>
-    public ActionResult BeginWalk() => _walk.BeginWalk();
+    public ActionResult BeginWalk() => Undoable(_walk.BeginWalk);
 
-    public ActionResult CancelWalk() => _walk.CancelWalk();
+    public ActionResult CancelWalk() => Undoable(_walk.CancelWalk);
 
-    public ActionResult WalkTo(Coord target) => _walk.WalkTo(target);
+    public ActionResult WalkTo(Coord target) => Undoable(() => _walk.WalkTo(target));
 
     /// <summary>Null when <see cref="BeginWalk"/> is allowed.</summary>
     public string? WalkBlockedReason => _walk.WalkBlockedReason;
 
     /// <summary>Manual counter adjustment for any card on the map; negative totals are allowed.</summary>
-    public ActionResult AdjustCounter(string cardId, int delta)
+    public ActionResult AdjustCounter(string cardId, int delta) =>
+        delta == 0 ? AdjustCounterCore(cardId, delta) : Undoable(() => AdjustCounterCore(cardId, delta));
+
+    private ActionResult AdjustCounterCore(string cardId, int delta)
     {
         if (State.Pending is not null) return ActionResult.Refused("Finish the current step first");
         var card = State.Cells.SelectMany(kv => kv.Value).FirstOrDefault(c => c.Id == cardId);
@@ -113,7 +145,9 @@ public sealed class Game
     /// Runs every behaviour's OnChaos for every active card. A card is "automated" when its hooks emitted
     /// an event or set a Pending; otherwise the UI is told to zoom the card so the players can read it.
     /// </summary>
-    public ActionResult RollChaos()
+    public ActionResult RollChaos() => Undoable(RollChaosCore);
+
+    private ActionResult RollChaosCore()
     {
         var blocked = ChaosBlockedReason;
         if (blocked is not null) return ActionResult.Refused(blocked);
@@ -132,7 +166,9 @@ public sealed class Game
     }
 
     /// <summary>Resolves the current Pending choice; each Pending type accepts its own ids.</summary>
-    public ActionResult Choose(string choiceId)
+    public ActionResult Choose(string choiceId) => Undoable(() => ChooseCore(choiceId));
+
+    private ActionResult ChooseCore(string choiceId)
     {
         const string invalid = "That isn't one of the choices";
         return State.Pending switch
@@ -174,7 +210,9 @@ public sealed class Game
         : null;
 
     /// <summary>Advances to the next player (or the extra-turn override) and runs upkeep for every active card.</summary>
-    public ActionResult NextTurn()
+    public ActionResult NextTurn() => Undoable(NextTurnCore);
+
+    private ActionResult NextTurnCore()
     {
         if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
         var turns = State.Turns!;
@@ -187,30 +225,38 @@ public sealed class Game
     }
 
     /// <summary>Gives <paramref name="player"/> (default: the current active player) the next turn.</summary>
-    public ActionResult ExtraTurn(string? player = null)
+    public ActionResult ExtraTurn(string? player = null) => Undoable(() => ExtraTurnCore(player));
+
+    private ActionResult ExtraTurnCore(string? player)
     {
         if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
         var turns = State.Turns!;
-        player ??= turns.Active;
+        player = player?.Trim() ?? turns.Active;
         if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
         turns.SetOverride(player);
         return new ActionResult(true, null, []);
     }
 
     /// <summary>Makes <paramref name="player"/> active without running upkeep.</summary>
-    public ActionResult SetActivePlayer(string player)
+    public ActionResult SetActivePlayer(string player) => Undoable(() => SetActivePlayerCore(player));
+
+    private ActionResult SetActivePlayerCore(string player)
     {
         if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
         var turns = State.Turns!;
+        player = player?.Trim() ?? "";
         if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
         turns.SetActive(player);
         return new ActionResult(true, null, []);
     }
 
-    public ActionResult RemovePlayer(string player)
+    public ActionResult RemovePlayer(string player) => Undoable(() => RemovePlayerCore(player));
+
+    private ActionResult RemovePlayerCore(string player)
     {
         if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
         var turns = State.Turns!;
+        player = player?.Trim() ?? "";
         if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
         if (turns.Players.Count == 1) return ActionResult.Refused("Can't remove the last player");
         turns.Remove(player);

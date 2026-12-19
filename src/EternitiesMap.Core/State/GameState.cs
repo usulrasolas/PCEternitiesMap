@@ -77,6 +77,24 @@ public sealed class GameState
     internal void AddPersistent(CardDef card) => _persistent.Add(card);
     internal bool RemovePersistent(CardDef card) => _persistent.Remove(card);
 
+    /// <summary>Overwrites every field with a deep copy of <paramref name="snapshot"/>, keeping this instance (and its Deck instance) alive for the engines.</summary>
+    internal void RestoreFrom(GameState snapshot)
+    {
+        var c = snapshot.Clone();
+        Deck.RestoreFrom(c.Deck);
+        _map.Clear();
+        foreach (var (k, v) in c._map) _map[k] = v;
+        _counters.Clear();
+        foreach (var (k, v) in c._counters) _counters[k] = v;
+        _pool.Clear();
+        _pool.AddRange(c._pool);
+        _persistent.Clear();
+        _persistent.AddRange(c._persistent);
+        Pending = c.Pending;
+        Turns = c.Turns;
+        Walk = c.Walk;
+    }
+
     public GameState Clone()
     {
         var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns?.Clone(), Walk = Walk };

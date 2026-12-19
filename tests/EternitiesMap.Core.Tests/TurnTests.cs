@@ -1,4 +1,6 @@
+using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Events;
+using EternitiesMap.Core.State;
 using EternitiesMap.Core.Tests.TestSupport;
 using static EternitiesMap.Core.Tests.TestSupport.TestCards;
 
@@ -191,12 +193,40 @@ public class TurnTests
         Assert.Equal("Ann", Active(game));
     }
 
+    private sealed class UpkeepWalk : global::EternitiesMap.Core.Behaviours.IBehaviour
+    {
+        public void OnUpkeep(global::EternitiesMap.Core.Behaviours.IBehaviourContext ctx, CardDef self) => ctx.RequestPlaneswalk();
+    }
+
     [Fact]
     public void NextTurn_UpkeepSettingPending_StillOk()
     {
-        var game = Started(Names, upkeep: true);
+        var registry = global::EternitiesMap.Core.Behaviours.BehaviourRegistry.CreateDefault();
+        registry.Register("testUpkeepWalk", _ => new UpkeepWalk());
+        var cards = Enumerable.Range(1, 12).Select(i => Plane($"p{i}", null, B("testUpkeepWalk"))).ToList();
+        var game = new Game(cards, new GameSettings(), new Randomness.SystemRandom(1), registry, new NoPackSettings(), Names);
+        Assert.True(game.Start().Ok);
+
         var r = game.NextTurn();
         Assert.True(r.Ok);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+    }
+
+    private sealed class NoPackSettings : Settings.IPackSettings
+    {
+        public string? Get(string packId, string settingId) => null;
+    }
+
+    [Fact]
+    public void PlayerNames_AreTrimmedBeforeLookup()
+    {
+        var game = Started(Names);
+        Assert.True(game.ExtraTurn(" Cy ").Ok);
+        Assert.Equal("Cy", game.State.Turns!.NextOverride);
+        Assert.True(game.SetActivePlayer(" Bo ").Ok);
+        Assert.Equal("Bo", Active(game));
+        Assert.True(game.RemovePlayer(" Cy ").Ok);
+        Assert.Equal(["Ann", "Bo"], game.State.Turns.Players);
     }
 
     [Fact]

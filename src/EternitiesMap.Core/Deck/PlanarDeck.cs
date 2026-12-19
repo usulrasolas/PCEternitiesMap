@@ -53,5 +53,11 @@ public sealed class PlanarDeck
         }
     }
 
+    internal void RestoreFrom(PlanarDeck other)
+    {
+        _cards.Clear();
+        _cards.AddRange(other._cards);
+    }
+
     public PlanarDeck Clone() => new(_cards);
 }
