@@ -1,3 +1,4 @@
+using EternitiesMap.Core.Behaviours.Builtin;
 using EternitiesMap.Core.Cards;
 
 namespace EternitiesMap.Core.Behaviours;
@@ -6,8 +7,19 @@ public sealed class BehaviourRegistry
 {
     private readonly Dictionary<string, Func<BehaviourParams, IBehaviour>> _factories = [];
 
-    /// <summary>Registers nothing yet; Tasks 7–9 add the built-in types.</summary>
-    public static BehaviourRegistry CreateDefault() => new();
+    /// <summary>Registry with the built-in behaviour types.</summary>
+    public static BehaviourRegistry CreateDefault()
+    {
+        var r = new BehaviourRegistry();
+        r.Register("counterOnChaos", p => new CounterOnChaos(p));
+        r.Register("counterOnUpkeep", p => new CounterOnUpkeep(p));
+        r.Register("counterOnEnter", p => new CounterOnEnter(p));
+        r.Register("thresholdPlaneswalk", p => new ThresholdPlaneswalk(p));
+        r.Register("onLeaveReset", p => new OnLeaveReset(p));
+        r.Register("onLeaveReminder", p => new OnLeaveReminder(p));
+        r.Register("chaosReminder", p => new ChaosReminder(p));
+        return r;
+    }
 
     public void Register(string type, Func<BehaviourParams, IBehaviour> factory) => _factories[type] = factory;
 
@@ -22,7 +34,13 @@ public sealed class BehaviourRegistry
             return false;
         }
         var p = new BehaviourParams(def.Type, def.Params);
-        var created = factory(p);
+        IBehaviour created;
+        try { created = factory(p); }
+        catch (Exception ex)
+        {
+            error = $"Behaviour \"{def.Type}\": {ex.Message}";
+            return false;
+        }
         if (p.Errors.Count > 0)
         {
             error = p.Errors[0];

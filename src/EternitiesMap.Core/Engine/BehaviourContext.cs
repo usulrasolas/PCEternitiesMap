@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Events;
@@ -8,7 +9,7 @@ using EternitiesMap.Core.State;
 namespace EternitiesMap.Core.Engine;
 
 /// <summary>Behaviour context for one action in progress; <paramref name="events"/> is that action's event list.</summary>
-internal sealed class BehaviourContext(
+internal sealed partial class BehaviourContext(
     GameState state,
     List<GameEvent> events,
     IPackSettings packSettings,
@@ -45,11 +46,17 @@ internal sealed class BehaviourContext(
 
     public void SetPending(Pending pending) => state.Pending = pending;
 
-    public string Format(string template, CardDef card) => template
-        .Replace("{card}", card.Name)
-        .Replace("{counters}", state.GetCounters(card).ToString(CultureInfo.InvariantCulture))
-        .Replace("{counterName}", card.CounterName ?? "counters")
-        .Replace("{player}", activePlayer ?? "the active player");
+    public string Format(string template, CardDef card) =>
+        Placeholder().Replace(template, m => m.Value switch
+        {
+            "{card}" => card.Name,
+            "{counters}" => state.GetCounters(card).ToString(CultureInfo.InvariantCulture),
+            "{counterName}" => card.CounterName ?? "counters",
+            _ => activePlayer ?? "the active player",
+        });
+
+    [GeneratedRegex(@"\{(card|counters|counterName|player)\}")]
+    private static partial Regex Placeholder();
 
     public bool Setting(CardDef card, string valueOrRef) => Resolve(card, valueOrRef) switch
     {
@@ -63,6 +70,7 @@ internal sealed class BehaviourContext(
     public void RequestPlaneswalk()
     {
         var (targets, hellride) = WalkEngine.ComputeTargets(state);
+        if (targets.Count == 0 && hellride.Count == 0) return;
         state.Pending = new ChoosingWalkTarget(targets, hellride);
     }
 

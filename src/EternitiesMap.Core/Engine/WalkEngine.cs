@@ -1,3 +1,4 @@
+using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Events;
 using EternitiesMap.Core.Geometry;
@@ -7,7 +8,12 @@ using EternitiesMap.Core.State;
 namespace EternitiesMap.Core.Engine;
 
 /// <summary>Start, walking, hellriding, filling and culling.</summary>
-internal sealed class WalkEngine(GameState state, GameSettings settings, IRandom random)
+internal sealed class WalkEngine(
+    GameState state,
+    GameSettings settings,
+    IRandom random,
+    IReadOnlyDictionary<string, IReadOnlyList<IBehaviour>> behaviours,
+    Func<List<GameEvent>, BehaviourContext> createContext)
 {
     private const int VisibleDistance = 3;
 
@@ -109,17 +115,30 @@ internal sealed class WalkEngine(GameState state, GameSettings settings, IRandom
         // 7. persistent phenomena end
         foreach (var p in state.PersistentPhenomena.ToList()) state.RemovePersistent(p);
 
-        // 8. enter hooks
+        // 8. enter hooks (Pending is cleared first so a hook may request a planeswalk)
+        state.Pending = null;
         OnEnterPlanes(events);
 
         // 9. done
-        state.Pending = null;
         events.Add(new Planeswalked([.. state.Active], hellride));
     }
 
-    // Task 7: behaviour leave/enter hooks.
-    private void OnLeavePlanes(List<GameEvent> events) { }
-    private void OnEnterPlanes(List<GameEvent> events) { }
+    private void OnLeavePlanes(List<GameEvent> events)
+    {
+        var ctx = createContext(events);
+        foreach (var card in state.Active.ToList())
+            foreach (var b in BehavioursOf(card)) b.OnLeaveActive(ctx, card);
+    }
+
+    private void OnEnterPlanes(List<GameEvent> events)
+    {
+        var ctx = createContext(events);
+        foreach (var card in state.Active.ToList())
+            foreach (var b in BehavioursOf(card)) b.OnEnterActive(ctx, card);
+    }
+
+    private IReadOnlyList<IBehaviour> BehavioursOf(CardDef card) =>
+        behaviours.TryGetValue(card.Id, out var list) ? list : [];
 
     /// <summary>Orthogonal occupied cells to walk to, and empty diagonals to hellride into (needs a card in the deck).</summary>
     internal static (IReadOnlyList<Coord> Targets, IReadOnlyList<Coord> Hellride) ComputeTargets(GameState state)

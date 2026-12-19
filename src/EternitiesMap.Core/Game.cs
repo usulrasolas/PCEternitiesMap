@@ -37,6 +37,8 @@ public sealed class Game
         var built = new Dictionary<string, IReadOnlyList<IBehaviour>>();
         foreach (var card in cards)
         {
+            if (built.ContainsKey(card.Id))
+                throw new ArgumentException($"Duplicate card id \"{card.Id}\".", nameof(cards));
             var list = new List<IBehaviour>();
             foreach (var def in card.Behaviours)
             {
@@ -59,7 +61,7 @@ public sealed class Game
 
         State = new GameState(new PlanarDeck(deckCards));
         foreach (var p in pool) State.AddToPool(p);
-        _walk = new WalkEngine(State, settings, random);
+        _walk = new WalkEngine(State, settings, random, Behaviours, CreateContext);
     }
 
     public ActionResult Start() => _walk.Start();
@@ -81,16 +83,50 @@ public sealed class Game
         var card = State.Cells.SelectMany(kv => kv.Value).FirstOrDefault(c => c.Id == cardId);
         if (card is null) return ActionResult.Refused("That card isn't on the map");
 
-        var from = State.GetCounters(card);
-        var to = from + delta;
-        State.SetCounters(card, to);
-        // Task 7: call the card behaviours' OnCounterChanged hook here.
-        return new ActionResult(true, null, [new CountersChanged(card, from, to)]);
+        if (delta == 0) return new ActionResult(true, null, []);
+
+        var events = new List<GameEvent>();
+        CreateContext(events).SetCounters(card, State.GetCounters(card) + delta);
+        return new ActionResult(true, null, events);
     }
 
     /// <summary>Behaviour context writing into <paramref name="events"/>; the active player is null until the tracker exists.</summary>
     internal BehaviourContext CreateContext(List<GameEvent> events) =>
         new(State, events, _packSettings, Behaviours, null);
+
+    /// <summary>Null when <see cref="RollChaos"/> is allowed.</summary>
+    public string? ChaosBlockedReason
+    {
+        get
+        {
+            if (State.Pending is not null) return "Finish the current step first";
+            if (State.Active.Count == 0) return "The game has not started";
+            var needed = State.Active.Max(c => Behaviours[c.Id].Select(b => b.RequiredDeckCards).DefaultIfEmpty(0).Max());
+            return needed > State.Deck.Count ? "The planar deck has too few cards for this chaos ability" : null;
+        }
+    }
+
+    /// <summary>
+    /// Runs every behaviour's OnChaos for every active card. A card is "automated" when its hooks emitted
+    /// an event or set a Pending; otherwise the UI is told to zoom the card so the players can read it.
+    /// </summary>
+    public ActionResult RollChaos()
+    {
+        var blocked = ChaosBlockedReason;
+        if (blocked is not null) return ActionResult.Refused(blocked);
+
+        var events = new List<GameEvent>();
+        var ctx = CreateContext(events);
+        foreach (var card in State.Active.ToList())
+        {
+            var before = events.Count;
+            var pendingBefore = State.Pending;
+            foreach (var b in Behaviours[card.Id]) b.OnChaos(ctx, card);
+            var automated = events.Count > before || !ReferenceEquals(State.Pending, pendingBefore);
+            events.Add(new ChaosRolled(card, automated));
+        }
+        return new ActionResult(true, null, events);
+    }
 
     public GameState State { get; }
 }
