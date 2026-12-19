@@ -47,7 +47,7 @@ internal sealed class WalkEngine(GameState state, GameSettings settings, IRandom
         get
         {
             if (state.Pending is not null) return "Finish the current step first";
-            var (targets, hellride) = ComputeTargets();
+            var (targets, hellride) = ComputeTargets(state);
             return targets.Count == 0 && hellride.Count == 0 ? "No plane can be reached" : null;
         }
     }
@@ -56,7 +56,7 @@ internal sealed class WalkEngine(GameState state, GameSettings settings, IRandom
     {
         var blocked = WalkBlockedReason;
         if (blocked is not null) return ActionResult.Refused(blocked);
-        var (targets, hellride) = ComputeTargets();
+        var (targets, hellride) = ComputeTargets(state);
         state.Pending = new ChoosingWalkTarget(targets, hellride);
         return new ActionResult(true, null, []);
     }
@@ -121,7 +121,8 @@ internal sealed class WalkEngine(GameState state, GameSettings settings, IRandom
     private void OnLeavePlanes(List<GameEvent> events) { }
     private void OnEnterPlanes(List<GameEvent> events) { }
 
-    private (IReadOnlyList<Coord> Targets, IReadOnlyList<Coord> Hellride) ComputeTargets()
+    /// <summary>Orthogonal occupied cells to walk to, and empty diagonals to hellride into (needs a card in the deck).</summary>
+    internal static (IReadOnlyList<Coord> Targets, IReadOnlyList<Coord> Hellride) ComputeTargets(GameState state)
     {
         var targets = Coord.Orthogonals.Where(c => state.CellOrNull(c) is not null).ToList();
         var hellride = state.Deck.Count > 0

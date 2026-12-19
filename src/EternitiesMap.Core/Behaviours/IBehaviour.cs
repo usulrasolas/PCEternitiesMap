@@ -1,0 +1,20 @@
+using EternitiesMap.Core.Cards;
+
+namespace EternitiesMap.Core.Behaviours;
+
+public interface IBehaviour
+{
+    /// <summary>Deck cards the behaviour needs; used for chaos refusal and phenomenon eligibility.</summary>
+    int RequiredDeckCards => 0;
+
+    void OnChaos(IBehaviourContext ctx, CardDef self) { }
+    void OnUpkeep(IBehaviourContext ctx, CardDef self) { }
+    void OnEnterActive(IBehaviourContext ctx, CardDef self) { }
+    void OnLeaveActive(IBehaviourContext ctx, CardDef self) { }
+    void OnCounterChanged(IBehaviourContext ctx, CardDef self, int from, int to) { }
+
+    /// <summary>Returns true when the behaviour set its own Pending.</summary>
+    bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self) => false;
+
+    bool PersistsUntilPlaneswalk => false;
+}

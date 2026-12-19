@@ -18,6 +18,7 @@ public sealed class Game
     private readonly IPackSettings _packSettings;
     private readonly IReadOnlyList<string> _players;
     private readonly WalkEngine _walk;
+    internal IReadOnlyDictionary<string, IReadOnlyList<IBehaviour>> Behaviours { get; }
 
     public Game(IReadOnlyList<CardDef> cards, GameSettings settings, IRandom random,
                 BehaviourRegistry registry, IPackSettings packSettings, IReadOnlyList<string>? players = null)
@@ -32,6 +33,20 @@ public sealed class Game
         _registry = registry;
         _packSettings = packSettings;
         _players = players is null ? [] : [.. players];
+
+        var built = new Dictionary<string, IReadOnlyList<IBehaviour>>();
+        foreach (var card in cards)
+        {
+            var list = new List<IBehaviour>();
+            foreach (var def in card.Behaviours)
+            {
+                if (!registry.TryCreate(def, out var behaviour, out var error))
+                    throw new ArgumentException($"Card \"{card.Id}\": {error}", nameof(cards));
+                list.Add(behaviour!);
+            }
+            built[card.Id] = list;
+        }
+        Behaviours = built;
 
         var deckCards = new List<CardDef>();
         var pool = new List<CardDef>();
@@ -72,6 +87,10 @@ public sealed class Game
         // Task 7: call the card behaviours' OnCounterChanged hook here.
         return new ActionResult(true, null, [new CountersChanged(card, from, to)]);
     }
+
+    /// <summary>Behaviour context writing into <paramref name="events"/>; the active player is null until the tracker exists.</summary>
+    internal BehaviourContext CreateContext(List<GameEvent> events) =>
+        new(State, events, _packSettings, Behaviours, null);
 
     public GameState State { get; }
 }
