@@ -101,7 +101,7 @@ record CardDef(string Id /* "pca:aretopolis" */, string Name, CardKind Kind /* P
 
 class GameState {
   List<CardDef> Deck;                                   // index 0 = top
-  List<CardDef> PhenomenonPool;                         // Classic mode only (§6.4)
+  List<CardDef> PhenomenonPool;                         // Classic mode only (§6.3)
   Dictionary<Coord, List<PlacedCard>> Map;              // usually 1 card per cell; 2 after Spatial Merging
   Dictionary<string, int> Counters;                     // by card id; survives per settings
   List<CardDef> PersistentPhenomena;                    // shown until next planeswalk
@@ -115,7 +115,7 @@ All randomness goes through an injected `IRandom` so tests can seed it.
 
 **Shuffle** is Fisher–Yates: for `i = n−1 … 1`, swap `deck[i]` with `deck[j]`, `j` uniform in `[0, i]`. Proof of uniformity: position `n−1` receives each of the `n` cards with probability `1/n`; conditional on that, the remaining `n−1` positions are filled by the same procedure on `n−1` cards; by induction every one of the `n!` orderings has probability `1/n · 1/(n−1) · … · 1 = 1/n!`.
 
-### 6.4 Phenomena (owner decision: both models, setting)
+### 6.3 Phenomena (owner decision: both models, setting)
 
 Global setting **Phenomena**: `Off` / `Classic (random chance)` (default) / `Official (in the deck)`.
 
@@ -123,7 +123,7 @@ Global setting **Phenomena**: `Off` / `Classic (random chance)` (default) / `Off
 - **Official** = phenomena are shuffled into the planar deck; the chance sliders are hidden. Per the *Eternities Map* article (builder to verify the exact wording at https://magic.wizards.com/en/articles/archive/feature/eternities-map-2010-07-19-0): a phenomenon drawn for the cell being walked into (hellride) is encountered and resolved, goes to the bottom of the deck, and a plane is drawn for that cell; a phenomenon drawn to fill any other cell goes to the bottom and is replaced. Finite-mode culling never sees phenomena because they're never left on the map.
 - Persistent phenomena (`persistUntilPlaneswalk`) behave the same in both modes.
 
-### 6.3 Actions and events
+### 6.4 Actions and events
 
 The UI never mutates state. It calls actions on a `Game` object:
 
@@ -194,7 +194,7 @@ Every pending state that the player can back out of has a visible Cancel. 1.x's 
 
 Rules:
 - Card ids are unique within a pack; globally a card is `packId:cardId`.
-- `settings` (optional, top level): card-specific settings a pack declares, e.g. `{ "id": "aretopolisMax", "label": "Maximum scroll counters on Aretopolis", "type": "int", "default": 10, "min": 1, "max": 99 }` or `type: "bool"`. The start menu generates controls from them under the pack's entry; behaviours reference them as `"setting:<id>"` (resolved within the same pack). This keeps card names out of C# and lets mods add settings. (Builder-check item, my call.) The 1.x Aretopolis max/reset and Naar Isle reset settings move into the `pca` pack this way; only card-independent settings (finite mode, distance reset, pre-translate reset, reset on return, phenomenon mode and chances §6.4) remain global.
+- `settings` (optional, top level): card-specific settings a pack declares, e.g. `{ "id": "aretopolisMax", "label": "Maximum scroll counters on Aretopolis", "type": "int", "default": 10, "min": 1, "max": 99 }` or `type: "bool"`. The start menu generates controls from them under the pack's entry; behaviours reference them as `"setting:<id>"` (resolved within the same pack). This keeps card names out of C# and lets mods add settings. (Builder-check item, my call.) The 1.x Aretopolis max/reset and Naar Isle reset settings move into the `pca` pack this way; only card-independent settings (finite mode, distance reset, pre-translate reset, reset on return, phenomenon mode and chances §6.3) remain global.
 - `image` and/or `scryfallId` — at least one required.
 - `requiresOption`: card is included only if that pack option is on. Replaces 1.x's hard-coded ExpPC2019ixgame/throne/workshop/commander toggles.
 - `status: "unsupported"` excludes a card (used for the not-yet-implemented cards so they stay in the data).
@@ -298,7 +298,7 @@ Found while reading the code; the new engine's tests cover each.
 - **Extra turn**: the chosen player (default current) takes the next turn; then order resumes from them.
 - **Set active player**: tap a name → becomes active (no upkeep fired; it's a correction).
 - **Remove player**: removes from order; if it was their turn, the next player becomes active.
-- **Undo** (§6.3) reverses any of these.
+- **Undo** (§6.4) reverses any of these.
 
 ## 14. Platforms, build and release
 
