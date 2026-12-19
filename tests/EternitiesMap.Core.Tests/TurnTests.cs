@@ -1,0 +1,245 @@
+using EternitiesMap.Core.Events;
+using EternitiesMap.Core.Tests.TestSupport;
+using static EternitiesMap.Core.Tests.TestSupport.TestCards;
+
+namespace EternitiesMap.Core.Tests;
+
+public class TurnTests
+{
+    private static readonly string[] Names = ["Ann", "Bo", "Cy"];
+
+    private static Game Started(IReadOnlyList<string>? players, bool upkeep = false)
+    {
+        var up = B("counterOnUpkeep", ("amount", "1"), ("message", "{player}: {card} now {counters}"));
+        var cards = Enumerable.Range(1, 12).Select(i => upkeep ? Plane($"p{i}", "c", up) : Plane($"p{i}"));
+        var game = GameFactory.Create(cards, null, new Randomness.SystemRandom(1), players);
+        Assert.True(game.Start().Ok);
+        return game;
+    }
+
+    private static string Active(Game g) => g.State.Turns!.Active;
+
+    [Fact]
+    public void NextTurn_CyclesInOrder_WrapsAround()
+    {
+        var game = Started(Names);
+        Assert.Equal("Ann", Active(game));
+        var seen = new List<string>();
+        for (var i = 0; i < 4; i++)
+        {
+            var r = game.NextTurn();
+            Assert.True(r.Ok);
+            var e = r.Events.OfType<TurnAdvanced>().Single();
+            Assert.False(e.Extra);
+            seen.Add(e.Player);
+            Assert.Equal(e.Player, Active(game));
+        }
+        Assert.Equal(["Bo", "Cy", "Ann", "Bo"], seen);
+    }
+
+    [Fact]
+    public void NextTurn_FiresUpkeep_OnAllActiveCards()
+    {
+        var game = Started(Names, upkeep: true);
+        var a = game.State.Active.Single();
+        var r = game.NextTurn();
+        Assert.Equal(1, game.State.GetCounters(a));
+        var rem = r.Events.OfType<Reminder>().Single();
+        Assert.Contains("Bo", rem.Text);
+        game.NextTurn();
+        Assert.Equal(2, game.State.GetCounters(a));
+    }
+
+    [Fact]
+    public void NextTurn_FiresUpkeep_ForBothMergedCards()
+    {
+        var up = B("counterOnUpkeep", ("amount", "1"));
+        var cards = Enumerable.Range(1, 12).Select(i => Plane($"u{i}", "c", up));
+        var game = GameFactory.Create(cards, null, new Randomness.SystemRandom(1), Names);
+        Assert.True(game.Start().Ok);
+        var first = game.State.Active.Single();
+        var second = game.State.Map[new Core.Geometry.Coord(1, 0)][0];
+        game.State.AddToCell(Core.Geometry.Coord.Origin, second);
+        Assert.Equal(2, game.State.Active.Count);
+        game.NextTurn();
+        Assert.Equal(1, game.State.GetCounters(first));
+        Assert.Equal(1, game.State.GetCounters(second));
+    }
+
+    [Fact]
+    public void ExtraTurn_SamePlayerAgain_ThenOrderResumesFromThem()
+    {
+        var game = Started(Names);
+        Assert.True(game.ExtraTurn().Ok);
+        Assert.Equal("Ann", game.State.Turns!.NextOverride);
+        var r = game.NextTurn();
+        Assert.True(r.Events.OfType<TurnAdvanced>().Single().Extra);
+        Assert.Equal("Ann", Active(game));
+        Assert.Null(game.State.Turns.NextOverride);
+        game.NextTurn();
+        Assert.Equal("Bo", Active(game));
+    }
+
+    [Fact]
+    public void ExtraTurn_OtherPlayer_ThenOrderResumesFromThem()
+    {
+        var game = Started(Names);
+        Assert.True(game.ExtraTurn("Cy").Ok);
+        Assert.True(game.NextTurn().Events.OfType<TurnAdvanced>().Single().Extra);
+        Assert.Equal("Cy", Active(game));
+        game.NextTurn();
+        Assert.Equal("Ann", Active(game));
+    }
+
+    [Fact]
+    public void ExtraTurn_UnknownPlayer_Refused()
+    {
+        var game = Started(Names);
+        var r = game.ExtraTurn("Zed");
+        Assert.False(r.Ok);
+        Assert.Equal("No player named Zed", r.Reason);
+    }
+
+    [Fact]
+    public void SetActivePlayer_NoUpkeep()
+    {
+        var game = Started(Names, upkeep: true);
+        var a = game.State.Active.Single();
+        var r = game.SetActivePlayer("Cy");
+        Assert.True(r.Ok);
+        Assert.Equal("Cy", Active(game));
+        Assert.Equal(0, game.State.GetCounters(a));
+        Assert.Empty(r.Events.OfType<CountersChanged>());
+        Assert.False(game.SetActivePlayer("Zed").Ok);
+    }
+
+    [Fact]
+    public void RemovePlayer_Active_NextBecomesActive()
+    {
+        var game = Started(Names, upkeep: true);
+        var a = game.State.Active.Single();
+        game.NextTurn(); // Bo
+        var r = game.RemovePlayer("Bo");
+        Assert.True(r.Ok);
+        Assert.Equal("Cy", Active(game));
+        Assert.Equal(["Ann", "Cy"], game.State.Turns!.Players);
+        Assert.Equal("Bo", r.Events.OfType<PlayerRemoved>().Single().Player);
+        Assert.Equal(1, game.State.GetCounters(a)); // only from the NextTurn, none from removal
+    }
+
+    [Fact]
+    public void RemovePlayer_LastInOrder_Active_WrapsToFirst()
+    {
+        var game = Started(Names);
+        game.SetActivePlayer("Cy");
+        game.RemovePlayer("Cy");
+        Assert.Equal("Ann", Active(game));
+    }
+
+    [Fact]
+    public void RemovePlayer_ClearsOverride_WhenTheirs()
+    {
+        var game = Started(Names);
+        game.ExtraTurn("Cy");
+        game.RemovePlayer("Cy");
+        Assert.Null(game.State.Turns!.NextOverride);
+        game.NextTurn();
+        Assert.Equal("Bo", Active(game));
+    }
+
+    [Fact]
+    public void RemovePlayer_Last_Refused()
+    {
+        var game = Started(["Ann", "Bo"]);
+        Assert.True(game.RemovePlayer("Bo").Ok);
+        var r = game.RemovePlayer("Ann");
+        Assert.False(r.Ok);
+        Assert.Equal("Can't remove the last player", r.Reason);
+        Assert.Equal(["Ann"], game.State.Turns!.Players);
+    }
+
+    [Fact]
+    public void RemovePlayer_Unknown_Refused()
+    {
+        var game = Started(Names);
+        Assert.Equal("No player named Zed", game.RemovePlayer("Zed").Reason);
+    }
+
+    [Fact]
+    public void NextTurn_TrackerOff_Refused()
+    {
+        var game = Started(null);
+        Assert.Null(game.State.Turns);
+        Assert.Equal("Turn tracking is off", game.NextTurn().Reason);
+        Assert.Equal("Turn tracking is off", game.NextTurnBlockedReason);
+        Assert.False(game.ExtraTurn().Ok);
+        Assert.False(game.SetActivePlayer("Ann").Ok);
+        Assert.False(game.RemovePlayer("Ann").Ok);
+    }
+
+    [Fact]
+    public void Pending_BlocksAllTurnActions()
+    {
+        var game = Started(Names);
+        Assert.True(game.BeginWalk().Ok);
+        Assert.Equal("Finish the current step first", game.NextTurnBlockedReason);
+        foreach (var r in new[] { game.NextTurn(), game.ExtraTurn(), game.SetActivePlayer("Bo"), game.RemovePlayer("Bo") })
+        {
+            Assert.False(r.Ok);
+            Assert.Equal("Finish the current step first", r.Reason);
+        }
+        Assert.Equal("Ann", Active(game));
+    }
+
+    [Fact]
+    public void NextTurn_UpkeepSettingPending_StillOk()
+    {
+        var game = Started(Names, upkeep: true);
+        var r = game.NextTurn();
+        Assert.True(r.Ok);
+    }
+
+    [Fact]
+    public void Constructor_RejectsOnePlayer_And13Players()
+    {
+        Assert.Throws<ArgumentException>(() => Started(["solo"]));
+        Assert.Throws<ArgumentException>(() => Started([.. Enumerable.Range(1, 13).Select(i => $"P{i}")]));
+        Assert.Throws<ArgumentException>(() => Started([]));
+        Assert.NotNull(Started([.. Enumerable.Range(1, 12).Select(i => $"P{i}")]).State.Turns);
+        Assert.NotNull(Started(["a", "b"]).State.Turns);
+    }
+
+    [Fact]
+    public void Constructor_RejectsDuplicateOrBlankNames_AndTrims()
+    {
+        Assert.Throws<ArgumentException>(() => Started(["Ann", "Ann"]));
+        Assert.Throws<ArgumentException>(() => Started(["Ann", " "]));
+        Assert.Throws<ArgumentException>(() => Started(["Ann", ""]));
+        var g = Started([" Ann ", "Bo"]);
+        Assert.Equal("Ann", Active(g));
+    }
+
+    [Fact]
+    public void Clone_IsIndependent()
+    {
+        var game = Started(Names);
+        game.ExtraTurn("Bo");
+        var clone = game.State.Clone();
+        Assert.NotSame(game.State.Turns, clone.Turns);
+        game.NextTurn();
+        game.RemovePlayer("Cy");
+        Assert.Equal("Ann", clone.Turns!.Active);
+        Assert.Equal("Bo", clone.Turns.NextOverride);
+        Assert.Equal(Names, clone.Turns.Players);
+        clone.Turns.SetActive("Cy");
+        Assert.Equal("Bo", Active(game));
+    }
+
+    [Fact]
+    public void ActivePlayer_InContext_IsTrackerActive()
+    {
+        var game = Started(Names);
+        Assert.Equal("Ann", game.CreateContext([]).ActivePlayer);
+        Assert.Null(Started(null).CreateContext([]).ActivePlayer);
+    }
+}

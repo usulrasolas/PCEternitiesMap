@@ -79,7 +79,7 @@ public sealed class GameState
 
     public GameState Clone()
     {
-        var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns, Walk = Walk };
+        var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns?.Clone(), Walk = Walk };
         foreach (var (k, v) in _map) c._map[k] = [.. v];
         foreach (var (k, v) in _counters) c._counters[k] = v;
         c._pool.AddRange(_pool);

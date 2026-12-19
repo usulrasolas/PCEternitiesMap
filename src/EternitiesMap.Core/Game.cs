@@ -7,6 +7,7 @@ using EternitiesMap.Core.Geometry;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Core.Settings;
 using EternitiesMap.Core.State;
+using EternitiesMap.Core.Turns;
 
 namespace EternitiesMap.Core;
 
@@ -16,7 +17,6 @@ public sealed class Game
     private readonly IRandom _random;
     private readonly BehaviourRegistry _registry;
     private readonly IPackSettings _packSettings;
-    private readonly IReadOnlyList<string> _players;
     private readonly WalkEngine _walk;
     private readonly PhenomenonEngine _phenomena;
     internal IReadOnlyDictionary<string, IReadOnlyList<IBehaviour>> Behaviours { get; }
@@ -33,7 +33,6 @@ public sealed class Game
         _random = random;
         _registry = registry;
         _packSettings = packSettings;
-        _players = players is null ? [] : [.. players];
 
         var built = new Dictionary<string, IReadOnlyList<IBehaviour>>();
         foreach (var card in cards)
@@ -61,6 +60,7 @@ public sealed class Game
         }
 
         State = new GameState(new PlanarDeck(deckCards));
+        if (players is not null) State.Turns = CreateTracker(players);
         foreach (var p in pool) State.AddToPool(p);
         _phenomena = new PhenomenonEngine(State, settings, random, Behaviours, CreateContext,
             (target, hellride, events) => _walk!.CompleteWalk(target, hellride, events));
@@ -93,9 +93,9 @@ public sealed class Game
         return new ActionResult(true, null, events);
     }
 
-    /// <summary>Behaviour context writing into <paramref name="events"/>; the active player is null until the tracker exists.</summary>
+    /// <summary>Behaviour context writing into <paramref name="events"/>; the active player is null when turn tracking is off.</summary>
     internal BehaviourContext CreateContext(List<GameEvent> events) =>
-        new(State, events, _packSettings, Behaviours, null);
+        new(State, events, _packSettings, Behaviours, State.Turns?.Active);
 
     /// <summary>Null when <see cref="RollChaos"/> is allowed.</summary>
     public string? ChaosBlockedReason
@@ -166,4 +166,66 @@ public sealed class Game
     }
 
     public GameState State { get; }
+
+    /// <summary>Null when a turn action is allowed.</summary>
+    public string? NextTurnBlockedReason =>
+        State.Turns is null ? "Turn tracking is off"
+        : State.Pending is not null ? "Finish the current step first"
+        : null;
+
+    /// <summary>Advances to the next player (or the extra-turn override) and runs upkeep for every active card.</summary>
+    public ActionResult NextTurn()
+    {
+        if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
+        var turns = State.Turns!;
+        var extra = turns.Advance();
+        var events = new List<GameEvent> { new TurnAdvanced(turns.Active, extra) };
+        var ctx = CreateContext(events);
+        foreach (var card in State.Active.ToList())
+            foreach (var b in Behaviours[card.Id]) b.OnUpkeep(ctx, card);
+        return new ActionResult(true, null, events);
+    }
+
+    /// <summary>Gives <paramref name="player"/> (default: the current active player) the next turn.</summary>
+    public ActionResult ExtraTurn(string? player = null)
+    {
+        if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
+        var turns = State.Turns!;
+        player ??= turns.Active;
+        if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
+        turns.SetOverride(player);
+        return new ActionResult(true, null, []);
+    }
+
+    /// <summary>Makes <paramref name="player"/> active without running upkeep.</summary>
+    public ActionResult SetActivePlayer(string player)
+    {
+        if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
+        var turns = State.Turns!;
+        if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
+        turns.SetActive(player);
+        return new ActionResult(true, null, []);
+    }
+
+    public ActionResult RemovePlayer(string player)
+    {
+        if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
+        var turns = State.Turns!;
+        if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
+        if (turns.Players.Count == 1) return ActionResult.Refused("Can't remove the last player");
+        turns.Remove(player);
+        return new ActionResult(true, null, [new PlayerRemoved(player)]);
+    }
+
+    private static TurnTracker CreateTracker(IReadOnlyList<string> players)
+    {
+        if (players.Count is < 2 or > 12)
+            throw new ArgumentException("A game needs 2 to 12 players.", nameof(players));
+        var names = players.Select(p => p?.Trim() ?? "").ToList();
+        if (names.Any(n => n.Length == 0))
+            throw new ArgumentException("Player names can't be blank.", nameof(players));
+        if (names.Distinct().Count() != names.Count)
+            throw new ArgumentException("Player names must be distinct.", nameof(players));
+        return new TurnTracker(names);
+    }
 }
