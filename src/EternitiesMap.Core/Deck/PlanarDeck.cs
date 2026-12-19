@@ -12,7 +12,7 @@ public sealed class PlanarDeck
     public int Count => _cards.Count;
 
     /// <summary>Index 0 = top.</summary>
-    public IReadOnlyList<CardDef> Cards => _cards;
+    public IReadOnlyList<CardDef> Cards => _cards.AsReadOnly();
 
     public CardDef? Peek() => _cards.Count > 0 ? _cards[0] : null;
 

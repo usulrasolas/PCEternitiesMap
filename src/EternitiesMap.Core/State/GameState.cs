@@ -1,0 +1,73 @@
+using EternitiesMap.Core.Cards;
+using EternitiesMap.Core.Deck;
+using EternitiesMap.Core.Geometry;
+using EternitiesMap.Core.Turns;
+
+namespace EternitiesMap.Core.State;
+
+public sealed class GameState
+{
+    private readonly Dictionary<Coord, List<CardDef>> _map = [];
+    private readonly Dictionary<string, int> _counters = [];
+    private readonly List<CardDef> _pool = [];
+    private readonly List<CardDef> _persistent = [];
+
+    internal GameState(PlanarDeck deck) => Deck = deck;
+
+    public PlanarDeck Deck { get; private set; }
+
+    /// <summary>Snapshot view; usually one card per cell. Mutating it is impossible.</summary>
+    public IReadOnlyDictionary<Coord, IReadOnlyList<CardDef>> Map =>
+        _map.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<CardDef>)kv.Value.AsReadOnly()).AsReadOnly();
+
+    /// <summary>Cards at the origin.</summary>
+    public IReadOnlyList<CardDef> Active =>
+        _map.TryGetValue(Coord.Origin, out var l) ? l.AsReadOnly() : [];
+
+    public IReadOnlyList<CardDef> PhenomenonPool => _pool.AsReadOnly();
+    public IReadOnlyList<CardDef> PersistentPhenomena => _persistent.AsReadOnly();
+
+    public int GetCounters(CardDef card) => _counters.TryGetValue(card.Id, out var n) ? n : 0;
+
+    public Pending? Pending { get; internal set; }
+
+    public TurnTracker? Turns { get; internal set; }
+
+    // ---- internal mutators (engine only) ----
+
+    internal void AddToCell(Coord at, CardDef card)
+    {
+        if (!_map.TryGetValue(at, out var l)) _map[at] = l = [];
+        l.Add(card);
+    }
+
+    internal bool RemoveFromCell(Coord at, CardDef card)
+    {
+        if (!_map.TryGetValue(at, out var l) || !l.Remove(card)) return false;
+        if (l.Count == 0) _map.Remove(at);
+        return true;
+    }
+
+    internal void ClearCell(Coord at) => _map.Remove(at);
+
+    internal void SetCounters(CardDef card, int value)
+    {
+        if (value == 0) _counters.Remove(card.Id);
+        else _counters[card.Id] = value;
+    }
+
+    internal void AddToPool(CardDef card) => _pool.Add(card);
+    internal bool RemoveFromPool(CardDef card) => _pool.Remove(card);
+    internal void AddPersistent(CardDef card) => _persistent.Add(card);
+    internal bool RemovePersistent(CardDef card) => _persistent.Remove(card);
+
+    public GameState Clone()
+    {
+        var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns };
+        foreach (var (k, v) in _map) c._map[k] = [.. v];
+        foreach (var (k, v) in _counters) c._counters[k] = v;
+        c._pool.AddRange(_pool);
+        c._persistent.AddRange(_persistent);
+        return c;
+    }
+}
