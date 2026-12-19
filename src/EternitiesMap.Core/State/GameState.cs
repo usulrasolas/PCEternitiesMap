@@ -33,6 +33,9 @@ public sealed class GameState
 
     public TurnTracker? Turns { get; internal set; }
 
+    /// <summary>The planeswalk suspended while a phenomenon resolves; null otherwise.</summary>
+    internal WalkInProgress? Walk { get; set; }
+
     // ---- internal mutators (engine only) ----
 
     internal void AddToCell(Coord at, CardDef card)
@@ -76,7 +79,7 @@ public sealed class GameState
 
     public GameState Clone()
     {
-        var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns };
+        var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns, Walk = Walk };
         foreach (var (k, v) in _map) c._map[k] = [.. v];
         foreach (var (k, v) in _counters) c._counters[k] = v;
         c._pool.AddRange(_pool);

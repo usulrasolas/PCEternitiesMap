@@ -13,7 +13,8 @@ internal sealed class WalkEngine(
     GameSettings settings,
     IRandom random,
     IReadOnlyDictionary<string, IReadOnlyList<IBehaviour>> behaviours,
-    Func<List<GameEvent>, BehaviourContext> createContext)
+    Func<List<GameEvent>, BehaviourContext> createContext,
+    PhenomenonEngine phenomena)
 {
     private const int VisibleDistance = 3;
 
@@ -88,22 +89,22 @@ internal sealed class WalkEngine(
         if (!hellride && !choosing.Targets.Contains(target))
             return ActionResult.Refused("That plane can't be reached from here");
 
-        // Task 9: the phenomenon encounter hooks in here, before the walk is completed.
+        // A phenomenon may be met first (before walk step 2); the walk then waits for Choose.
         var events = new List<GameEvent>();
-        CompleteWalk(target, hellride, events);
+        phenomena.Walk(target, hellride, events);
         return new ActionResult(true, null, events);
     }
 
-    /// <summary>Walk steps 1–9. Internal so a suspended walk (phenomenon) can resume here.</summary>
+    /// <summary>Walk steps 1–9; called by <see cref="PhenomenonEngine"/>. The target may already hold planes (Official redraw, merge).</summary>
     internal void CompleteWalk(Coord target, bool hellride, List<GameEvent> events)
     {
         // 1. leave hooks, PreTranslateReset
         OnLeavePlanes(events);
         if (settings.PreTranslateReset)
-            foreach (var card in state.Active) ResetCounters(card, "Planeswalk", events);
+            foreach (var card in state.Active) ResetCounters(state, card, "Planeswalk", events);
 
-        // 2. hellride draws into the target
-        if (hellride) state.AddToCell(target, state.Deck.Draw());
+        // 2. hellride draws into the target, unless the phenomenon engine already placed planes there
+        if (hellride && state.CellOrNull(target) is null) state.AddToCell(target, state.Deck.Draw());
 
         // 3. translate
         state.TranslateAll(target);
@@ -114,7 +115,7 @@ internal sealed class WalkEngine(
         // 5. distance reset
         if (settings.DistanceReset)
             foreach (var card in CardsBeyondVisible())
-                ResetCounters(card, "Too far away", events);
+                ResetCounters(state, card, "Too far away", events);
 
         // 6. cull
         if (settings.CullDistantPlanes) Cull(events);
@@ -161,10 +162,20 @@ internal sealed class WalkEngine(
     {
         foreach (var c in Coord.Orthogonals)
         {
-            if (state.CellOrNull(c) is not null || state.Deck.Count == 0) continue;
-            var card = state.Deck.Draw();
-            state.AddToCell(c, card);
-            events.Add(new PlaneRevealed(card, c));
+            if (state.CellOrNull(c) is not null) continue;
+            // Official: phenomena drawn while filling go to the bottom; each card is looked at once per cell.
+            for (var looked = state.Deck.Count; looked > 0; looked--)
+            {
+                var card = state.Deck.Draw();
+                if (settings.PhenomenonMode == PhenomenonMode.Official && card.Kind == CardKind.Phenomenon)
+                {
+                    state.Deck.PutBottom(card);
+                    continue;
+                }
+                state.AddToCell(c, card);
+                events.Add(new PlaneRevealed(card, c));
+                break;
+            }
         }
     }
 
@@ -187,7 +198,7 @@ internal sealed class WalkEngine(
             state.ClearCell(at);
             foreach (var card in cards)
             {
-                if (settings.ResetOnReturn) ResetCounters(card, "Returned to the deck", events);
+                if (settings.ResetOnReturn) ResetCounters(state, card, ReturnedToDeck, events);
                 state.Deck.PutBottom(card);
                 returned.Add(card);
             }
@@ -197,7 +208,10 @@ internal sealed class WalkEngine(
         events.Add(new DeckShuffled());
     }
 
-    private void ResetCounters(CardDef card, string reason, List<GameEvent> events)
+    internal const string ReturnedToDeck = "Returned to the deck";
+
+    /// <summary>Sets the card's counters to 0 (no behaviour hooks) and emits CountersReset when it had any.</summary>
+    internal static void ResetCounters(GameState state, CardDef card, string reason, List<GameEvent> events)
     {
         if (state.GetCounters(card) == 0) return;
         state.SetCounters(card, 0);

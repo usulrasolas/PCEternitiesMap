@@ -23,12 +23,24 @@ public sealed class BehaviourParams(string type, IReadOnlyDictionary<string, str
             _errors.Add($"Behaviour \"{type}\" needs parameter \"{key}\"");
             return 0;
         }
-        if (!int.TryParse(v, System.Globalization.NumberStyles.AllowLeadingSign,
-                System.Globalization.CultureInfo.InvariantCulture, out var n))
-        {
-            _errors.Add($"Behaviour \"{type}\": \"{key}\" must be a whole number");
-            return 0;
-        }
-        return n;
+        return ParseInt(key, v);
+    }
+
+    public int OptionalInt(string key, int fallback) =>
+        values.TryGetValue(key, out var v) ? ParseInt(key, v) : fallback;
+
+    /// <summary>Records an error when <paramref name="value"/> is below <paramref name="min"/>; returns the value.</summary>
+    public int AtLeast(string key, int value, int min)
+    {
+        if (value < min) _errors.Add($"Behaviour \"{type}\": \"{key}\" must be at least {min}");
+        return value;
+    }
+
+    private int ParseInt(string key, string v)
+    {
+        if (int.TryParse(v, System.Globalization.NumberStyles.AllowLeadingSign,
+                System.Globalization.CultureInfo.InvariantCulture, out var n)) return n;
+        _errors.Add($"Behaviour \"{type}\": \"{key}\" must be a whole number");
+        return 0;
     }
 }

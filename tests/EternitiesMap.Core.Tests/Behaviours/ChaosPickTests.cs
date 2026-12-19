@@ -154,15 +154,16 @@ public class ChaosPickTests
         Assert.IsType<RevealResolve>(game.State.Pending);
     }
 
-    [Fact]
-    public void Choose_PickOneAndAcknowledge_RefusedUntilTask9()
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-2")]
+    public void ChaosReveal_CountBelowOne_Rejected(string count)
     {
-        var card = Special();
-        var game = StartedWith(card, 4);
-        game.State.Pending = new PickOne(card, "x", [card]);
-        Assert.Equal("That isn't one of the choices", game.Choose(card.Id).Reason);
-        game.State.Pending = new AcknowledgePhenomenon(card, []);
-        Assert.Equal("That isn't one of the choices", game.Choose("continue").Reason);
+        var ok = Core.Behaviours.BehaviourRegistry.CreateDefault()
+            .TryCreate(B("chaosRevealResolve", ("count", count)), out var b, out var error);
+        Assert.False(ok);
+        Assert.Null(b);
+        Assert.Equal("Behaviour \"chaosRevealResolve\": \"count\" must be at least 1", error);
     }
 
     // ---- carried rulings ----

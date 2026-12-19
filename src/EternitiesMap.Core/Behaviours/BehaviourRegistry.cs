@@ -21,6 +21,9 @@ public sealed class BehaviourRegistry
         r.Register("chaosRevealResolve", p => new ChaosRevealResolve(p));
         r.Register("chaosScryTop", p => new ChaosScryTop(p));
         r.Register("chaosPlaneswalkThenChaos", p => new ChaosPlaneswalkThenChaos(p));
+        r.Register("persistUntilPlaneswalk", _ => new PersistUntilPlaneswalk());
+        r.Register("phenomenonPickToTop", p => new PhenomenonPickToTop(p));
+        r.Register("phenomenonMergePlanes", _ => new PhenomenonMergePlanes());
         return r;
     }
 

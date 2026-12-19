@@ -18,6 +18,7 @@ public sealed class Game
     private readonly IPackSettings _packSettings;
     private readonly IReadOnlyList<string> _players;
     private readonly WalkEngine _walk;
+    private readonly PhenomenonEngine _phenomena;
     internal IReadOnlyDictionary<string, IReadOnlyList<IBehaviour>> Behaviours { get; }
 
     public Game(IReadOnlyList<CardDef> cards, GameSettings settings, IRandom random,
@@ -61,7 +62,9 @@ public sealed class Game
 
         State = new GameState(new PlanarDeck(deckCards));
         foreach (var p in pool) State.AddToPool(p);
-        _walk = new WalkEngine(State, settings, random, Behaviours, CreateContext);
+        _phenomena = new PhenomenonEngine(State, settings, random, Behaviours, CreateContext,
+            (target, hellride, events) => _walk!.CompleteWalk(target, hellride, events));
+        _walk = new WalkEngine(State, settings, random, Behaviours, CreateContext, _phenomena);
     }
 
     public ActionResult Start() => _walk.Start();
@@ -138,6 +141,8 @@ public sealed class Game
             RevealResolve reveal when choiceId == "done" => ResolveReveal(reveal),
             ScryTop when choiceId == "top" => FinishChoice(),
             ScryTop when choiceId == "bottom" => ResolveScryBottom(),
+            AcknowledgePhenomenon ack when choiceId == "continue" => _phenomena.Continue(ack),
+            PickOne pick => _phenomena.Pick(pick, choiceId),
             _ => ActionResult.Refused(invalid),
         };
     }

@@ -26,6 +26,22 @@ public sealed class PlanarDeck
 
     public void PutBottom(CardDef card) => _cards.Add(card);
 
+    /// <summary>
+    /// Draws until <paramref name="count"/> planes are found, looking at each card at most once;
+    /// phenomena met on the way go to the bottom. Returns the planes drawn (possibly fewer).
+    /// </summary>
+    internal List<CardDef> DrawPlanes(int count)
+    {
+        var planes = new List<CardDef>();
+        for (var looked = _cards.Count; looked > 0 && planes.Count < count; looked--)
+        {
+            var card = Draw();
+            if (card.Kind == CardKind.Plane) planes.Add(card);
+            else PutBottom(card);
+        }
+        return planes;
+    }
+
     public void PutTop(CardDef card) => _cards.Insert(0, card);
 
     public void Shuffle(IRandom random)

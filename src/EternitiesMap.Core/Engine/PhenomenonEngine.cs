@@ -1,0 +1,162 @@
+using EternitiesMap.Core.Behaviours;
+using EternitiesMap.Core.Cards;
+using EternitiesMap.Core.Events;
+using EternitiesMap.Core.Geometry;
+using EternitiesMap.Core.Randomness;
+using EternitiesMap.Core.State;
+
+namespace EternitiesMap.Core.Engine;
+
+/// <summary>
+/// Phenomenon encounters on a planeswalk (spec §6.3): decides whether the walk meets a phenomenon,
+/// suspends it while the phenomenon resolves, then completes it through <paramref name="completeWalk"/>
+/// (walk steps 1–9). Every planeswalk to a chosen target goes through <see cref="Walk"/>.
+/// </summary>
+internal sealed class PhenomenonEngine(
+    GameState state,
+    GameSettings settings,
+    IRandom random,
+    IReadOnlyDictionary<string, IReadOnlyList<IBehaviour>> behaviours,
+    Func<List<GameEvent>, BehaviourContext> createContext,
+    Action<Coord, bool, List<GameEvent>> completeWalk)
+{
+    private const string Invalid = "That isn't one of the choices";
+    private const string NoPlane = "No plane could be drawn — the planeswalk is cancelled";
+
+    /// <summary>Walks to a validated target, unless a phenomenon is met first (then the walk is suspended).</summary>
+    public void Walk(Coord target, bool hellride, List<GameEvent> events)
+    {
+        switch (settings.PhenomenonMode)
+        {
+            case PhenomenonMode.Official when hellride:
+                DrawDestination(target, state.Deck.Count, events);
+                break;
+            case PhenomenonMode.Classic when RollClassic(hellride) is { } card:
+                Encounter(card, new WalkInProgress(target, hellride, card), events);
+                break;
+            default:
+                Finish(target, hellride, null, events);
+                break;
+        }
+    }
+
+    /// <summary>Resolves "continue" on an <see cref="AcknowledgePhenomenon"/>: its revealed planes (if any) become the destination.</summary>
+    public ActionResult Continue(AcknowledgePhenomenon ack)
+    {
+        if (state.Walk is not { } walk) return ActionResult.Refused(Invalid);
+        var events = new List<GameEvent>();
+        if (ack.Revealed.Count > 0) Merge(walk, ack.Revealed, events);
+        else Resume(walk, events);
+        return new ActionResult(true, null, events);
+    }
+
+    /// <summary>Resolves a <see cref="PickOne"/> from pick-to-top: chosen on top, the rest to the bottom in order.</summary>
+    public ActionResult Pick(PickOne pick, string choiceId)
+    {
+        if (state.Walk is not { } walk) return ActionResult.Refused(Invalid);
+        var chosen = pick.Options.FirstOrDefault(c => c.Id == choiceId);
+        if (chosen is null) return ActionResult.Refused(Invalid);
+
+        foreach (var card in pick.Options)
+            if (card != chosen) state.Deck.PutBottom(card);
+        state.Deck.PutTop(chosen);
+
+        var events = new List<GameEvent>();
+        Resume(walk, events);
+        return new ActionResult(true, null, events);
+    }
+
+    /// <summary>Classic roll; no random call when the chance is 0 or no pool card is eligible.</summary>
+    private CardDef? RollClassic(bool hellride)
+    {
+        var chance = hellride ? settings.PhenomenonHellrideChance : settings.PhenomenonWalkChance;
+        if (chance == 0) return null;
+        var eligible = state.PhenomenonPool
+            .Where(c => BehavioursOf(c).All(b => b.RequiredDeckCards <= state.Deck.Count))
+            .ToList();
+        if (eligible.Count == 0) return null;
+        if (random.NextInt(100) >= chance) return null;
+        return eligible[random.NextInt(eligible.Count)];
+    }
+
+    /// <summary>
+    /// Official hellride: draws for the destination; a plane takes the cell, a phenomenon is encountered
+    /// (and redrawn for after it resolves). Gives up after <paramref name="drawsLeft"/> draws.
+    /// </summary>
+    private void DrawDestination(Coord target, int drawsLeft, List<GameEvent> events)
+    {
+        while (drawsLeft > 0 && state.Deck.Count > 0)
+        {
+            var card = state.Deck.Draw();
+            drawsLeft--;
+            if (card.Kind == CardKind.Phenomenon)
+            {
+                Encounter(card, new WalkInProgress(target, true, card, drawsLeft), events);
+                return;
+            }
+            state.AddToCell(target, card);
+            Finish(target, true, state.Walk?.Phenomenon, events);
+            return;
+        }
+
+        var last = state.Walk?.Phenomenon;
+        state.Walk = null;
+        state.Pending = null;
+        if (last is not null) events.Add(new Reminder(last, NoPlane, false));
+    }
+
+    private void Encounter(CardDef card, WalkInProgress walk, List<GameEvent> events)
+    {
+        state.Walk = walk;
+        events.Add(new PhenomenonEncountered(card));
+        var ctx = createContext(events);
+        foreach (var b in BehavioursOf(card))
+            if (b.OnEncounteredAsPhenomenon(ctx, card)) return;
+        state.Pending = new AcknowledgePhenomenon(card, []);
+    }
+
+    /// <summary>Continues a suspended walk at step 2 once its phenomenon has resolved.</summary>
+    private void Resume(WalkInProgress walk, List<GameEvent> events)
+    {
+        if (settings.PhenomenonMode == PhenomenonMode.Official && walk.Phenomenon is not null)
+        {
+            state.Deck.PutBottom(walk.Phenomenon);
+            DrawDestination(walk.Target, walk.DrawsLeft, events);
+            return;
+        }
+        Finish(walk.Target, walk.Hellride, walk.Phenomenon, events);
+    }
+
+    /// <summary>Places both planes at the target (an orthogonal target's card goes to the bottom) and completes the walk.</summary>
+    private void Merge(WalkInProgress walk, IReadOnlyList<CardDef> planes, List<GameEvent> events)
+    {
+        if (settings.PhenomenonMode == PhenomenonMode.Official && walk.Phenomenon is not null)
+            state.Deck.PutBottom(walk.Phenomenon);
+
+        if (state.CellOrNull(walk.Target) is { } existing)
+        {
+            var returned = existing.ToList();
+            state.ClearCell(walk.Target);
+            foreach (var card in returned)
+            {
+                if (settings.ResetOnReturn) WalkEngine.ResetCounters(state, card, WalkEngine.ReturnedToDeck, events);
+                state.Deck.PutBottom(card);
+            }
+            events.Add(new CardsReturned(returned));
+        }
+        foreach (var plane in planes) state.AddToCell(walk.Target, plane);
+        Finish(walk.Target, walk.Hellride, walk.Phenomenon, events);
+    }
+
+    /// <summary>Completes the walk (steps 1–9; step 7 clears old persistent phenomena), then records a persisting phenomenon.</summary>
+    private void Finish(Coord target, bool hellride, CardDef? phenomenon, List<GameEvent> events)
+    {
+        state.Walk = null;
+        completeWalk(target, hellride, events);
+        if (phenomenon is not null && BehavioursOf(phenomenon).Any(b => b.PersistsUntilPlaneswalk))
+            state.AddPersistent(phenomenon);
+    }
+
+    private IReadOnlyList<IBehaviour> BehavioursOf(CardDef card) =>
+        behaviours.TryGetValue(card.Id, out var list) ? list : [];
+}

@@ -6,7 +6,7 @@ namespace EternitiesMap.Core.Behaviours.Builtin;
 /// <summary>Reveals the top <c>count</c> cards (held out of the deck) until the players choose "done".</summary>
 internal sealed class ChaosRevealResolve(BehaviourParams p) : IBehaviour
 {
-    private readonly int _count = p.RequiredInt("count");
+    private readonly int _count = p.AtLeast("count", p.RequiredInt("count"), 1);
 
     public int RequiredDeckCards => _count;
 
