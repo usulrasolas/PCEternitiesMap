@@ -1,6 +1,8 @@
 using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Deck;
+using EternitiesMap.Core.Engine;
+using EternitiesMap.Core.Geometry;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Core.Settings;
 using EternitiesMap.Core.State;
@@ -40,7 +42,22 @@ public sealed class Game
 
         State = new GameState(new PlanarDeck(deckCards));
         foreach (var p in pool) State.AddToPool(p);
+        _walk = new WalkEngine(State, settings, random);
     }
+
+    private readonly WalkEngine _walk;
+
+    public ActionResult Start() => _walk.Start();
+
+    /// <summary>Sets Pending = ChoosingWalkTarget.</summary>
+    public ActionResult BeginWalk() => _walk.BeginWalk();
+
+    public ActionResult CancelWalk() => _walk.CancelWalk();
+
+    public ActionResult WalkTo(Coord target) => _walk.WalkTo(target);
+
+    /// <summary>Null when <see cref="BeginWalk"/> is allowed.</summary>
+    public string? WalkBlockedReason => _walk.WalkBlockedReason;
 
     public GameState State { get; }
 }

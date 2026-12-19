@@ -50,6 +50,19 @@ public sealed class GameState
 
     internal void ClearCell(Coord at) => _map.Remove(at);
 
+    /// <summary>Engine-side enumeration of occupied cells (no snapshot allocation).</summary>
+    internal IEnumerable<KeyValuePair<Coord, List<CardDef>>> Cells => _map;
+
+    internal IReadOnlyList<CardDef>? CellOrNull(Coord at) => _map.TryGetValue(at, out var l) ? l : null;
+
+    /// <summary>Moves every card by <c>-offset</c>, rebuilding the map.</summary>
+    internal void TranslateAll(Coord offset)
+    {
+        var moved = new List<KeyValuePair<Coord, List<CardDef>>>(_map);
+        _map.Clear();
+        foreach (var (k, v) in moved) _map[k - offset] = v;
+    }
+
     internal void SetCounters(CardDef card, int value)
     {
         if (value == 0) _counters.Remove(card.Id);

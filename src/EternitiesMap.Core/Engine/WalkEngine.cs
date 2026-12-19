@@ -1,0 +1,178 @@
+using EternitiesMap.Core.Cards;
+using EternitiesMap.Core.Events;
+using EternitiesMap.Core.Geometry;
+using EternitiesMap.Core.Randomness;
+using EternitiesMap.Core.State;
+
+namespace EternitiesMap.Core.Engine;
+
+/// <summary>Start, walking, hellriding, filling and culling.</summary>
+internal sealed class WalkEngine(GameState state, GameSettings settings, IRandom random)
+{
+    private const int VisibleDistance = 3;
+
+    public ActionResult Start()
+    {
+        if (state.Cells.Any()) return ActionResult.Refused("The game has already started");
+
+        var events = new List<GameEvent>();
+        state.Deck.Shuffle(random);
+        events.Add(new DeckShuffled());
+
+        CardDef? origin = null;
+        var attempts = state.Deck.Count;
+        for (var i = 0; i < attempts && state.Deck.Count > 0; i++)
+        {
+            var card = state.Deck.Draw();
+            if (settings.PhenomenonMode == PhenomenonMode.Official && card.Kind == CardKind.Phenomenon)
+            {
+                state.Deck.PutBottom(card);
+                continue;
+            }
+            origin = card;
+            break;
+        }
+
+        if (origin is not null)
+        {
+            state.AddToCell(Coord.Origin, origin);
+            events.Add(new PlaneRevealed(origin, Coord.Origin));
+            Fill(events);
+        }
+        return new ActionResult(true, null, events);
+    }
+
+    public string? WalkBlockedReason
+    {
+        get
+        {
+            if (state.Pending is not null) return "Finish the current step first";
+            var (targets, hellride) = ComputeTargets();
+            return targets.Count == 0 && hellride.Count == 0 ? "No plane can be reached" : null;
+        }
+    }
+
+    public ActionResult BeginWalk()
+    {
+        var blocked = WalkBlockedReason;
+        if (blocked is not null) return ActionResult.Refused(blocked);
+        var (targets, hellride) = ComputeTargets();
+        state.Pending = new ChoosingWalkTarget(targets, hellride);
+        return new ActionResult(true, null, []);
+    }
+
+    public ActionResult CancelWalk()
+    {
+        if (state.Pending is not ChoosingWalkTarget) return ActionResult.Refused("No planeswalk to cancel");
+        state.Pending = null;
+        return new ActionResult(true, null, []);
+    }
+
+    public ActionResult WalkTo(Coord target)
+    {
+        if (state.Pending is not ChoosingWalkTarget choosing) return ActionResult.Refused("Start a planeswalk first");
+        var hellride = choosing.HellrideTargets.Contains(target);
+        if (!hellride && !choosing.Targets.Contains(target))
+            return ActionResult.Refused("That plane can't be reached from here");
+
+        // Task 9: the phenomenon encounter hooks in here, before the walk is completed.
+        var events = new List<GameEvent>();
+        CompleteWalk(target, hellride, events);
+        return new ActionResult(true, null, events);
+    }
+
+    /// <summary>Walk steps 1–9. Internal so a suspended walk (phenomenon) can resume here.</summary>
+    internal void CompleteWalk(Coord target, bool hellride, List<GameEvent> events)
+    {
+        // 1. leave hooks, PreTranslateReset
+        OnLeavePlanes(events);
+        if (settings.PreTranslateReset)
+            foreach (var card in state.Active) ResetCounters(card, "Planeswalk", events);
+
+        // 2. hellride draws into the target
+        if (hellride) state.AddToCell(target, state.Deck.Draw());
+
+        // 3. translate
+        state.TranslateAll(target);
+
+        // 4. fill
+        Fill(events);
+
+        // 5. distance reset
+        if (settings.DistanceReset)
+            foreach (var card in CardsBeyondVisible())
+                ResetCounters(card, "Too far away", events);
+
+        // 6. cull
+        if (settings.CullDistantPlanes) Cull(events);
+
+        // 7. persistent phenomena end
+        foreach (var p in state.PersistentPhenomena.ToList()) state.RemovePersistent(p);
+
+        // 8. enter hooks
+        OnEnterPlanes(events);
+
+        // 9. done
+        state.Pending = null;
+        events.Add(new Planeswalked([.. state.Active], hellride));
+    }
+
+    // Task 7: behaviour leave/enter hooks.
+    private void OnLeavePlanes(List<GameEvent> events) { }
+    private void OnEnterPlanes(List<GameEvent> events) { }
+
+    private (IReadOnlyList<Coord> Targets, IReadOnlyList<Coord> Hellride) ComputeTargets()
+    {
+        var targets = Coord.Orthogonals.Where(c => state.CellOrNull(c) is not null).ToList();
+        var hellride = state.Deck.Count > 0
+            ? Coord.Diagonals.Where(c => state.CellOrNull(c) is null).ToList()
+            : [];
+        return (targets, hellride);
+    }
+
+    private void Fill(List<GameEvent> events)
+    {
+        foreach (var c in Coord.Orthogonals)
+        {
+            if (state.CellOrNull(c) is not null || state.Deck.Count == 0) continue;
+            var card = state.Deck.Draw();
+            state.AddToCell(c, card);
+            events.Add(new PlaneRevealed(card, c));
+        }
+    }
+
+    private List<CardDef> CardsBeyondVisible() =>
+        state.Cells.Where(kv => kv.Key.Distance > VisibleDistance)
+            .OrderByDescending(kv => kv.Key.Y).ThenBy(kv => kv.Key.X)
+            .SelectMany(kv => kv.Value).ToList();
+
+    private void Cull(List<GameEvent> events)
+    {
+        var far = state.Cells.Where(kv => kv.Key.Distance > VisibleDistance)
+            .OrderByDescending(kv => kv.Key.Y).ThenBy(kv => kv.Key.X)
+            .Select(kv => (kv.Key, Cards: kv.Value.ToList())).ToList();
+        if (far.Count == 0) return;
+
+        var returned = new List<CardDef>();
+        foreach (var (at, cards) in far)
+        {
+            state.ClearCell(at);
+            foreach (var card in cards)
+            {
+                if (settings.ResetOnReturn) ResetCounters(card, "Returned to the deck", events);
+                state.Deck.PutBottom(card);
+                returned.Add(card);
+            }
+        }
+        events.Add(new CardsReturned(returned));
+        state.Deck.Shuffle(random);
+        events.Add(new DeckShuffled());
+    }
+
+    private void ResetCounters(CardDef card, string reason, List<GameEvent> events)
+    {
+        if (state.GetCounters(card) == 0) return;
+        state.SetCounters(card, 0);
+        events.Add(new CountersReset(card, reason));
+    }
+}
