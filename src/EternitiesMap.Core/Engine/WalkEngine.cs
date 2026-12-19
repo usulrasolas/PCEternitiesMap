@@ -43,7 +43,14 @@ internal sealed class WalkEngine(
         {
             state.AddToCell(Coord.Origin, origin);
             events.Add(new PlaneRevealed(origin, Coord.Origin));
+            OnEnterPlanes(events);
             Fill(events);
+            // An enter hook ran before the map was filled; refresh any walk it requested.
+            if (state.Pending is ChoosingWalkTarget)
+            {
+                var (targets, hellride) = ComputeTargets(state);
+                state.Pending = targets.Count == 0 && hellride.Count == 0 ? null : new ChoosingWalkTarget(targets, hellride);
+            }
         }
         return new ActionResult(true, null, events);
     }

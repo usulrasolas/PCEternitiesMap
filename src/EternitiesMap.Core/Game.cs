@@ -128,5 +128,37 @@ public sealed class Game
         return new ActionResult(true, null, events);
     }
 
+    /// <summary>Resolves the current Pending choice; each Pending type accepts its own ids.</summary>
+    public ActionResult Choose(string choiceId)
+    {
+        const string invalid = "That isn't one of the choices";
+        return State.Pending switch
+        {
+            null => ActionResult.Refused("Nothing to choose right now"),
+            RevealResolve reveal when choiceId == "done" => ResolveReveal(reveal),
+            ScryTop when choiceId == "top" => FinishChoice(),
+            ScryTop when choiceId == "bottom" => ResolveScryBottom(),
+            _ => ActionResult.Refused(invalid),
+        };
+    }
+
+    private ActionResult FinishChoice()
+    {
+        State.Pending = null;
+        return new ActionResult(true, null, []);
+    }
+
+    private ActionResult ResolveReveal(RevealResolve reveal)
+    {
+        foreach (var card in reveal.Cards) State.Deck.PutBottom(card);
+        return FinishChoice();
+    }
+
+    private ActionResult ResolveScryBottom()
+    {
+        State.Deck.PutBottom(State.Deck.Draw());
+        return FinishChoice();
+    }
+
     public GameState State { get; }
 }

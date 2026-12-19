@@ -18,6 +18,9 @@ public sealed class BehaviourRegistry
         r.Register("onLeaveReset", p => new OnLeaveReset(p));
         r.Register("onLeaveReminder", p => new OnLeaveReminder(p));
         r.Register("chaosReminder", p => new ChaosReminder(p));
+        r.Register("chaosRevealResolve", p => new ChaosRevealResolve(p));
+        r.Register("chaosScryTop", p => new ChaosScryTop(p));
+        r.Register("chaosPlaneswalkThenChaos", p => new ChaosPlaneswalkThenChaos(p));
         return r;
     }
 

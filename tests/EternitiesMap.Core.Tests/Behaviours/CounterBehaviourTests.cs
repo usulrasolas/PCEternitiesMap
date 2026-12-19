@@ -113,7 +113,7 @@ public class CounterBehaviourTests
         var all = Enumerable.Range(1, 12).Select(i => Special($"p{i}", "c", B("counterOnEnter", ("amount", "2")))).ToList();
         var game = GameFactory.Create(all, null, new SystemRandom(3));
         game.Start();
-        Assert.Equal(0, game.State.GetCounters(game.State.Active[0]));
+        Assert.Equal(2, game.State.GetCounters(game.State.Active[0])); // the starting plane's enter hooks run too
         var left = game.State.Active[0];
         var r = WalkAway(game);
         Assert.True(r.Ok);
@@ -321,6 +321,7 @@ public class CounterBehaviourTests
         var all = Enumerable.Range(1, 12).Select(i => Special($"p{i}", null, B("walkOnEnter"))).ToList();
         var game = new Game(all, new GameSettings(), new SystemRandom(2), registry, new NoSettings());
         game.Start();
+        game.CancelWalk(); // the starting plane's enter hook already asked for a walk
         Assert.True(WalkAway(game).Ok);
         Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
     }
@@ -332,6 +333,7 @@ public class CounterBehaviourTests
             B("counterOnEnter", ("amount", "3")), B("thresholdPlaneswalk", ("count", "3")))).ToList();
         var game = GameFactory.Create(all, null, new SystemRandom(2));
         game.Start();
+        game.CancelWalk(); // the starting plane's enter hook already forced a walk
         var r = WalkAway(game);
         Assert.Single(r.Events.OfType<ForcedPlaneswalk>());
         Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
