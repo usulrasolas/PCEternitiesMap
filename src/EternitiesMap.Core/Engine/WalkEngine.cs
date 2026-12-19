@@ -141,16 +141,17 @@ internal sealed class WalkEngine(GameState state, GameSettings settings, IRandom
         }
     }
 
-    private List<CardDef> CardsBeyondVisible() =>
+    /// <summary>Occupied cells beyond the visible distance, ordered Y descending then X ascending.</summary>
+    private List<(Coord At, List<CardDef> Cards)> FarCells() =>
         state.Cells.Where(kv => kv.Key.Distance > VisibleDistance)
             .OrderByDescending(kv => kv.Key.Y).ThenBy(kv => kv.Key.X)
-            .SelectMany(kv => kv.Value).ToList();
+            .Select(kv => (kv.Key, kv.Value.ToList())).ToList();
+
+    private List<CardDef> CardsBeyondVisible() => FarCells().SelectMany(f => f.Cards).ToList();
 
     private void Cull(List<GameEvent> events)
     {
-        var far = state.Cells.Where(kv => kv.Key.Distance > VisibleDistance)
-            .OrderByDescending(kv => kv.Key.Y).ThenBy(kv => kv.Key.X)
-            .Select(kv => (kv.Key, Cards: kv.Value.ToList())).ToList();
+        var far = FarCells();
         if (far.Count == 0) return;
 
         var returned = new List<CardDef>();

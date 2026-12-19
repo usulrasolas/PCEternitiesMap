@@ -94,13 +94,23 @@ public class WalkTests
     }
 
     [Fact]
-    public void Cull_ReturnsDistanceOver3_ToBottom_AndShuffles()
+    public void Cull_RemovesDistanceOver3_ConservesCards()
     {
         var game = Started(40);
         var total = Total(game);
         for (var i = 0; i < 3; i++) Walk(game, new Coord(1, 0));
         Assert.All(game.State.Map.Keys, c => Assert.True(c.Distance <= 3));
         Assert.Equal(total, Total(game));
+    }
+
+    [Fact]
+    public void Walk_NothingCulled_NoShuffle()
+    {
+        var game = Started(40);
+        game.BeginWalk();
+        var r = game.WalkTo(new Coord(1, 0));
+        Assert.DoesNotContain(r.Events, e => e is DeckShuffled);
+        Assert.DoesNotContain(r.Events, e => e is CardsReturned);
     }
 
     [Fact]

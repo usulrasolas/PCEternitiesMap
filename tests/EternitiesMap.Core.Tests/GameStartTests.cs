@@ -90,4 +90,14 @@ public class GameStartTests
         Assert.Equal(1, clone.Deck.Count);
         Assert.Equal(9, clone.GetCounters(a));
     }
+
+    [Fact]
+    public void Start_Twice_Refused()
+    {
+        var game = GameFactory.Create(SixPlanes());
+        Assert.True(game.Start().Ok);
+        var r = game.Start();
+        Assert.False(r.Ok);
+        Assert.Equal("The game has already started", r.Reason);
+    }
 }

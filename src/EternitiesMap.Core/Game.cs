@@ -2,6 +2,7 @@ using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Deck;
 using EternitiesMap.Core.Engine;
+using EternitiesMap.Core.Events;
 using EternitiesMap.Core.Geometry;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Core.Settings;
@@ -16,6 +17,7 @@ public sealed class Game
     private readonly BehaviourRegistry _registry;
     private readonly IPackSettings _packSettings;
     private readonly IReadOnlyList<string> _players;
+    private readonly WalkEngine _walk;
 
     public Game(IReadOnlyList<CardDef> cards, GameSettings settings, IRandom random,
                 BehaviourRegistry registry, IPackSettings packSettings, IReadOnlyList<string>? players = null)
@@ -45,8 +47,6 @@ public sealed class Game
         _walk = new WalkEngine(State, settings, random);
     }
 
-    private readonly WalkEngine _walk;
-
     public ActionResult Start() => _walk.Start();
 
     /// <summary>Sets Pending = ChoosingWalkTarget.</summary>
@@ -58,6 +58,20 @@ public sealed class Game
 
     /// <summary>Null when <see cref="BeginWalk"/> is allowed.</summary>
     public string? WalkBlockedReason => _walk.WalkBlockedReason;
+
+    /// <summary>Manual counter adjustment for any card on the map; negative totals are allowed.</summary>
+    public ActionResult AdjustCounter(string cardId, int delta)
+    {
+        if (State.Pending is not null) return ActionResult.Refused("Finish the current step first");
+        var card = State.Cells.SelectMany(kv => kv.Value).FirstOrDefault(c => c.Id == cardId);
+        if (card is null) return ActionResult.Refused("That card isn't on the map");
+
+        var from = State.GetCounters(card);
+        var to = from + delta;
+        State.SetCounters(card, to);
+        // Task 7: call the card behaviours' OnCounterChanged hook here.
+        return new ActionResult(true, null, [new CountersChanged(card, from, to)]);
+    }
 
     public GameState State { get; }
 }
