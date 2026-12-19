@@ -1,6 +1,6 @@
 # Eternities Map 2.0 — .NET 10 / Avalonia Rework
 
-Status: draft for owner review · Date: 2026-12-19
+Status: for owner approval (builder check done; phenomenon model decided) · Date: 2026-12-19
 
 ## 1. Intent
 
@@ -101,6 +101,7 @@ record CardDef(string Id /* "pca:aretopolis" */, string Name, CardKind Kind /* P
 
 class GameState {
   List<CardDef> Deck;                                   // index 0 = top
+  List<CardDef> PhenomenonPool;                         // Classic mode only (§6.4)
   Dictionary<Coord, List<PlacedCard>> Map;              // usually 1 card per cell; 2 after Spatial Merging
   Dictionary<string, int> Counters;                     // by card id; survives per settings
   List<CardDef> PersistentPhenomena;                    // shown until next planeswalk
@@ -113,6 +114,14 @@ class GameState {
 All randomness goes through an injected `IRandom` so tests can seed it.
 
 **Shuffle** is Fisher–Yates: for `i = n−1 … 1`, swap `deck[i]` with `deck[j]`, `j` uniform in `[0, i]`. Proof of uniformity: position `n−1` receives each of the `n` cards with probability `1/n`; conditional on that, the remaining `n−1` positions are filled by the same procedure on `n−1` cards; by induction every one of the `n!` orderings has probability `1/n · 1/(n−1) · … · 1 = 1/n!`.
+
+### 6.4 Phenomena (owner decision: both models, setting)
+
+Global setting **Phenomena**: `Off` / `Classic (random chance)` (default) / `Official (in the deck)`.
+
+- **Classic** = 1.x behaviour. Phenomena from enabled packs go into `PhenomenonPool`, never the deck. On each walk, roll the normal-walk chance (default 0 %) or the hellride chance (default 25 %); on success pick one uniformly from the *eligible* pool **with replacement** (it stays in the pool). Eligible = its behaviour's deck requirement is met (bug §11.3). The phenomenon is resolved at the destination, then the walk completes as in 1.x `StdPhenomEvent`.
+- **Official** = phenomena are shuffled into the planar deck; the chance sliders are hidden. Per the *Eternities Map* article (builder to verify the exact wording at https://magic.wizards.com/en/articles/archive/feature/eternities-map-2010-07-19-0): a phenomenon drawn for the cell being walked into (hellride) is encountered and resolved, goes to the bottom of the deck, and a plane is drawn for that cell; a phenomenon drawn to fill any other cell goes to the bottom and is replaced. Finite-mode culling never sees phenomena because they're never left on the map.
+- Persistent phenomena (`persistUntilPlaneswalk`) behave the same in both modes.
 
 ### 6.3 Actions and events
 
@@ -185,7 +194,7 @@ Every pending state that the player can back out of has a visible Cancel. 1.x's 
 
 Rules:
 - Card ids are unique within a pack; globally a card is `packId:cardId`.
-- `settings` (optional, top level): card-specific settings a pack declares, e.g. `{ "id": "aretopolisMax", "label": "Maximum scroll counters on Aretopolis", "type": "int", "default": 10, "min": 1, "max": 99 }` or `type: "bool"`. The start menu generates controls from them under the pack's entry; behaviours reference them as `"setting:<id>"` (resolved within the same pack). This keeps card names out of C# and lets mods add settings. (Builder-check item, my call.) The 1.x Aretopolis max/reset and Naar Isle reset settings move into the `pca` pack this way; only card-independent settings (finite mode, distance reset, pre-translate reset, reset on return, phenomenon options) remain global.
+- `settings` (optional, top level): card-specific settings a pack declares, e.g. `{ "id": "aretopolisMax", "label": "Maximum scroll counters on Aretopolis", "type": "int", "default": 10, "min": 1, "max": 99 }` or `type: "bool"`. The start menu generates controls from them under the pack's entry; behaviours reference them as `"setting:<id>"` (resolved within the same pack). This keeps card names out of C# and lets mods add settings. (Builder-check item, my call.) The 1.x Aretopolis max/reset and Naar Isle reset settings move into the `pca` pack this way; only card-independent settings (finite mode, distance reset, pre-translate reset, reset on return, phenomenon mode and chances §6.4) remain global.
 - `image` and/or `scryfallId` — at least one required.
 - `requiresOption`: card is included only if that pack option is on. Replaces 1.x's hard-coded ExpPC2019ixgame/throne/workshop/commander toggles.
 - `status: "unsupported"` excludes a card (used for the not-yet-implemented cards so they stay in the data).
@@ -239,7 +248,7 @@ Reads the 1.x `Resources/` tree and the 1.x code's id ranges/flags (encoded as a
 
 - Pack split mirrors 1.x checkboxes: `pca` (1–86), `moc` (254–278), `amonkhet-me` (87–91), `fiora-me` (92–96), `ixalan` (97–110), `geekchase` (111–140), `pc2019` (141–183), `pc2017` (184–223), `ixalan-me` (224–227), `kaladesh-me` (228–232), `extras-me` (233–239), `phenomena-me` (240–243), `tarkir-me` (244–248), `theros-me` (249–253).
 - Card names and Scryfall ids: built as a reviewed mapping table (1.x number → set code + collector number → Scryfall id/name) using Scryfall set data. Non-Scryfall sets (Geekchase, Multiverse Expansion) get names typed from the card images.
-- Cards 1.x deals as ordinary planes today (including option-gated ones like Steamflogger Workshop, Throne Room of Paliano, Skylight Tower, Ixalan the Binding Isle) ship as plain planes behind their `requiresOption`, so nothing playable is lost; their automation comes later. Only cards 1.x itself disables (e.g. Norn's Seedcore, Past Blast, the three Chambers, Glacial Prison, phenomena that are off when phenomenon support is off) get `status: "unsupported"` — my call, following the "lose nothing" anti-goal.
+- Cards 1.x deals as ordinary planes today (including option-gated ones like Steamflogger Workshop, Throne Room of Paliano, Skylight Tower, Ixalan the Binding Isle) ship as plain planes behind their `requiresOption`, so nothing playable is lost; their automation comes later. Only cards 1.x itself disables (e.g. Norn's Seedcore, Past Blast, the three Chambers, Glacial Prison, ) get `status: "unsupported"` — my call, following the "lose nothing" anti-goal.
 - Output check: the tool fails unless every 1.x card id 1–278 is either in exactly one pack or listed as deliberately excluded (`c0` is the card back, not a card). A test enforces this.
 
 ## 11. 1.x bugs to fix (not port)
@@ -300,7 +309,8 @@ Found while reading the code; the new engine's tests cover each.
 
 ## 15. Testing
 
-- **Core**: geometry (25 visible cells; walk targets; hellride legality; translation; finite-mode cull), Fisher–Yates with seeded RNG plus a chi-square smoke test, every behaviour, every bug in §11, turn tracker and undo.
+- **Core**: both phenomenon modes (classic chance with seeded RNG and replacement; official in-deck encounter/replace),
+  geometry (25 visible cells; walk targets; hellride legality; translation; finite-mode cull), Fisher–Yates with seeded RNG plus a chi-square smoke test, every behaviour, every bug in §11, turn tracker and undo.
 - **Packs**: valid/invalid pack fixtures, overrides, option filtering, image resolution order, Scryfall client against a fake HTTP handler (no network in tests).
 - **Converter**: all 278 ids accounted for.
 - **App**: Avalonia.Headless renders the board at 1280×720, 1920×1080, 3840×2160 and 2560×1080; asserts all 25 cells are inside the window and non-overlapping; one test per Pending state asserting the status line and enabled controls.
