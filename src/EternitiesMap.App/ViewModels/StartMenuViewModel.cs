@@ -1,0 +1,252 @@
+using System.Collections.ObjectModel;
+using System.Reflection;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using EternitiesMap.App.Services;
+using EternitiesMap.Core;
+using EternitiesMap.Core.Behaviours;
+using EternitiesMap.Core.Randomness;
+using EternitiesMap.Packs;
+using EternitiesMap.Packs.Settings;
+
+namespace EternitiesMap.App.ViewModels;
+
+public sealed record PhenomenonModeOption(PhenomenonMode Mode, string Label);
+
+/// <summary>
+/// The start menu (spec §8.3). Every settings change is saved at once; a failed save shows a banner and the
+/// app keeps going with the in-memory settings. New Game builds the deck and the game and hands it to
+/// <c>startGame</c>; any refusal shows its reason in <see cref="Banner"/> and stays on the menu.
+/// </summary>
+public sealed partial class StartMenuViewModel : ViewModelBase
+{
+    public static IReadOnlyList<string> TabNames { get; } =
+        ["Game modes", "Settings", "Phenomena", "Card sets", "Players", "Credits"];
+
+    private readonly AppServices _services;
+    private readonly ILinkOpener _links;
+    private readonly Action<Game, AppServices> _startGame;
+    private readonly string _userPacksDir;
+    private bool _loading;
+    private bool _creating;
+
+    /// <param name="userPacksDir">The mods folder (normally <see cref="AppPaths.UserPacks"/>), opened by "Open mods folder".</param>
+    /// <param name="random">Used for "random first player".</param>
+    public StartMenuViewModel(AppServices services, ILinkOpener links, Action<Game, AppServices> startGame,
+        string userPacksDir, IRandom random)
+    {
+        _services = services;
+        _links = links;
+        _startGame = startGame;
+        _userPacksDir = userPacksDir;
+        Players = new PlayerSetupViewModel(random);
+        PhenomenonModes =
+        [
+            new(PhenomenonMode.Off, "Off"),
+            new(PhenomenonMode.Classic, "Random chance (classic)"),
+            new(PhenomenonMode.Official, "In the deck (official)"),
+            new(PhenomenonMode.OnMap, "On the map (visible)"),
+        ];
+
+        _loading = true;
+        var g = services.Settings.Game;
+        KeepDistantPlanes = !g.CullDistantPlanes;
+        DistanceReset = g.DistanceReset;
+        PreTranslateReset = g.PreTranslateReset;
+        ResetOnReturn = g.ResetOnReturn;
+        PhenomenonMode = g.PhenomenonMode;
+        WalkChance = g.PhenomenonWalkChance;
+        HellrideChance = g.PhenomenonHellrideChance;
+        _loading = false;
+
+        LoadPacks();
+        Banner = StartupSummary(services.StartupWarnings);
+    }
+
+    /// <summary>Inverse of <see cref="GameSettings.CullDistantPlanes"/>.</summary>
+    [ObservableProperty]
+    private bool _keepDistantPlanes;
+
+    [ObservableProperty]
+    private bool _distanceReset;
+
+    [ObservableProperty]
+    private bool _preTranslateReset;
+
+    [ObservableProperty]
+    private bool _resetOnReturn;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowChanceSliders), nameof(SelectedPhenomenonMode))]
+    private PhenomenonMode _phenomenonMode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WalkChanceText))]
+    private int _walkChance;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HellrideChanceText))]
+    private int _hellrideChance;
+
+    /// <summary>Save error, New Game refusal or startup-warnings summary; null when there is nothing to say.</summary>
+    [ObservableProperty]
+    private string? _banner;
+
+    /// <summary>Pack load failures ("folder: error"), shown at the top of "Card sets".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFailures))]
+    private IReadOnlyList<string> _failures = [];
+
+    public bool HasFailures => Failures.Count > 0;
+
+    public bool ShowChanceSliders => PhenomenonMode == PhenomenonMode.Classic;
+    public string WalkChanceText => $"{WalkChance}% chance of a random phenomenon when planeswalking";
+    public string HellrideChanceText => $"{HellrideChance}% chance of a random phenomenon when hellriding";
+
+    public IReadOnlyList<PhenomenonModeOption> PhenomenonModes { get; }
+
+    /// <summary>Combo-box view of <see cref="PhenomenonMode"/>.</summary>
+    public PhenomenonModeOption SelectedPhenomenonMode
+    {
+        get => PhenomenonModes.First(m => m.Mode == PhenomenonMode);
+        set
+        {
+            if (value is not null) PhenomenonMode = value.Mode;
+        }
+    }
+
+    public ObservableCollection<PackItemViewModel> Packs { get; } = [];
+
+    public PlayerSetupViewModel Players { get; }
+
+    public string Credits { get; } = ReadCredits();
+
+    partial void OnKeepDistantPlanesChanged(bool value) => UpdateGame(g => g with { CullDistantPlanes = !value });
+    partial void OnDistanceResetChanged(bool value) => UpdateGame(g => g with { DistanceReset = value });
+    partial void OnPreTranslateResetChanged(bool value) => UpdateGame(g => g with { PreTranslateReset = value });
+    partial void OnResetOnReturnChanged(bool value) => UpdateGame(g => g with { ResetOnReturn = value });
+    partial void OnPhenomenonModeChanged(PhenomenonMode value) => UpdateGame(g => g with { PhenomenonMode = value });
+
+    partial void OnWalkChanceChanged(int value) =>
+        UpdateGame(g => g with { PhenomenonWalkChance = Math.Clamp(value, 0, 100) });
+
+    partial void OnHellrideChanceChanged(int value) =>
+        UpdateGame(g => g with { PhenomenonHellrideChance = Math.Clamp(value, 0, 100) });
+
+    private void UpdateGame(Func<GameSettings, GameSettings> change) => Update(s => s with { Game = change(s.Game) });
+
+    /// <summary>Applies the change to the current settings and saves; a failed save shows its reason.</summary>
+    private void Update(Func<UserSettings, UserSettings> change)
+    {
+        if (_loading) return;
+        var error = _services.Save(change(_services.Settings));
+        if (error is not null) Banner = error;
+    }
+
+    private bool CanNewGame() => !_creating;
+
+    [RelayCommand(CanExecute = nameof(CanNewGame))]
+    private void NewGame()
+    {
+        if (_creating) return;
+        _creating = true;
+        NewGameCommand.NotifyCanExecuteChanged();
+        var started = false;
+        try
+        {
+            started = TryStartGame();
+        }
+        finally
+        {
+            // After a successful start this menu is being replaced; it stays disabled so a second click can't start another game.
+            if (!started)
+            {
+                _creating = false;
+                NewGameCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    private bool TryStartGame()
+    {
+        var resolved = _services.Resolve();
+        var deck = DeckAssembler.Assemble(_services.Catalog, resolved);
+        if (deck.Reason is not null)
+        {
+            Banner = deck.Reason;
+            return false;
+        }
+        if (Players.Validation is { } invalid)
+        {
+            Banner = invalid;
+            return false;
+        }
+
+        Game game;
+        ActionResult start;
+        try
+        {
+            game = new Game(deck.Cards, _services.Settings.Game, new SystemRandom(), BehaviourRegistry.CreateDefault(),
+                resolved, Players.ForGame());
+            start = game.Start();
+        }
+        catch (ArgumentException ex)
+        {
+            Banner = $"Couldn't start the game: {ex.Message}";
+            return false;
+        }
+        if (!start.Ok)
+        {
+            Banner = start.Reason ?? "Couldn't start the game";
+            return false;
+        }
+        _startGame(game, _services);
+        return true;
+    }
+
+    [RelayCommand]
+    private void OpenModsFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(_userPacksDir);
+            _links.Open(new Uri(Path.GetFullPath(_userPacksDir)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UriFormatException)
+        {
+            Banner = $"Couldn't open the mods folder: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void ReloadPacks()
+    {
+        _services.Reload();
+        LoadPacks();
+        Banner = StartupSummary(_services.StartupWarnings);
+    }
+
+    private void LoadPacks()
+    {
+        var resolved = _services.Resolve();
+        Packs.Clear();
+        foreach (var entry in _services.Catalog.Packs)
+            Packs.Add(new PackItemViewModel(entry, _services.Settings, resolved, Update));
+        Failures = _services.Catalog.Failures.Select(f => $"{f.Folder}: {f.Error}").ToList();
+    }
+
+    private static string? StartupSummary(IReadOnlyList<string> warnings) => warnings.Count switch
+    {
+        0 => null,
+        1 => warnings[0],
+        _ => $"{warnings[0]} (+{warnings.Count - 1} more — see Card sets)",
+    };
+
+    private static string ReadCredits()
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("EternitiesMap.App.credits.txt");
+        if (stream is null) return "";
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}

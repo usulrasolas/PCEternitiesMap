@@ -60,9 +60,14 @@ public sealed class AppServices
         foreach (var entry in catalog.Packs)
         {
             var id = entry.Pack.Manifest.Id;
-            warnings.AddRange(entry.Pack.Warnings.Select(w =>
-                w.StartsWith(id, StringComparison.Ordinal) ? w : $"{id}: {w}"));
+            warnings.AddRange(entry.Pack.Warnings.Select(w => QualifyWarning(id, w)));
         }
         return (catalog, warnings);
     }
+
+    /// <summary>Prefixes a pack warning with its pack id unless it already starts with "id/" or "id:".</summary>
+    internal static string QualifyWarning(string packId, string warning) =>
+        warning.StartsWith(packId + "/", StringComparison.Ordinal) || warning.StartsWith(packId + ":", StringComparison.Ordinal)
+            ? warning
+            : $"{packId}: {warning}";
 }

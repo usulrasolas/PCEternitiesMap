@@ -19,7 +19,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
+    <InternalsVisibleTo Include="EternitiesMap.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\credits.txt" />
+    <EmbeddedResource Include="Assets\credits.txt" LogicalName="EternitiesMap.App.credits.txt" />
   </ItemGroup>
 
 </Project>

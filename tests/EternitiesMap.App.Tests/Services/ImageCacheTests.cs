@@ -80,6 +80,7 @@ public sealed class ImageCacheTests : IDisposable
         Assert.Equal(1, loads);
         Assert.Single(log);
         Assert.Contains("bad jpeg", log[0]);
+        Assert.Contains(Path.Combine(_root, "p1", "img", "a.jpg"), log[0]); // the resolved full path
     }
 
     [Fact]
@@ -89,6 +90,6 @@ public sealed class ImageCacheTests : IDisposable
         var log = new List<string>();
         var cache = new ImageCache(c, _ => null, _placeholder, log.Add);
         Assert.Same(_placeholder, cache.Get(Card(c, "a")));
-        Assert.Single(log);
+        Assert.Contains(Path.Combine(_root, "p1", "img", "a.jpg"), Assert.Single(log));
     }
 }

@@ -1,0 +1,407 @@
+using EternitiesMap.App.ViewModels;
+using EternitiesMap.Core;
+using EternitiesMap.Packs.Settings;
+
+namespace EternitiesMap.App.Tests.ViewModels;
+
+public sealed class StartMenuViewModelTests : IDisposable
+{
+    private const string PlayersInvalid = "Enter 2–12 different player names, or none to play without turn tracking";
+    private readonly StartMenuFixture _f = new();
+
+    public void Dispose() => _f.Dispose();
+
+    private const string OptionsAndSettings = """
+        , "description": "First pack",
+          "options": [ { "id": "extra", "label": "Extra cards", "default": false } ],
+          "settings": [ { "id": "flag", "label": "A flag", "type": "bool", "default": "true" },
+                        { "id": "count", "label": "How many", "type": "int", "default": "3", "min": 1, "max": 5 } ]
+        """;
+
+    private void OnePlayablePack(bool defaultEnabled = true) =>
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one", defaultEnabled, OptionsAndSettings));
+
+    [Fact]
+    public void StartMenu_LoadsPacksFromCatalog_WithOptionsAndSettings()
+    {
+        OnePlayablePack();
+        _f.WritePack(_f.BuiltIn, "two", StartMenuFixture.Pack("two"));
+        _f.WritePack(_f.User, "two", StartMenuFixture.Pack("two", defaultEnabled: false,
+            cards: """{ "id": "a", "name": "A", "kind": "bogus", "scryfallId": "abc" }"""));
+        _f.WritePack(_f.User, "broken", "{ not json");
+
+        var vm = _f.Menu();
+
+        Assert.Equal(["one", "two"], vm.Packs.Select(p => p.Id));
+        var one = vm.Packs[0];
+        Assert.Equal("Pack one", one.Name);
+        Assert.Equal("First pack", one.Description);
+        Assert.True(one.Enabled);
+        Assert.False(one.Overridden);
+        Assert.False(one.ShowOverrideHint);
+        Assert.Empty(one.Warnings);
+        var option = Assert.Single(one.Options);
+        Assert.Equal("Extra cards", option.Label);
+        Assert.False(option.IsOn);
+        Assert.Equal(2, one.Settings.Count);
+        Assert.True(one.Settings[0].IsBool);
+        Assert.Equal("A flag", one.Settings[0].Label);
+        Assert.True(one.Settings[0].BoolValue);
+        var count = one.Settings[1];
+        Assert.True(count.IsInt);
+        Assert.Equal(3m, count.IntValue);
+        Assert.Equal(1m, count.Minimum);
+        Assert.Equal(5m, count.Maximum);
+
+        var two = vm.Packs[1];
+        Assert.True(two.Overridden);
+        Assert.False(two.Enabled);
+        Assert.True(two.ShowOverrideHint);
+        Assert.Contains(two.Warnings, w => w.StartsWith("two/a: ", StringComparison.Ordinal));
+
+        Assert.Contains(vm.Failures, f => f.StartsWith("broken: ", StringComparison.Ordinal));
+        Assert.NotNull(vm.Banner);
+        Assert.Equal(6, StartMenuViewModel.TabNames.Count);
+        Assert.Contains("Planechase", vm.Credits);
+    }
+
+    [Fact]
+    public void StartMenu_ToggleSaves()
+    {
+        OnePlayablePack();
+        _f.WritePack(_f.User, "one-b", StartMenuFixture.Pack("one-b", defaultEnabled: false));
+        var vm = _f.Menu();
+        var one = vm.Packs[0];
+
+        one.Enabled = false;
+        Assert.False(_f.Store.Saved!.PackEnabled["one"]);
+        one.Options[0].IsOn = true;
+        Assert.True(_f.Store.Saved!.Options["one/extra"]);
+        Assert.False(_f.Store.Saved!.PackEnabled["one"]); // earlier changes kept
+        one.Settings[1].IntValue = 4;
+        Assert.Equal("4", _f.Store.Saved!.PackSettings["one/count"]);
+        one.Settings[0].BoolValue = false;
+        Assert.Equal("false", _f.Store.Saved!.PackSettings["one/flag"]);
+
+        vm.KeepDistantPlanes = true;
+        Assert.False(_f.Store.Saved!.Game.CullDistantPlanes);
+        vm.DistanceReset = true;
+        vm.PreTranslateReset = true;
+        vm.ResetOnReturn = false;
+        vm.PhenomenonMode = PhenomenonMode.Official;
+        var g = _f.Store.Saved!.Game;
+        Assert.True(g.DistanceReset);
+        Assert.True(g.PreTranslateReset);
+        Assert.False(g.ResetOnReturn);
+        Assert.Equal(PhenomenonMode.Official, g.PhenomenonMode);
+        vm.PhenomenonMode = PhenomenonMode.Classic;
+        vm.WalkChance = 40;
+        vm.HellrideChance = 60;
+        Assert.Equal(40, _f.Store.Saved!.Game.PhenomenonWalkChance);
+        Assert.Equal(60, _f.Store.Saved!.Game.PhenomenonHellrideChance);
+        Assert.Null(vm.Banner);
+
+        var saves = _f.Store.Saves;
+        vm.Players.NewName = "Ann";
+        vm.Players.AddCommand.Execute(null);
+        Assert.Equal(saves, _f.Store.Saves); // player names are per session, not saved
+    }
+
+    [Fact]
+    public void StartMenu_LoadsSavedSettings()
+    {
+        OnePlayablePack();
+        _f.Store = new StartMenuFixture.FakeStore(new UserSettings
+        {
+            Game = new GameSettings { CullDistantPlanes = false, PhenomenonMode = PhenomenonMode.OnMap, PhenomenonWalkChance = 7 },
+            PackEnabled = new Dictionary<string, bool> { ["one"] = false },
+            Options = new Dictionary<string, bool> { ["one/extra"] = true },
+            PackSettings = new Dictionary<string, string> { ["one/count"] = "9" },
+        });
+        var vm = _f.Menu();
+        Assert.True(vm.KeepDistantPlanes);
+        Assert.Equal(PhenomenonMode.OnMap, vm.PhenomenonMode);
+        Assert.Equal(7, vm.WalkChance);
+        Assert.False(vm.Packs[0].Enabled);
+        Assert.True(vm.Packs[0].Options[0].IsOn);
+        Assert.Equal(5m, vm.Packs[0].Settings[1].IntValue); // clamped to max
+        Assert.Equal(0, _f.Store.Saves); // loading doesn't save
+    }
+
+    [Fact]
+    public void StartMenu_OverrideHint_HiddenOnceToggled()
+    {
+        _f.WritePack(_f.BuiltIn, "two", StartMenuFixture.Pack("two"));
+        _f.WritePack(_f.User, "two", StartMenuFixture.Pack("two", defaultEnabled: false));
+        var vm = _f.Menu();
+        var two = vm.Packs[0];
+        Assert.True(two.ShowOverrideHint);
+        two.Enabled = true;
+        Assert.False(two.ShowOverrideHint);
+        two.Enabled = false;
+        Assert.False(two.ShowOverrideHint);
+    }
+
+    [Fact]
+    public void StartMenu_SaveFails_ShowsBanner_KeepsWorking()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one", extra: OptionsAndSettings, cards:
+            """{ "id": "a", "name": "A", "kind": "plane", "scryfallId": "abc" }, { "id": "p", "name": "P", "kind": "phenomenon", "scryfallId": "abd" }"""));
+        _f.Store = new StartMenuFixture.FakeStore(saveError: new IOException("disk full"));
+        var services = _f.Services();
+        var vm = _f.Menu(services);
+
+        vm.PhenomenonMode = PhenomenonMode.Off;
+        Assert.Equal("Settings couldn't be saved: disk full", vm.Banner);
+        Assert.Equal(PhenomenonMode.Off, services.Settings.Game.PhenomenonMode);
+
+        vm.Packs[0].Options[0].IsOn = true;
+        Assert.True(services.Settings.Options["one/extra"]);
+
+        vm.NewGameCommand.Execute(null);
+        var game = Assert.Single(_f.Started);
+        Assert.Empty(game.State.PhenomenonPool); // the in-memory Off setting was used
+    }
+
+    [Fact]
+    public void StartMenu_NewGame_NothingEnabled_ShowsReason()
+    {
+        OnePlayablePack(defaultEnabled: false);
+        var vm = _f.Menu();
+        vm.NewGameCommand.Execute(null);
+        Assert.Equal("No cards are enabled — turn on at least one card set", vm.Banner);
+        Assert.Empty(_f.Started);
+        Assert.True(vm.NewGameCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void StartMenu_NewGame_NoPacksAtAll_ShowsReason()
+    {
+        var vm = _f.Menu();
+        vm.NewGameCommand.Execute(null);
+        Assert.Equal("No cards are enabled — turn on at least one card set", vm.Banner);
+        Assert.Empty(_f.Started);
+    }
+
+    [Fact]
+    public void StartMenu_NewGame_OnePlayer_ShowsValidation()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        vm.Players.NewName = "Ann";
+        vm.Players.AddCommand.Execute(null);
+        Assert.Equal(PlayersInvalid, vm.Players.Validation);
+
+        vm.NewGameCommand.Execute(null);
+        Assert.Equal(PlayersInvalid, vm.Banner);
+        Assert.Empty(_f.Started);
+    }
+
+    [Fact]
+    public void StartMenu_Players_DuplicatesBlanksAndTooMany_Invalid()
+    {
+        var p = _f.Menu().Players;
+        Assert.Null(p.Validation); // none = no turn tracking
+        p.NewName = "Ann";
+        p.AddCommand.Execute(null);
+        p.NewName = " ann ";
+        p.AddCommand.Execute(null);
+        Assert.Equal(PlayersInvalid, p.Validation); // duplicate, ignoring case and spaces
+        p.Names[1].Name = "Bob";
+        Assert.Null(p.Validation);
+        p.Names[1].Name = "  ";
+        Assert.Equal(PlayersInvalid, p.Validation);
+        p.Names[1].Name = "Bob";
+        for (var i = 3; i <= 12; i++)
+        {
+            p.NewName = "";
+            p.AddCommand.Execute(null); // blank → "Player N"
+        }
+        Assert.Equal(12, p.Names.Count);
+        Assert.Equal("Player 12", p.Names[11].Name);
+        Assert.Null(p.Validation);
+        Assert.False(p.AddCommand.CanExecute(null));
+        p.AddCommand.Execute(null);
+        Assert.Equal(12, p.Names.Count);
+        p.RemoveCommand.Execute(p.Names[0]);
+        Assert.Equal(11, p.Names.Count);
+        Assert.True(p.AddCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void StartMenu_NewGame_StartsGameWithPlayersInOrder()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        foreach (var n in new[] { "Ann", "Bob", "Cy" })
+        {
+            vm.Players.NewName = n;
+            vm.Players.AddCommand.Execute(null);
+        }
+        Assert.Equal("", vm.Players.NewName);
+        vm.Players.MoveUpCommand.Execute(vm.Players.Names[2]);   // Ann, Cy, Bob
+        vm.Players.MoveDownCommand.Execute(vm.Players.Names[0]); // Cy, Ann, Bob
+        vm.Players.MoveUpCommand.Execute(vm.Players.Names[0]);   // no-op at top
+        vm.Players.MoveDownCommand.Execute(vm.Players.Names[2]); // no-op at bottom
+
+        vm.NewGameCommand.Execute(null);
+
+        var game = Assert.Single(_f.Started);
+        Assert.Equal(["Cy", "Ann", "Bob"], game.State.Turns!.Players);
+        Assert.Equal("Cy", game.State.Turns.Active);
+        Assert.NotEmpty(game.State.Active);
+        Assert.Null(vm.Banner);
+    }
+
+    [Fact]
+    public void StartMenu_NewGame_NoPlayers_NoTurnTracking()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        vm.NewGameCommand.Execute(null);
+        Assert.Null(Assert.Single(_f.Started).State.Turns);
+    }
+
+    [Fact]
+    public void StartMenu_NewGameTwice_OneGame()
+    {
+        OnePlayablePack();
+        StartMenuViewModel? vm = null;
+        var calls = 0;
+        vm = _f.Menu(onStart: (_, _) =>
+        {
+            calls++;
+            Assert.False(vm!.NewGameCommand.CanExecute(null));
+            vm.NewGameCommand.Execute(null); // re-entrant click while the game is being created
+        });
+
+        vm.NewGameCommand.Execute(null);
+        vm.NewGameCommand.Execute(null); // double click
+
+        Assert.Equal(1, calls);
+        Assert.False(vm.NewGameCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void StartMenu_NewGame_DuplicateNames_ShowsValidation()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        vm.Players.NewName = "Ann";
+        vm.Players.AddCommand.Execute(null);
+        vm.Players.NewName = "Ann2";
+        vm.Players.AddCommand.Execute(null);
+        vm.Players.Names[1].Name = "Ann";
+        vm.NewGameCommand.Execute(null);
+        Assert.Equal(PlayersInvalid, vm.Banner);
+        Assert.Empty(_f.Started);
+        Assert.True(vm.NewGameCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void StartMenu_RandomFirst_RotatesOrder()
+    {
+        var random = new FixedRandom(2);
+        var p = _f.Menu(random: random).Players;
+        foreach (var n in new[] { "A", "B", "C", "D" })
+        {
+            p.NewName = n;
+            p.AddCommand.Execute(null);
+        }
+        p.RandomFirstCommand.Execute(null);
+        Assert.Equal(["C", "D", "A", "B"], p.Names.Select(x => x.Name));
+        Assert.Equal([4], random.Bounds);
+    }
+
+    [Fact]
+    public void StartMenu_RandomFirst_Seeded_IsReproducible()
+    {
+        static string[] Run(int seed, StartMenuFixture f)
+        {
+            var p = f.Menu(random: new Core.Randomness.SystemRandom(seed)).Players;
+            foreach (var n in new[] { "A", "B", "C", "D", "E" })
+            {
+                p.NewName = n;
+                p.AddCommand.Execute(null);
+            }
+            p.RandomFirstCommand.Execute(null);
+            return p.Names.Select(x => x.Name).ToArray();
+        }
+        var first = Run(42, _f);
+        Assert.Equal(first, Run(42, _f));
+        var k = Array.IndexOf(first, "A");
+        Assert.Equal(["A", "B", "C", "D", "E"], first.Skip(k).Concat(first.Take(k))); // a rotation, order kept
+    }
+
+    [Fact]
+    public void StartMenu_ChanceSliders_OnlyInClassic()
+    {
+        var vm = _f.Menu();
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        vm.PhenomenonMode = PhenomenonMode.Classic;
+        Assert.True(vm.ShowChanceSliders);
+        foreach (var mode in new[] { PhenomenonMode.Off, PhenomenonMode.Official, PhenomenonMode.OnMap })
+        {
+            vm.PhenomenonMode = mode;
+            Assert.False(vm.ShowChanceSliders);
+        }
+        Assert.Contains(nameof(StartMenuViewModel.ShowChanceSliders), changed);
+        Assert.Equal(["Off", "Random chance (classic)", "In the deck (official)", "On the map (visible)"],
+            vm.PhenomenonModes.Select(m => m.Label));
+        vm.SelectedPhenomenonMode = vm.PhenomenonModes[3];
+        Assert.Equal(PhenomenonMode.OnMap, vm.PhenomenonMode);
+        vm.PhenomenonMode = PhenomenonMode.Classic;
+        Assert.Same(vm.PhenomenonModes[1], vm.SelectedPhenomenonMode);
+        vm.WalkChance = 30;
+        Assert.Equal("30% chance of a random phenomenon when planeswalking", vm.WalkChanceText);
+        vm.HellrideChance = 45;
+        Assert.Equal("45% chance of a random phenomenon when hellriding", vm.HellrideChanceText);
+    }
+
+    [Fact]
+    public void StartMenu_OpenModsFolder_CreatesAndOpensIt()
+    {
+        var vm = _f.Menu();
+        Assert.False(Directory.Exists(_f.User));
+        vm.OpenModsFolderCommand.Execute(null);
+        Assert.True(Directory.Exists(_f.User));
+        var uri = Assert.Single(_f.Links.Opened);
+        Assert.True(uri.IsFile);
+        Assert.Equal(Path.GetFullPath(_f.User), uri.LocalPath);
+    }
+
+    [Fact]
+    public void StartMenu_ReloadPacks_PicksUpNewPacksAndFailures()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        Assert.Single(vm.Packs);
+        Assert.Empty(vm.Failures);
+        _f.WritePack(_f.User, "two", StartMenuFixture.Pack("two"));
+        _f.WritePack(_f.User, "bad", "{");
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        vm.ReloadPacksCommand.Execute(null);
+
+        Assert.Equal(["one", "two"], vm.Packs.Select(p => p.Id));
+        Assert.Single(vm.Failures);
+        Assert.Contains(nameof(StartMenuViewModel.Failures), changed);
+        vm.Packs[1].Enabled = false; // new items are wired to saving
+        Assert.False(_f.Store.Saved!.PackEnabled["two"]);
+    }
+
+    [Fact]
+    public void StartMenu_Banner_SummarisesStartupWarnings()
+    {
+        OnePlayablePack();
+        Assert.Null(_f.Menu().Banner);
+        _f.WritePack(_f.User, "bad", "{");
+        _f.WritePack(_f.User, "bad2", "{");
+        var banner = _f.Menu().Banner;
+        Assert.NotNull(banner);
+        Assert.StartsWith("bad: ", banner);
+        Assert.EndsWith("(+1 more — see Card sets)", banner);
+    }
+}

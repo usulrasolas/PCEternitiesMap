@@ -98,4 +98,12 @@ public sealed class AppServicesTests : IDisposable
         svc.Reload();
         Assert.Equal(2, svc.Catalog.Packs.Count);
     }
+
+    [Theory]
+    [InlineData("good", "good/a: bad kind", "good/a: bad kind")]
+    [InlineData("good", "good: option #0: missing id", "good: option #0: missing id")]
+    [InlineData("good", "goodies/a: other", "good: goodies/a: other")]
+    [InlineData("good", "good", "good: good")]
+    public void QualifyWarning_PrefixesUnlessAlreadyQualified(string id, string warning, string expected) =>
+        Assert.Equal(expected, AppServices.QualifyWarning(id, warning));
 }

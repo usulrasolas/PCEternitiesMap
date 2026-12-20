@@ -1,0 +1,99 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
+using EternitiesMap.App.Tests.ViewModels;
+using EternitiesMap.App.ViewModels;
+using EternitiesMap.App.Views;
+
+namespace EternitiesMap.App.Tests.Views;
+
+public sealed class StartMenuViewTests : IDisposable
+{
+    private readonly StartMenuFixture _f = new();
+
+    public void Dispose() => _f.Dispose();
+
+    private (Window Window, StartMenuView View) Show(StartMenuViewModel vm)
+    {
+        var view = new StartMenuView { DataContext = vm };
+        var window = new Window { Width = 1280, Height = 800, Content = view };
+        window.Show();
+        return (window, view);
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_HasSixTabs()
+    {
+        var (_, view) = Show(_f.Menu());
+        var tabs = view.GetLogicalDescendants().OfType<TabControl>().Single();
+        var headers = tabs.Items.Cast<TabItem>().Select(t => t.Header as string ?? "").ToArray();
+        Assert.Equal(["Game modes", "Settings", "Phenomena", "Card sets", "Players", "Credits"], headers);
+        Assert.Equal(StartMenuViewModel.TabNames, headers);
+        Assert.Contains(view.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "New Game");
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_ShowsFailuresAndWarnings()
+    {
+        _f.WritePack(_f.BuiltIn, "two", StartMenuFixture.Pack("two"));
+        _f.WritePack(_f.User, "two", StartMenuFixture.Pack("two", defaultEnabled: false,
+            cards: """{ "id": "a", "name": "A", "kind": "bogus", "scryfallId": "abc" }, { "id": "b", "name": "B", "kind": "plane", "scryfallId": "abd" }"""));
+        _f.WritePack(_f.User, "broken", "{ not json");
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        var tabs = view.GetLogicalDescendants().OfType<TabControl>().Single();
+        tabs.SelectedIndex = 3;
+        window.UpdateLayout();
+
+        foreach (var expander in view.GetVisualDescendants().OfType<Expander>()) expander.IsExpanded = true;
+        window.UpdateLayout();
+
+        var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible)
+            .Select(t => t.Text ?? "").ToList();
+        Assert.Contains(texts, t => t.StartsWith("broken: ", StringComparison.Ordinal));
+        Assert.Contains(texts, t => t.StartsWith("two/a: ", StringComparison.Ordinal));
+        Assert.Contains("Overridden by your mods folder", texts);
+        Assert.Contains("Turn on to use your version", texts);
+        Assert.Contains(view.GetVisualDescendants().OfType<CheckBox>(),
+            c => c.Content as string == "Pack two" && c.IsChecked == false);
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ShowsStartMenu_ThenPlaceholderAfterNewGame()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
+        var main = new MainWindowViewModel();
+        var services = _f.Services();
+        main.Current = new StartMenuViewModel(services, _f.Links, main.ShowGame, _f.User, new FixedRandom(0));
+        var window = new MainWindow { DataContext = main };
+        window.Show();
+        Assert.Single(window.GetVisualDescendants().OfType<StartMenuView>());
+
+        ((StartMenuViewModel)main.Current).NewGameCommand.Execute(null);
+        window.UpdateLayout();
+
+        Assert.Equal(MainWindowViewModel.GameStartedPlaceholder, Assert.IsType<PlaceholderViewModel>(main.Current).Text);
+        Assert.Empty(window.GetVisualDescendants().OfType<StartMenuView>());
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_PhenomenaSliders_BindToChances()
+    {
+        var vm = _f.Menu();
+        vm.PhenomenonMode = Core.PhenomenonMode.Classic;
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 2;
+        window.UpdateLayout();
+        var sliders = view.GetVisualDescendants().OfType<Slider>().ToList();
+        Assert.Equal(2, sliders.Count);
+        sliders[0].Value = 35;
+        sliders[1].Value = 70;
+        Assert.Equal(35, vm.WalkChance);
+        Assert.Equal(70, vm.HellrideChance);
+
+        vm.PhenomenonMode = Core.PhenomenonMode.Off;
+        window.UpdateLayout();
+        Assert.All(sliders, s => Assert.False(s.IsEffectivelyVisible));
+    }
+}

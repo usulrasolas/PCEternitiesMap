@@ -35,11 +35,11 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
         {
             var bitmap = loadBitmap(path);
             if (bitmap is not null) return bitmap;
-            log?.Invoke($"{card.Id}: image \"{card.ImagePath}\" couldn't be loaded");
+            log?.Invoke($"{card.Id}: image \"{path}\" couldn't be loaded");
         }
         catch (Exception ex)
         {
-            log?.Invoke($"{card.Id}: image \"{card.ImagePath}\" couldn't be loaded: {ex.Message}");
+            log?.Invoke($"{card.Id}: image \"{path}\" couldn't be loaded: {ex.Message}");
         }
         return placeholder;
     }
