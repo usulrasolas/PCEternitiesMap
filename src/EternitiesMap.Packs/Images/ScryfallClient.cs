@@ -41,7 +41,9 @@ public sealed class ScryfallClient
             if (url is null) return Fail("no image available");
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
                 || uri.Scheme != Uri.UriSchemeHttps
-                || !string.Equals(uri.Host, ImageHost, StringComparison.OrdinalIgnoreCase))
+                || !string.Equals(uri.Host, ImageHost, StringComparison.OrdinalIgnoreCase)
+                || !uri.IsDefaultPort
+                || uri.UserInfo.Length > 0)
                 return Fail("unexpected image host");
 
             var img = await GetAsync(uri, ImageHost, "image/*", MaxImageBytes, ct);

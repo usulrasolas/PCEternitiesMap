@@ -83,6 +83,9 @@ public class ScryfallClientTests
     [InlineData("http://cards.scryfall.io/a.jpg")]
     [InlineData("https://cards.scryfall.io.evil.com/a.jpg")]
     [InlineData("not a url")]
+    [InlineData("https://cards.scryfall.io:8443/a.jpg")]
+    [InlineData("https://user:pw@cards.scryfall.io/a.jpg")]
+    [InlineData("https://user@cards.scryfall.io/a.jpg")]
     public async Task Client_ForeignImageHost_Refused(string url)
     {
         var (c, h, t) = Make();
