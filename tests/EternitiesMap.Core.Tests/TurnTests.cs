@@ -94,6 +94,15 @@ public class TurnTests
     }
 
     [Fact]
+    public void ExtraTurn_And_SetActivePlayer_EmitEvents()
+    {
+        var game = Started(Names);
+        Assert.Equal(new ExtraTurnGranted("Ann"), Assert.Single(game.ExtraTurn().Events));
+        Assert.Equal(new ExtraTurnGranted("Cy"), Assert.Single(game.ExtraTurn(" Cy ").Events));
+        Assert.Equal(new ActivePlayerSet("Bo"), Assert.Single(game.SetActivePlayer("Bo").Events));
+    }
+
+    [Fact]
     public void ExtraTurn_UnknownPlayer_Refused()
     {
         var game = Started(Names);

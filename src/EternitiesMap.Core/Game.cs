@@ -68,13 +68,13 @@ public sealed class Game
     }
 
     private const int UndoDepth = 20;
-    private readonly List<GameState> _undo = [];
+    private readonly List<(GameState State, string Description)> _undo = [];
 
     /// <summary>
     /// Runs <paramref name="action"/>; when it succeeds, the state from before it ran becomes an undo snapshot.
     /// When it throws, the state is put back as it was and the exception propagates.
     /// </summary>
-    private ActionResult Undoable(Func<ActionResult> action)
+    private ActionResult Undoable(string description, Func<ActionResult> action)
     {
         var before = State.Clone();
         ActionResult result;
@@ -86,7 +86,7 @@ public sealed class Game
         }
         if (result.Ok)
         {
-            _undo.Add(before);
+            _undo.Add((before, description));
             if (_undo.Count > UndoDepth) _undo.RemoveAt(0);
         }
         return result;
@@ -99,28 +99,28 @@ public sealed class Game
     public ActionResult Undo()
     {
         if (UndoBlockedReason is { } blocked) return ActionResult.Refused(blocked);
-        var snapshot = _undo[^1];
+        var (snapshot, description) = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         State.RestoreFrom(snapshot);
-        return new ActionResult(true, null, [new UndoPerformed()]);
+        return new ActionResult(true, null, [new UndoPerformed(description)]);
     }
 
     public ActionResult Start() => _walk.Start();
 
     /// <summary>Sets Pending = ChoosingWalkTarget.</summary>
-    public ActionResult BeginWalk() => Undoable(_walk.BeginWalk);
+    public ActionResult BeginWalk() => Undoable("Begin planeswalk", _walk.BeginWalk);
 
     /// <summary>Cancels a planeswalk being chosen; chaos abilities queued behind it then run.</summary>
-    public ActionResult CancelWalk() => Undoable(() => ContinueChaos(_walk.CancelWalk()));
+    public ActionResult CancelWalk() => Undoable("Cancel planeswalk", () => ContinueChaos(_walk.CancelWalk()));
 
-    public ActionResult WalkTo(Coord target) => Undoable(() => ContinueChaos(_walk.WalkTo(target)));
+    public ActionResult WalkTo(Coord target) => Undoable("Planeswalk", () => ContinueChaos(_walk.WalkTo(target)));
 
     /// <summary>Null when <see cref="BeginWalk"/> is allowed.</summary>
     public string? WalkBlockedReason => _walk.WalkBlockedReason;
 
     /// <summary>Manual counter adjustment for any card on the map; negative totals are allowed.</summary>
     public ActionResult AdjustCounter(string cardId, int delta) =>
-        delta == 0 ? AdjustCounterCore(cardId, delta) : Undoable(() => AdjustCounterCore(cardId, delta));
+        delta == 0 ? AdjustCounterCore(cardId, delta) : Undoable("Counter change", () => AdjustCounterCore(cardId, delta));
 
     private ActionResult AdjustCounterCore(string cardId, int delta)
     {
@@ -157,7 +157,7 @@ public sealed class Game
     /// emitted an event or set a Pending; otherwise the UI is told to zoom the card so the players can read it.
     /// When a card sets a Pending, the cards after it wait in <see cref="GameState.ChaosQueue"/> until it resolves.
     /// </summary>
-    public ActionResult RollChaos() => Undoable(RollChaosCore);
+    public ActionResult RollChaos() => Undoable("Chaos", RollChaosCore);
 
     private ActionResult RollChaosCore()
     {
@@ -198,7 +198,7 @@ public sealed class Game
     }
 
     /// <summary>Resolves the current Pending choice; each Pending type accepts its own ids.</summary>
-    public ActionResult Choose(string choiceId) => Undoable(() => ContinueChaos(ChooseCore(choiceId)));
+    public ActionResult Choose(string choiceId) => Undoable("Choice", () => ContinueChaos(ChooseCore(choiceId)));
 
     private ActionResult ChooseCore(string choiceId)
     {
@@ -207,7 +207,7 @@ public sealed class Game
         {
             null => ActionResult.Refused("Nothing to choose right now"),
             RevealResolve reveal when choiceId == "done" => ResolveReveal(reveal),
-            ScryTop when choiceId == "top" => FinishChoice(),
+            ScryTop scry when choiceId == "top" => FinishChoice(new CardMovedInDeck(scry.Card, true)),
             ScryTop when choiceId == "bottom" => ResolveScryBottom(),
             AcknowledgePhenomenon ack when choiceId == "continue" => _phenomena.Continue(ack),
             PickOne pick => _phenomena.Pick(pick, choiceId),
@@ -215,22 +215,23 @@ public sealed class Game
         };
     }
 
-    private ActionResult FinishChoice()
+    private ActionResult FinishChoice(params IReadOnlyList<GameEvent> events)
     {
         State.Pending = null;
-        return new ActionResult(true, null, []);
+        return new ActionResult(true, null, events);
     }
 
     private ActionResult ResolveReveal(RevealResolve reveal)
     {
         foreach (var card in reveal.Cards) State.Deck.PutBottom(card);
-        return FinishChoice();
+        return FinishChoice([.. reveal.Cards.Select(c => new CardMovedInDeck(c, false))]);
     }
 
     private ActionResult ResolveScryBottom()
     {
-        State.Deck.PutBottom(State.Deck.Draw());
-        return FinishChoice();
+        var card = State.Deck.Draw();
+        State.Deck.PutBottom(card);
+        return FinishChoice(new CardMovedInDeck(card, false));
     }
 
     public GameState State { get; }
@@ -242,7 +243,7 @@ public sealed class Game
         : null;
 
     /// <summary>Advances to the next player (or the extra-turn override) and runs upkeep for every active card.</summary>
-    public ActionResult NextTurn() => Undoable(NextTurnCore);
+    public ActionResult NextTurn() => Undoable("Next turn", NextTurnCore);
 
     private ActionResult NextTurnCore()
     {
@@ -257,7 +258,7 @@ public sealed class Game
     }
 
     /// <summary>Gives <paramref name="player"/> (default: the current active player) the next turn.</summary>
-    public ActionResult ExtraTurn(string? player = null) => Undoable(() => ExtraTurnCore(player));
+    public ActionResult ExtraTurn(string? player = null) => Undoable("Extra turn", () => ExtraTurnCore(player));
 
     private ActionResult ExtraTurnCore(string? player)
     {
@@ -266,11 +267,11 @@ public sealed class Game
         player = player?.Trim() ?? turns.Active;
         if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
         turns.SetOverride(player);
-        return new ActionResult(true, null, []);
+        return new ActionResult(true, null, [new ExtraTurnGranted(player)]);
     }
 
     /// <summary>Makes <paramref name="player"/> active without running upkeep.</summary>
-    public ActionResult SetActivePlayer(string player) => Undoable(() => SetActivePlayerCore(player));
+    public ActionResult SetActivePlayer(string player) => Undoable("Set active player", () => SetActivePlayerCore(player));
 
     private ActionResult SetActivePlayerCore(string player)
     {
@@ -279,10 +280,10 @@ public sealed class Game
         player = player?.Trim() ?? "";
         if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
         turns.SetActive(player);
-        return new ActionResult(true, null, []);
+        return new ActionResult(true, null, [new ActivePlayerSet(player)]);
     }
 
-    public ActionResult RemovePlayer(string player) => Undoable(() => RemovePlayerCore(player));
+    public ActionResult RemovePlayer(string player) => Undoable("Remove player", () => RemovePlayerCore(player));
 
     private ActionResult RemovePlayerCore(string player)
     {

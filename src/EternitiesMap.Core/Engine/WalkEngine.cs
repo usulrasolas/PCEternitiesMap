@@ -79,7 +79,7 @@ internal sealed class WalkEngine(
     {
         if (state.Pending is not ChoosingWalkTarget) return ActionResult.Refused("No planeswalk to cancel");
         state.Pending = null;
-        return new ActionResult(true, null, []);
+        return new ActionResult(true, null, [new WalkCancelled()]);
     }
 
     public ActionResult WalkTo(Coord target)

@@ -221,6 +221,18 @@ public class PhenomenonTests
     }
 
     [Fact]
+    public void PickToTop_EmitsCardMovedInDeck_OthersBottomChosenTop()
+    {
+        var pick = Phenomenon("pick", B("phenomenonPickToTop", ("reveal", "3")));
+        var game = Started([.. Planes(12), pick], Classic(), 0, 0);
+        WalkTo(game, NorthEast);
+
+        var done = Choose(game, "test:p7");
+        Assert.Equal(["p6:False", "p8:False", "p7:True"],
+            done.Events.OfType<CardMovedInDeck>().Select(e => $"{e.Card.Name}:{e.ToTop}"));
+    }
+
+    [Fact]
     public void PickToTop_OrthogonalWalk_ChosenOnTopThenWalkCompletesWithoutDrawing()
     {
         var pick = Phenomenon("pick", B("phenomenonPickToTop", ("reveal", "3")));

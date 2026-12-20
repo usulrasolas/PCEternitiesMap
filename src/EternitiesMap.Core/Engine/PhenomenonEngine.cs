@@ -57,11 +57,16 @@ internal sealed class PhenomenonEngine(
         var chosen = pick.Options.FirstOrDefault(c => c.Id == choiceId);
         if (chosen is null) return ActionResult.Refused(Invalid);
 
-        foreach (var card in pick.Options)
-            if (card != chosen) state.Deck.PutBottom(card);
-        state.Deck.PutTop(chosen);
-
         var events = new List<GameEvent>();
+        foreach (var card in pick.Options)
+        {
+            if (card == chosen) continue;
+            state.Deck.PutBottom(card);
+            events.Add(new CardMovedInDeck(card, false));
+        }
+        state.Deck.PutTop(chosen);
+        events.Add(new CardMovedInDeck(chosen, true));
+
         Resume(walk, events);
         return new ActionResult(true, null, events);
     }

@@ -92,6 +92,30 @@ public class ChaosPickTests
         Assert.Equal(before, game.State.Deck.Cards);
     }
 
+    [Theory]
+    [InlineData("top", true)]
+    [InlineData("bottom", false)]
+    public void ChaosScry_Choice_EmitsCardMovedInDeck(string choice, bool toTop)
+    {
+        var card = Special(B("chaosScryTop", ("count", "1")));
+        var game = StartedWith(card, 4);
+        var top = game.State.Deck.Cards[0];
+        game.RollChaos();
+        var r = game.Choose(choice);
+        Assert.Equal(new CardMovedInDeck(top, toTop), Assert.Single(r.Events.OfType<CardMovedInDeck>()));
+    }
+
+    [Fact]
+    public void ChaosReveal_Done_EmitsCardMovedToBottomForEach()
+    {
+        var card = Special(B("chaosRevealResolve", ("count", "3")));
+        var game = StartedWith(card, 5);
+        var revealed = game.State.Deck.Cards.Take(3).ToList();
+        game.RollChaos();
+        var r = game.Choose("done");
+        Assert.Equal(revealed.Select(c => new CardMovedInDeck(c, false)), r.Events.OfType<CardMovedInDeck>());
+    }
+
     [Fact]
     public void ChaosScry_CountOtherThanOne_IsRejectedAtCreation()
     {

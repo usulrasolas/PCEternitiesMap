@@ -190,6 +190,17 @@ public class WalkTests
     }
 
     [Fact]
+    public void CancelWalk_EmitsWalkCancelled()
+    {
+        var game = Started(20);
+        Assert.True(game.BeginWalk().Ok);
+        var r = game.CancelWalk();
+        Assert.True(r.Ok);
+        Assert.IsType<WalkCancelled>(Assert.Single(r.Events));
+        Assert.Null(game.State.Pending);
+    }
+
+    [Fact]
     public void DeckExhaustion_WalkBlockedReason_WhenNothingReachable()
     {
         var game = Started(1);

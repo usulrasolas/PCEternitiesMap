@@ -34,9 +34,9 @@ public class UndoTests
 
         var r = game.Undo();
         Assert.True(r.Ok);
-        Assert.IsType<UndoPerformed>(Assert.Single(r.Events));
+        Assert.Equal(new UndoPerformed("Planeswalk"), Assert.Single(r.Events));
         GameStateAssert.Equal(begun, game.State);
-        Assert.True(game.Undo().Ok);
+        Assert.Equal(new UndoPerformed("Begin planeswalk"), Assert.Single(game.Undo().Events));
         GameStateAssert.Equal(before, game.State);
         Assert.Equal("Nothing to undo", game.UndoBlockedReason);
     }
@@ -153,6 +153,38 @@ public class UndoTests
         var r = game.Undo();
         Assert.False(r.Ok);
         Assert.Equal("Nothing to undo", r.Reason);
+    }
+
+    [Fact]
+    public void Undo_DescribesTheUndoneAction()
+    {
+        var reveal = B("chaosRevealResolve", ("count", "1"));
+        var game = Started(Planes(20, reveal), null, Names);
+        var card = game.State.Active.Single();
+
+        string Undone(ActionResult action)
+        {
+            Assert.True(action.Ok, action.Reason);
+            var r = game.Undo();
+            Assert.True(r.Ok, r.Reason);
+            return Assert.IsType<UndoPerformed>(Assert.Single(r.Events)).Description;
+        }
+
+        Assert.Equal("Counter change", Undone(game.AdjustCounter(card.Id, 1)));
+        Assert.Equal("Next turn", Undone(game.NextTurn()));
+        Assert.Equal("Extra turn", Undone(game.ExtraTurn()));
+        Assert.Equal("Set active player", Undone(game.SetActivePlayer("Bo")));
+        Assert.Equal("Remove player", Undone(game.RemovePlayer("Cy")));
+        Assert.Equal("Begin planeswalk", Undone(game.BeginWalk()));
+
+        Assert.True(game.BeginWalk().Ok);
+        Assert.Equal("Cancel planeswalk", Undone(game.CancelWalk()));
+        Assert.Equal("Planeswalk", Undone(game.WalkTo(new Coord(1, 0))));
+        Assert.True(game.CancelWalk().Ok);
+
+        Assert.Equal("Chaos", Undone(game.RollChaos()));
+        Assert.True(game.RollChaos().Ok);
+        Assert.Equal("Choice", Undone(game.Choose("done")));
     }
 
     [Fact]
