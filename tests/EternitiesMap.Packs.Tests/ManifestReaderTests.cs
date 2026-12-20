@@ -104,6 +104,35 @@ public class ManifestReaderTests
         Assert.Equal("Pack \"x\" needs a newer version of Eternities Map (format 2)", r.Error);
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("0.0")]
+    [InlineData("1.5")]
+    [InlineData("0.5")]
+    public void Read_FormatVersionNotWholeOrBelowOne_Error(string value)
+    {
+        var r = ManifestReader.Read("{ \"formatVersion\": " + value + ", \"id\": \"x\", \"name\": \"A\" }");
+        Assert.Null(r.Manifest);
+        Assert.Equal("pack.json \"formatVersion\" must be a whole number of 1 or more", r.Error);
+    }
+
+    [Fact]
+    public void Read_FormatVersionBeyondInt_IsNewerFormat()
+    {
+        var r = ManifestReader.Read("{ \"formatVersion\": 1e20, \"id\": \"x\", \"name\": \"A\" }");
+        Assert.Equal("Pack \"x\" needs a newer version of Eternities Map (format 1e20)", r.Error);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"formatVersion\": \"1\", ")]
+    public void Read_FormatVersionMissingOrNotANumber_Error(string fv)
+    {
+        var r = ManifestReader.Read("{ " + fv + "\"id\": \"x\", \"name\": \"A\" }");
+        Assert.Equal("pack.json is missing \"formatVersion\"", r.Error);
+    }
+
     [Fact]
     public void Read_BadId_Error()
     {

@@ -42,10 +42,14 @@ public static partial class ManifestReader
         if (name is null) return Fail("pack.json is missing \"name\"");
         if (!root.TryGetProperty("formatVersion", out var fv) || fv.ValueKind != JsonValueKind.Number)
             return Fail("pack.json is missing \"formatVersion\"");
-        if (!TryWhole(fv, out var format))
-            return Fail("pack.json is missing \"formatVersion\"");
-        if (format > SupportedFormat)
-            return Fail($"Pack \"{id}\" needs a newer version of Eternities Map (format {format})");
+        if (!fv.TryGetDouble(out var raw) || raw != Math.Floor(raw) || raw < 1)
+            return Fail("pack.json \"formatVersion\" must be a whole number of 1 or more");
+        if (raw > SupportedFormat)
+        {
+            var shown = TryWhole(fv, out var big) ? big.ToString(CultureInfo.InvariantCulture) : fv.GetRawText();
+            return Fail($"Pack \"{id}\" needs a newer version of Eternities Map (format {shown})");
+        }
+        var format = (int)raw;
         if (!IdPattern().IsMatch(id))
             return Fail($"Pack id \"{id}\" may only use lowercase letters, digits and dashes");
 
