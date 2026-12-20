@@ -1,0 +1,32 @@
+namespace EternitiesMap.Packs.Images;
+
+/// <summary>Serialises callers so consecutive requests start at least <c>minInterval</c> apart.</summary>
+public sealed class RequestGate(TimeSpan minInterval, TimeProvider time)
+{
+    private readonly SemaphoreSlim _turn = new(1, 1);
+    private readonly object _lock = new();
+    private DateTimeOffset _nextAllowed = DateTimeOffset.MinValue;
+
+    public async Task WaitAsync(CancellationToken ct)
+    {
+        await _turn.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            TimeSpan wait;
+            lock (_lock) wait = _nextAllowed - time.GetUtcNow();
+            if (wait > TimeSpan.Zero) await Task.Delay(wait, time, ct).ConfigureAwait(false);
+            lock (_lock) _nextAllowed = time.GetUtcNow() + minInterval;
+        }
+        finally { _turn.Release(); }
+    }
+
+    /// <summary>Delays the next request by an extra <paramref name="extra"/> (used after HTTP 429).</summary>
+    public void Pause(TimeSpan extra)
+    {
+        lock (_lock)
+        {
+            var now = time.GetUtcNow();
+            _nextAllowed = (_nextAllowed > now ? _nextAllowed : now) + extra;
+        }
+    }
+}
