@@ -78,7 +78,7 @@ public partial class BoardView : UserControl
             DiamondPanel.SetCell(card, cellVm.Coord);
             _cells.Add(card);
         }
-        Diamond.Children.InsertRange(0, _cells); // under the overlay, toasts and modal
+        Diamond.Children.InsertRange(0, _cells); // under the panels; the overlay, toasts and modal are later siblings of the Diamond
     }
 
     private void ApplyScale(ScreenLayout layout, Size size)
@@ -90,8 +90,12 @@ public partial class BoardView : UserControl
         Resources["TouchTarget"] = 48 * ui;
         Resources["Size.Symbol"] = Math.Max(16, 30 * ui);
         ApplyGlowTokens(ui);
-        Resources["DrawerWidth"] = Math.Min(size.Width, Math.Max(320, 0.3 * size.Width));
+        var inset = DiamondPanel.ScaledInset(Diamond.Inset, size.Height);
+        Resources["Margin.Outer"] = new Thickness(inset); // full-height layers (the log drawer) float like the panels
+        Resources["DrawerWidth"] = Math.Max(0, Math.Min(size.Width - 2 * inset, Math.Max(320, 0.3 * size.Width)));
         // Toasts live in the board area (DiamondRegion.Board); 30% of the long side, so portrait toasts aren't a narrow column.
+        var board = layout.Board;
+        ToastLayer.Margin = new Thickness(board.Left, board.Top, Math.Max(0, size.Width - board.Right), Math.Max(0, size.Height - board.Bottom));
         Resources["ToastMaxWidth"] = Math.Max(0, Math.Min(layout.Board.Width - 32, Math.Max(300, 0.3 * Math.Max(size.Width, size.Height))));
         Resources["SideItemWidth"] = SideItemWidth(layout, ui);
         Classes.Set("portrait", layout.SidePanelsAtBottom);

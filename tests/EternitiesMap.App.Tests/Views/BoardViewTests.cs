@@ -137,6 +137,8 @@ public class BoardViewTests
         Assert.Equal(25, cards.Count);
         var rects = cards.Select(c => BoundsIn(c, window)).ToList();
         Assert.All(rects, r => Assert.True(Inside(r, screen), $"{r} outside {screen}"));
+        var boardArea = ExpectedLayout(width, height).Board; // the window minus the outer margin and the panels
+        Assert.All(rects, r => Assert.True(Inside(r, boardArea), $"{r} outside the board area {boardArea}"));
         for (var i = 0; i < rects.Count; i++)
             for (var j = i + 1; j < rects.Count; j++)
             {
@@ -483,17 +485,61 @@ public class BoardViewTests
     [InlineData(3840, 2160)]
     public void Board_KeepsAnOuterMarginToTheWindowEdge(double width, double height)
     {
-        var (window, view) = Show(Board(Started()), width, height);
+        const double Px = 1;
+        var vm = Board(Started(Plane("P0", "scroll"), players: ["Ann", "Bob"]));
+        var (window, view) = Show(vm, width, height);
+        for (var i = 0; i < 3; i++) vm.ShowReason($"Toast {i}");
+        vm.ToggleLogCommand.Execute(null);
+        window.UpdateLayout();
         var inset = DiamondPanel.ScaledInset(Token<double>("Space.Outer"), height);
         Assert.True(inset >= 8, $"inset {inset}");
         var cells = Cards(view).Select(c => BoundsIn(c, window)).ToList();
-        var panels = new[] { "PlaneswalkButton", "StatusText" }.Select(n => BoundsIn(Named<Control>(view, n), window));
-        foreach (var r in cells.Concat(panels))
-            Assert.True(r.Left >= inset - Eps && r.Top >= inset - Eps && r.Right <= width - inset + Eps && r.Bottom <= height - inset + Eps,
+        var regions = view.GetVisualDescendants().OfType<Control>()
+            .Where(c => c.Parent is DiamondPanel && c.IsEffectivelyVisible && DiamondPanel.GetRegion(c) is DiamondRegion.TopBars or DiamondRegion.LeftPanel or DiamondRegion.RightPanel)
+            .ToDictionary(c => DiamondPanel.GetRegion(c), c => BoundsIn(c, window));
+        var toasts = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("toast")).Select(t => BoundsIn(t, window)).ToList();
+        Assert.Equal(3, toasts.Count);
+        var drawer = view.GetVisualDescendants().OfType<LogDrawer>().Single();
+        Assert.True(drawer.IsEffectivelyVisible);
+        var named = new[] { "PlaneswalkButton", "StatusText" }.Select(n => BoundsIn(Named<Control>(view, n), window));
+        foreach (var r in cells.Concat(regions.Values).Concat(toasts).Concat(named).Append(BoundsIn(drawer, window)))
+            // Layout rounding snaps a control's position and size separately (each by ≤ 0.5 px), so an edge may drift by ≤ 1 px.
+            Assert.True(r.Left >= inset - Px && r.Top >= inset - Px && r.Right <= width - inset + Px && r.Bottom <= height - inset + Px,
                 $"{r} is closer than {inset} px to the window edge");
-        // The board's outer extent is the same distance from the top and bottom (landscape) / left and right (portrait) edge.
-        if (width < height)
+        // Even margins: the outermost content is the same distance from opposite window edges.
+        var all = cells.Concat(regions.Values).ToList();
+        Assert.InRange(all.Min(r => r.Left) - (width - all.Max(r => r.Right)), -Px, Px);
+        Assert.InRange(all.Min(r => r.Top) - (height - all.Max(r => r.Bottom)), -Px, Px);
+        if (width < height) // portrait: the diamond itself is centred left-right
             Assert.Equal(cells.Min(r => r.Left), width - cells.Max(r => r.Right), 1);
+    }
+
+    /// <summary>Layering: overlay over the board, toasts over the overlay (its actions raise them), the modal over everything.</summary>
+    [AvaloniaFact]
+    public void Board_Toasts_AboveOverlay_BelowModal()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        Key(window, Avalonia.Input.Key.C);
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        vm.ShowReason("Raised while the overlay is open");
+        window.UpdateLayout();
+
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var toastHost = view.GetVisualDescendants().OfType<ToastHost>().Single();
+        var modal = Named<Border>(view, "ModalLayer");
+        Assert.True(overlay.IsEffectivelyVisible && toastHost.IsEffectivelyVisible);
+        // Painted in child order (equal ZIndex) of their common parent.
+        var root = (Panel)overlay.Parent!;
+        int Order(Visual v) { while (v.GetVisualParent() != root) v = v.GetVisualParent()!; return root.Children.IndexOf((Control)v); }
+        Assert.All(root.Children, c => Assert.Equal(0, c.ZIndex));
+        Assert.True(Order(toastHost) > Order(overlay), "toasts must paint above the overlay");
+        Assert.True(Order(toastHost) < Order(modal), "the modal must paint above the toasts");
+        // The toast stays in the board area and never takes clicks meant for the overlay.
+        var toast = BoundsIn(view.GetVisualDescendants().OfType<Border>()
+            .Single(b => b.Classes.Contains("toast") && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Raised while the overlay is open")), window);
+        Assert.True(Inside(toast, ExpectedLayout(1920, 1080).Board), $"toast {toast} outside the board area");
+        Assert.False(toastHost.IsHitTestVisible);
     }
 
     private static T Resource<T>(Control view, string key) =>

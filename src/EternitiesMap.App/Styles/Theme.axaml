@@ -175,6 +175,9 @@
     <Thickness x:Key="Margin.Page">16</Thickness>
     <Thickness x:Key="Margin.Toast">0,6,0,0</Thickness>
     <Thickness x:Key="Margin.Items">0,4</Thickness>
+    <Thickness x:Key="Margin.Counter">0,8,0,0</Thickness>
+    <!-- Margin.Outer: Space.Outer scaled to the window; BoardView sets it at runtime. -->
+    <Thickness x:Key="Margin.Outer">16</Thickness>
     <Thickness x:Key="Margin.SideItem">4</Thickness>
     <Thickness x:Key="Pad.Drawer">12</Thickness>
     <!-- Where the panels sit inside the board's outer margin: a small gap towards their neighbours. -->

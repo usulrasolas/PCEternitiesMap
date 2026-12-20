@@ -86,7 +86,7 @@
           <ItemsControl ItemsSource="{Binding ActiveCounters}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:CounterPanelItem">
-                <StackPanel Spacing="{DynamicResource Space.XS}" Margin="0,8,0,0">
+                <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Margin.Counter}">
                   <!-- The counter name lives in the header so the value row (− value +) always fits on one line. -->
                   <TextBlock Name="CounterLabel" TextWrapping="Wrap">
                     <Run Text="{Binding Name}" FontWeight="Bold" Foreground="{DynamicResource Gold.Text}" /><Run Text=" · " /><Run Text="{Binding CounterName}" />
@@ -112,13 +112,17 @@
       </ScrollViewer>
     </Border>
 
-    <views:LogDrawer IsVisible="{Binding IsLogOpen}" />
+    <views:LogDrawer IsVisible="{Binding IsLogOpen}" Margin="{DynamicResource Margin.Outer}" />
 
-    <views:ToastHost controls:DiamondPanel.Region="Board" DataContext="{Binding Toasts}" />
   </controls:DiamondPanel>
 
     <views:OverlayView DataContext="{Binding Overlay}"
                        IsVisible="{Binding $parent[views:BoardView].((vm:BoardViewModel)DataContext).Overlay, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <!-- Toasts sit above the overlay (an action there can raise one) and below the modal; ApplyScale fits this layer to the board area. -->
+    <Panel Name="ToastLayer" IsHitTestVisible="False">
+      <views:ToastHost DataContext="{Binding Toasts}" />
+    </Panel>
 
     <Border Name="ModalLayer" Background="{DynamicResource Scrim}"
             IsVisible="{Binding Modal, Converter={x:Static ObjectConverters.IsNotNull}}">

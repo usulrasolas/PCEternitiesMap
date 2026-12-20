@@ -96,4 +96,60 @@ public class BoardLayoutTests
         Assert.Equal(l.Board.X + l.Board.Width / 2, c.X + c.Width / 2, 0.5);
         Assert.Equal(l.Board.Y + l.Board.Height / 2, c.Y + c.Height / 2, 0.5);
     }
+
+    private const double Inset = 24;
+
+    private static IEnumerable<Rect> Regions(ScreenLayout l) =>
+        new[] { l.Board, l.LeftPanel, l.RightPanel, l.BottomBar, l.TopBars }.Where(r => r.Width > 0 && r.Height > 0);
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void Layout_Inset_EveryRegionAndCellKeepsTheMargin(double w, double h)
+    {
+        var l = BoardLayout.Compute(w, h, Top, Inset);
+        const double eps = 1e-6;
+        var rects = Regions(l).Concat(l.Cells.Select(c => new Rect(c.X, c.Y, c.Width, c.Height)));
+        foreach (var r in rects)
+            Assert.True(r.Left >= Inset - eps && r.Top >= Inset - eps && r.Right <= w - Inset + eps && r.Bottom <= h - Inset + eps,
+                $"{r} closer than {Inset} to the edge of {w}x{h}");
+    }
+
+    /// <summary>Compute(W, H, t, i) is Compute(W − 2i, H − 2i, t) moved by (i, i): the inset changes nothing else.</summary>
+    [Theory, MemberData(nameof(Sizes))]
+    public void Layout_Inset_IsTheSmallerWindowTranslated(double w, double h)
+    {
+        var a = BoardLayout.Compute(w, h, Top, Inset);
+        var b = BoardLayout.Compute(w - 2 * Inset, h - 2 * Inset, Top);
+        var shift = new Vector(Inset, Inset);
+        Assert.Equal(b.SidePanelsAtBottom, a.SidePanelsAtBottom);
+        Assert.Equal(b.CellWidth, a.CellWidth, 9);
+        Assert.Equal(b.CellHeight, a.CellHeight, 9);
+        Assert.Equal(b.FontScale, a.FontScale, 9);
+        Assert.Equal(b.Board.Translate(shift), a.Board);
+        Assert.Equal(b.TopBars.Translate(shift), a.TopBars);
+        Assert.Equal(b.LeftPanel.Translate(shift), a.LeftPanel);
+        Assert.Equal(b.RightPanel.Translate(shift), a.RightPanel);
+        Assert.Equal(b.BottomBar.Translate(shift), a.BottomBar);
+        Assert.Equal(b.Cells.Select(c => c with { X = c.X + Inset, Y = c.Y + Inset }), a.Cells);
+    }
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void Layout_Inset_CellsInsideBoard_OneDimensionTight(double w, double h)
+    {
+        var l = BoardLayout.Compute(w, h, Top, Inset);
+        const double eps = 1e-6;
+        foreach (var c in l.Cells)
+            Assert.True(c.X >= l.Board.X - eps && c.Y >= l.Board.Y - eps
+                && c.X + c.Width <= l.Board.Right + eps && c.Y + c.Height <= l.Board.Bottom + eps, $"{c.Cell} outside board");
+        Assert.True(Math.Abs(l.CellWidth * Grid - l.Board.Width) <= 0.5 || Math.Abs(l.CellHeight * Grid - l.Board.Height) <= 0.5);
+    }
+
+    [Theory]
+    [InlineData(5000)]
+    [InlineData(double.MaxValue)]
+    public void Layout_HugeInset_DoesNotThrow(double inset)
+    {
+        var l = BoardLayout.Compute(800, 600, Top, inset);
+        Assert.Equal(25, l.Cells.Count);
+        Assert.True(l.CellWidth >= 0 && l.CellHeight >= 0);
+    }
 }

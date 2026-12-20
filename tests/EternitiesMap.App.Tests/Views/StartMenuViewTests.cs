@@ -41,6 +41,9 @@ public sealed class StartMenuViewTests : IDisposable
         var (_, view) = Show(_f.Menu());
         var backdrop = Assert.Single(view.GetVisualDescendants().OfType<EternitiesMap.App.Controls.VoidBackdrop>());
         Assert.True(backdrop.IsVisible && !backdrop.IsHitTestVisible);
+        var root = (Panel)backdrop.Parent!;
+        Assert.Equal(0, root.Children.IndexOf(backdrop)); // painted first: behind all content
+        Assert.Equal(view.Bounds.Size, backdrop.Bounds.Size); // fills the view
         Assert.Contains(view.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("panel")); // the tabs sit on glass
     }
 
