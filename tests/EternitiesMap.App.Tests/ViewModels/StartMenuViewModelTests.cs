@@ -314,6 +314,43 @@ public sealed class StartMenuViewModelTests : IDisposable
     }
 
     [Fact]
+    public void StartMenu_NewGame_Success_ClearsRefusalBanner()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        vm.Players.NewName = "Ann";
+        vm.Players.AddCommand.Execute(null);
+        vm.NewGameCommand.Execute(null);
+        Assert.Equal(PlayersInvalid, vm.Banner);
+
+        vm.Players.NewName = "Bob";
+        vm.Players.AddCommand.Execute(null);
+        vm.NewGameCommand.Execute(null);
+
+        Assert.Single(_f.Started);
+        Assert.Null(vm.Banner); // shown again when the players come back to the menu
+    }
+
+    [Fact]
+    public void StartMenu_NewGame_Success_KeepsPendingSaveError()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        _f.Store.SaveError = new IOException("disk full");
+        vm.DistanceReset = !vm.DistanceReset;
+        vm.Players.NewName = "Ann";
+        vm.Players.AddCommand.Execute(null);
+        vm.NewGameCommand.Execute(null);
+        Assert.Equal(PlayersInvalid, vm.Banner);
+
+        vm.Players.RemoveCommand.Execute(vm.Players.Names[0]);
+        vm.NewGameCommand.Execute(null);
+
+        Assert.Single(_f.Started);
+        Assert.Equal("Settings couldn't be saved: disk full", vm.Banner);
+    }
+
+    [Fact]
     public void StartMenu_SaveErrorBanner_ClearedOnNextSuccessfulSave()
     {
         OnePlayablePack();

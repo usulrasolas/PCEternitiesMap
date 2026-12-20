@@ -219,6 +219,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
             Banner = start.Reason ?? "Couldn't start the game";
             return false;
         }
+        // Started: a refusal or startup summary is stale when the players come back; a failed save still matters.
+        Banner = _saveError;
         _startGame(game, _services, start.Events);
         return true;
     }
