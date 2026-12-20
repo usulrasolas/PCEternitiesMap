@@ -246,6 +246,23 @@ public sealed class ScryfallIntegrationTests : IDisposable
         Assert.Same(before, cache.Get(catalog.Find("one")!.Cards[0]));
     }
 
+    [Fact]
+    public void ImageCache_AfterDispose_InvalidateRaisesNothing()
+    {
+        var ids = NewIds(1);
+        WritePack("one", ids);
+        var catalog = _f.Services().Catalog;
+        var cache = NewCache(catalog, useScryfall: true);
+        cache.Get(catalog.Find("one")!.Cards[0]);
+        var changed = new List<string>();
+        cache.ImageChanged += changed.Add;
+
+        cache.Dispose();
+        cache.Invalidate(ids[0]);
+
+        Assert.Empty(changed);
+    }
+
     // ---- Main window ----
 
     private sealed class DisposableImages(bool useScryfall) : IImageSource, IDisposable

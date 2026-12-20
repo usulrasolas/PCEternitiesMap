@@ -28,6 +28,7 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
     {
         foreach (var image in _cache.Values) Release(image);
         _cache.Clear();
+        _cardsByScryfallId.Clear();
     }
 
     public object Get(CardDef card)
