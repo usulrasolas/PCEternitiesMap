@@ -25,7 +25,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TrackerPlayer">
             <Button Command="{Binding $parent[ItemsControl].((vm:TrackerViewModel)DataContext).SetActiveCommand}"
-                    CommandParameter="{Binding Name}">
+                    CommandParameter="{Binding Name}" ToolTip.Tip="Right-click or long-press for more">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBlock Text="▶" IsVisible="{Binding IsActive}" Foreground="{DynamicResource TargetGlow}" />
                 <TextBlock Text="{Binding Name}" />

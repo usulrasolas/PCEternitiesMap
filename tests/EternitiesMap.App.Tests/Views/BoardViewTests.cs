@@ -598,8 +598,9 @@ public class BoardViewTests
         Click(window, Centre(Named<Button>(strip, "ExtraTurnButton"), window));
         Assert.Equal("Bob", game.State.Turns!.NextOverride);
 
-        // Tap a name: they become active. Its context menu: extra turn / remove.
+        // Tap a name: they become active. Its context menu: extra turn / remove (the tooltip says how to open it).
         Button Ann() => strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == "Ann");
+        Assert.Equal("Right-click or long-press for more", ToolTip.GetTip(Ann()));
         Click(window, Centre(Ann(), window));
         Assert.Equal("Ann", game.State.Turns!.Active);
         var ann = Ann(); // the strip re-reads the players after every action
