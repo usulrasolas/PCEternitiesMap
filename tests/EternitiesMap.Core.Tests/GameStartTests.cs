@@ -18,6 +18,26 @@ public class GameStartTests
         Assert.Null(game.State.Pending);
     }
 
+    [Fact]
+    public void BeforeStart_WalkingAndTurnsRefused()
+    {
+        var game = GameFactory.Create(SixPlanes(), players: ["Ann", "Bo"]);
+        const string notStarted = "The game has not started";
+
+        Assert.Equal(notStarted, game.WalkBlockedReason);
+        Assert.Equal(notStarted, game.BeginWalk().Reason);
+        Assert.False(game.WalkTo(new Coord(1, 1)).Ok);
+        Assert.Equal(notStarted, game.NextTurnBlockedReason);
+        Assert.Equal(notStarted, game.NextTurn().Reason);
+        Assert.Null(game.State.Pending);
+        Assert.Equal("Ann", game.State.Turns!.Active);
+        Assert.Equal("Nothing to undo", game.UndoBlockedReason);
+
+        Assert.True(game.Start().Ok);
+        Assert.Null(game.WalkBlockedReason);
+        Assert.Null(game.NextTurnBlockedReason);
+    }
+
     [Theory]
     [InlineData(PhenomenonMode.Off, 4, 0)]
     [InlineData(PhenomenonMode.Classic, 4, 2)]

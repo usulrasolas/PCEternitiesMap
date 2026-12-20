@@ -145,7 +145,7 @@ public sealed class Game
         get
         {
             if (State.Pending is not null) return "Finish the current step first";
-            if (State.Active.Count == 0) return "The game has not started";
+            if (State.Active.Count == 0) return WalkEngine.NotStarted;
             // Merged planes resolve one after the other, each holding its cards out until done: needs add up.
             var needed = State.Active.Sum(c => Behaviours.For(c).Select(b => b.RequiredDeckCards).DefaultIfEmpty(0).Max());
             return needed > State.Deck.Count ? "The planar deck has too few cards for this chaos ability" : null;
@@ -239,6 +239,7 @@ public sealed class Game
     /// <summary>Null when a turn action is allowed.</summary>
     public string? NextTurnBlockedReason =>
         State.Turns is null ? "Turn tracking is off"
+        : State.Active.Count == 0 ? WalkEngine.NotStarted
         : State.Pending is not null ? "Finish the current step first"
         : null;
 

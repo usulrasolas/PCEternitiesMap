@@ -17,6 +17,7 @@ internal sealed class WalkEngine(
     PhenomenonEngine phenomena)
 {
     private const int VisibleDistance = 3;
+    internal const string NotStarted = "The game has not started";
 
     public ActionResult Start()
     {
@@ -61,6 +62,7 @@ internal sealed class WalkEngine(
         get
         {
             if (state.Pending is not null) return "Finish the current step first";
+            if (!state.Cells.Any()) return NotStarted;
             var (targets, hellride) = ComputeTargets(state);
             return targets.Count == 0 && hellride.Count == 0 ? "No plane can be reached" : null;
         }
@@ -138,18 +140,15 @@ internal sealed class WalkEngine(
     {
         var ctx = createContext(events);
         foreach (var card in state.Active.ToList())
-            foreach (var b in BehavioursOf(card)) b.OnLeaveActive(ctx, card);
+            foreach (var b in behaviours.For(card)) b.OnLeaveActive(ctx, card);
     }
 
     private void OnEnterPlanes(List<GameEvent> events)
     {
         var ctx = createContext(events);
         foreach (var card in state.Active.ToList())
-            foreach (var b in BehavioursOf(card)) b.OnEnterActive(ctx, card);
+            foreach (var b in behaviours.For(card)) b.OnEnterActive(ctx, card);
     }
-
-    private IReadOnlyList<IBehaviour> BehavioursOf(CardDef card) =>
-        behaviours.TryGetValue(card.Id, out var list) ? list : [];
 
     /// <summary>Orthogonal occupied cells to walk to, and empty diagonals to hellride into (needs a card in the deck).</summary>
     internal static (IReadOnlyList<Coord> Targets, IReadOnlyList<Coord> Hellride) ComputeTargets(GameState state)
@@ -196,22 +195,30 @@ internal sealed class WalkEngine(
         if (far.Count == 0) return;
 
         var returned = new List<CardDef>();
-        foreach (var (at, cards) in far)
-        {
-            state.ClearCell(at);
-            foreach (var card in cards)
-            {
-                if (settings.ResetOnReturn) ResetCounters(state, card, ReturnedToDeck, events);
-                state.Deck.PutBottom(card);
-                returned.Add(card);
-            }
-        }
+        foreach (var (at, _) in far) ReturnCellToBottom(state, at, settings.ResetOnReturn, returned, events);
         events.Add(new CardsReturned(returned));
         state.Deck.Shuffle(random);
         events.Add(new DeckShuffled());
     }
 
     internal const string ReturnedToDeck = "Returned to the deck";
+
+    /// <summary>
+    /// Empties the cell at <paramref name="at"/>: each card (counters reset first when <paramref name="resetOnReturn"/>)
+    /// goes to the bottom of the deck and is appended to <paramref name="returned"/>.
+    /// </summary>
+    internal static void ReturnCellToBottom(GameState state, Coord at, bool resetOnReturn, List<CardDef> returned, List<GameEvent> events)
+    {
+        if (state.CellOrNull(at) is not { } cell) return;
+        var cards = cell.ToList();
+        state.ClearCell(at);
+        foreach (var card in cards)
+        {
+            if (resetOnReturn) ResetCounters(state, card, ReturnedToDeck, events);
+            state.Deck.PutBottom(card);
+            returned.Add(card);
+        }
+    }
 
     /// <summary>Sets the card's counters to 0 (no behaviour hooks) and emits CountersReset when it had any.</summary>
     internal static void ResetCounters(GameState state, CardDef card, string reason, List<GameEvent> events)

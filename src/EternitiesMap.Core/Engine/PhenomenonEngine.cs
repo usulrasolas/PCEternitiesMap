@@ -77,7 +77,7 @@ internal sealed class PhenomenonEngine(
         var chance = hellride ? settings.PhenomenonHellrideChance : settings.PhenomenonWalkChance;
         if (chance == 0) return null;
         var eligible = state.PhenomenonPool
-            .Where(c => BehavioursOf(c).All(b => b.RequiredDeckCards <= state.Deck.Count))
+            .Where(c => behaviours.For(c).All(b => b.RequiredDeckCards <= state.Deck.Count))
             .ToList();
         if (eligible.Count == 0) return null;
         if (random.NextInt(100) >= chance) return null;
@@ -90,17 +90,20 @@ internal sealed class PhenomenonEngine(
     /// </summary>
     private void DrawDestination(Coord target, int drawsLeft, List<GameEvent> events)
     {
+        var prior = state.Walk;
         while (drawsLeft > 0 && state.Deck.Count > 0)
         {
             var card = state.Deck.Draw();
             drawsLeft--;
             if (card.Kind == CardKind.Phenomenon)
             {
-                Encounter(card, new WalkInProgress(target, true, card, drawsLeft), events);
+                // Phenomena already met on this walk stay recorded so each persisting one is kept.
+                IReadOnlyList<CardDef>? earlier = prior?.Phenomenon is { } met ? [.. prior.EarlierPhenomena ?? [], met] : null;
+                Encounter(card, new WalkInProgress(target, true, card, drawsLeft, earlier), events);
                 return;
             }
             state.AddToCell(target, card);
-            Finish(target, true, state.Walk?.Phenomenon, events);
+            Finish(target, true, prior, events);
             return;
         }
 
@@ -115,7 +118,7 @@ internal sealed class PhenomenonEngine(
         state.Walk = walk;
         events.Add(new PhenomenonEncountered(card));
         var ctx = createContext(events);
-        foreach (var b in BehavioursOf(card))
+        foreach (var b in behaviours.For(card))
             if (b.OnEncounteredAsPhenomenon(ctx, card)) return;
         state.Pending = new AcknowledgePhenomenon(card, []);
     }
@@ -129,7 +132,7 @@ internal sealed class PhenomenonEngine(
             DrawDestination(walk.Target, walk.DrawsLeft, events);
             return;
         }
-        Finish(walk.Target, walk.Hellride, walk.Phenomenon, events);
+        Finish(walk.Target, walk.Hellride, walk, events);
     }
 
     /// <summary>Places both planes at the target (an orthogonal target's card goes to the bottom) and completes the walk.</summary>
@@ -138,30 +141,29 @@ internal sealed class PhenomenonEngine(
         if (settings.PhenomenonMode == PhenomenonMode.Official && walk.Phenomenon is not null)
             state.Deck.PutBottom(walk.Phenomenon);
 
-        if (state.CellOrNull(walk.Target) is { } existing)
+        if (state.CellOrNull(walk.Target) is not null)
         {
-            var returned = existing.ToList();
-            state.ClearCell(walk.Target);
-            foreach (var card in returned)
-            {
-                if (settings.ResetOnReturn) WalkEngine.ResetCounters(state, card, WalkEngine.ReturnedToDeck, events);
-                state.Deck.PutBottom(card);
-            }
+            var returned = new List<CardDef>();
+            WalkEngine.ReturnCellToBottom(state, walk.Target, settings.ResetOnReturn, returned, events);
             events.Add(new CardsReturned(returned));
         }
         foreach (var plane in planes) state.AddToCell(walk.Target, plane);
-        Finish(walk.Target, walk.Hellride, walk.Phenomenon, events);
+        Finish(walk.Target, walk.Hellride, walk, events);
     }
 
-    /// <summary>Completes the walk (steps 1–9; step 7 clears old persistent phenomena), then records a persisting phenomenon.</summary>
-    private void Finish(Coord target, bool hellride, CardDef? phenomenon, List<GameEvent> events)
+    /// <summary>
+    /// Completes the walk (steps 1–9; step 7 clears old persistent phenomena), then records every persisting
+    /// phenomenon met on it (<paramref name="walk"/>, when the walk was suspended).
+    /// </summary>
+    private void Finish(Coord target, bool hellride, WalkInProgress? walk, List<GameEvent> events)
     {
         state.Walk = null;
         completeWalk(target, hellride, events);
-        if (phenomenon is not null && BehavioursOf(phenomenon).Any(b => b.PersistsUntilPlaneswalk))
-            state.AddPersistent(phenomenon);
+        if (walk is null) return;
+        IEnumerable<CardDef> met = walk.EarlierPhenomena ?? [];
+        if (walk.Phenomenon is { } last) met = met.Append(last);
+        foreach (var phenomenon in met)
+            if (behaviours.For(phenomenon).Any(b => b.PersistsUntilPlaneswalk))
+                state.AddPersistent(phenomenon);
     }
-
-    private IReadOnlyList<IBehaviour> BehavioursOf(CardDef card) =>
-        behaviours.TryGetValue(card.Id, out var list) ? list : [];
 }

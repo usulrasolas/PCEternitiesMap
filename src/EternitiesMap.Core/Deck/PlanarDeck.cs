@@ -3,6 +3,7 @@ using EternitiesMap.Core.Randomness;
 
 namespace EternitiesMap.Core.Deck;
 
+/// <summary>The planar deck. Read-only outside the engine: only engine code draws, moves or shuffles cards.</summary>
 public sealed class PlanarDeck
 {
     private readonly List<CardDef> _cards;
@@ -16,7 +17,7 @@ public sealed class PlanarDeck
 
     public CardDef? Peek() => _cards.Count > 0 ? _cards[0] : null;
 
-    public CardDef Draw()
+    internal CardDef Draw()
     {
         if (_cards.Count == 0) throw new InvalidOperationException("The planar deck is empty.");
         var card = _cards[0];
@@ -24,7 +25,7 @@ public sealed class PlanarDeck
         return card;
     }
 
-    public void PutBottom(CardDef card) => _cards.Add(card);
+    internal void PutBottom(CardDef card) => _cards.Add(card);
 
     /// <summary>
     /// Draws until <paramref name="count"/> planes are found, looking at each card at most once;
@@ -42,9 +43,9 @@ public sealed class PlanarDeck
         return planes;
     }
 
-    public void PutTop(CardDef card) => _cards.Insert(0, card);
+    internal void PutTop(CardDef card) => _cards.Insert(0, card);
 
-    public void Shuffle(IRandom random)
+    internal void Shuffle(IRandom random)
     {
         for (var i = _cards.Count - 1; i >= 1; i--)
         {

@@ -13,13 +13,13 @@ public readonly record struct Coord(int X, int Y)
 
     /// <summary>N, S, E, W in that order.</summary>
     public static IReadOnlyList<Coord> Orthogonals { get; } =
-        new[] { new Coord(0, 1), new Coord(0, -1), new Coord(1, 0), new Coord(-1, 0) };
+        Array.AsReadOnly([new Coord(0, 1), new Coord(0, -1), new Coord(1, 0), new Coord(-1, 0)]);
 
     public static IReadOnlyList<Coord> Diagonals { get; } =
-        new[] { new Coord(1, 1), new Coord(-1, 1), new Coord(1, -1), new Coord(-1, -1) };
+        Array.AsReadOnly([new Coord(1, 1), new Coord(-1, 1), new Coord(1, -1), new Coord(-1, -1)]);
 
     /// <summary>All cells with Distance &lt;= 3, ordered Y descending then X ascending.</summary>
-    public static IReadOnlyList<Coord> Visible { get; } = BuildVisible();
+    public static IReadOnlyList<Coord> Visible { get; } = Array.AsReadOnly(BuildVisible());
 
     private static Coord[] BuildVisible()
     {

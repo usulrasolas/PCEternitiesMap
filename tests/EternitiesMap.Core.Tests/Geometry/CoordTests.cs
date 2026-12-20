@@ -5,6 +5,14 @@ namespace EternitiesMap.Core.Tests.Geometry;
 public class CoordTests
 {
     [Fact]
+    public void StaticLists_AreNotMutableArrays()
+    {
+        Assert.False(Coord.Orthogonals is Coord[]);
+        Assert.False(Coord.Diagonals is Coord[]);
+        Assert.False(Coord.Visible is Coord[]);
+    }
+
+    [Fact]
     public void Visible_Has25Cells_AllWithinDistance3()
     {
         Assert.Equal(25, Coord.Visible.Count);

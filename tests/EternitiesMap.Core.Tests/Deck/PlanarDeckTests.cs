@@ -6,6 +6,17 @@ namespace EternitiesMap.Core.Tests.Deck;
 
 public class PlanarDeckTests
 {
+    [Theory]
+    [InlineData("Draw")]
+    [InlineData("PutBottom")]
+    [InlineData("PutTop")]
+    [InlineData("Shuffle")]
+    public void Mutators_AreNotPublic(string name)
+    {
+        // The UI reads the deck; only the engine may change it.
+        Assert.Null(typeof(PlanarDeck).GetMethod(name));
+    }
+
     private static string Names(PlanarDeck d) => string.Join(",", d.Cards.Select(c => c.Name));
 
     [Fact]

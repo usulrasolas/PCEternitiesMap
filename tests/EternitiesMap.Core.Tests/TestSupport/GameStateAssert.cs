@@ -37,7 +37,7 @@ public static class GameStateAssert
         : $"{string.Join(",", s.Turns.Players)}|{s.Turns.Active}|{s.Turns.NextOverride}";
 
     private static string WalkText(GameState s) =>
-        s.Walk is null ? "none" : $"{s.Walk.Target}|{s.Walk.Hellride}|{s.Walk.Phenomenon?.Id}|{s.Walk.DrawsLeft}";
+        s.Walk is null ? "none" : $"{s.Walk.Target}|{s.Walk.Hellride}|{s.Walk.Phenomenon?.Id}|{s.Walk.DrawsLeft}|{Ids(s.Walk.EarlierPhenomena ?? [])}";
 
     private static string Describe(Pending? p) => p switch
     {
