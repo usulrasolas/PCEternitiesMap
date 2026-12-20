@@ -55,7 +55,7 @@ public sealed class Game
         foreach (var card in cards)
         {
             if (card.Kind == CardKind.Plane) deckCards.Add(card);
-            else if (settings.PhenomenonMode == PhenomenonMode.Official) deckCards.Add(card);
+            else if (settings.PhenomenonMode is PhenomenonMode.Official or PhenomenonMode.OnMap) deckCards.Add(card);
             else if (settings.PhenomenonMode == PhenomenonMode.Classic) pool.Add(card);
         }
 

@@ -28,8 +28,14 @@ internal sealed class PhenomenonEngine(
     {
         switch (settings.PhenomenonMode)
         {
-            case PhenomenonMode.Official when hellride:
-                DrawDestination(target, state.Deck.Count, events);
+            case PhenomenonMode.Official or PhenomenonMode.OnMap when hellride:
+                DrawDestination(target, hellride, state.Deck.Count, events);
+                break;
+            case PhenomenonMode.OnMap when MapPhenomenon(target) is { } card:
+                // Held out while it resolves; then the redraw chain fills the cell. It joins the deck's bottom
+                // only after resolving, so the chain never draws it again.
+                state.RemoveFromCell(target, card);
+                Encounter(card, new WalkInProgress(target, hellride, card, state.Deck.Count), events);
                 break;
             case PhenomenonMode.Classic when RollClassic(hellride) is { } card:
                 Encounter(card, new WalkInProgress(target, hellride, card), events);
@@ -71,6 +77,13 @@ internal sealed class PhenomenonEngine(
         return new ActionResult(true, null, events);
     }
 
+    /// <summary>OnMap: the phenomenon lying face up in the cell being walked into, if any.</summary>
+    private CardDef? MapPhenomenon(Coord target) =>
+        state.CellOrNull(target)?.FirstOrDefault(c => c.Kind == CardKind.Phenomenon);
+
+    /// <summary>Official and OnMap modes: phenomena are planar-deck cards, encountered then redrawn for.</summary>
+    private bool PhenomenaInDeck => settings.PhenomenonMode is PhenomenonMode.Official or PhenomenonMode.OnMap;
+
     /// <summary>Classic roll; no random call when the chance is 0 or no pool card is eligible.</summary>
     private CardDef? RollClassic(bool hellride)
     {
@@ -85,10 +98,11 @@ internal sealed class PhenomenonEngine(
     }
 
     /// <summary>
-    /// Official hellride: draws for the destination; a plane takes the cell, a phenomenon is encountered
-    /// (and redrawn for after it resolves). Gives up after <paramref name="drawsLeft"/> draws.
+    /// Official hellride, and OnMap replacement of a phenomenon walked into: draws for the destination; a plane
+    /// takes the cell, a phenomenon is encountered (and redrawn for after it resolves). Gives up after
+    /// <paramref name="drawsLeft"/> draws, leaving the cell empty and the players on their current plane.
     /// </summary>
-    private void DrawDestination(Coord target, int drawsLeft, List<GameEvent> events)
+    private void DrawDestination(Coord target, bool hellride, int drawsLeft, List<GameEvent> events)
     {
         var prior = state.Walk;
         while (drawsLeft > 0 && state.Deck.Count > 0)
@@ -99,11 +113,11 @@ internal sealed class PhenomenonEngine(
             {
                 // Phenomena already met on this walk stay recorded so each persisting one is kept.
                 IReadOnlyList<CardDef>? earlier = prior?.Phenomenon is { } met ? [.. prior.EarlierPhenomena ?? [], met] : null;
-                Encounter(card, new WalkInProgress(target, true, card, drawsLeft, earlier), events);
+                Encounter(card, new WalkInProgress(target, hellride, card, drawsLeft, earlier), events);
                 return;
             }
             state.AddToCell(target, card);
-            Finish(target, true, prior, events);
+            Finish(target, hellride, prior, events);
             return;
         }
 
@@ -126,10 +140,10 @@ internal sealed class PhenomenonEngine(
     /// <summary>Continues a suspended walk at step 2 once its phenomenon has resolved.</summary>
     private void Resume(WalkInProgress walk, List<GameEvent> events)
     {
-        if (settings.PhenomenonMode == PhenomenonMode.Official && walk.Phenomenon is not null)
+        if (PhenomenaInDeck && walk.Phenomenon is not null)
         {
             state.Deck.PutBottom(walk.Phenomenon);
-            DrawDestination(walk.Target, walk.DrawsLeft, events);
+            DrawDestination(walk.Target, walk.Hellride, walk.DrawsLeft, events);
             return;
         }
         Finish(walk.Target, walk.Hellride, walk, events);
@@ -138,7 +152,7 @@ internal sealed class PhenomenonEngine(
     /// <summary>Places both planes at the target (an orthogonal target's card goes to the bottom) and completes the walk.</summary>
     private void Merge(WalkInProgress walk, IReadOnlyList<CardDef> planes, List<GameEvent> events)
     {
-        if (settings.PhenomenonMode == PhenomenonMode.Official && walk.Phenomenon is not null)
+        if (PhenomenaInDeck && walk.Phenomenon is not null)
             state.Deck.PutBottom(walk.Phenomenon);
 
         if (state.CellOrNull(walk.Target) is not null)

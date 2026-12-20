@@ -1,6 +1,6 @@
 namespace EternitiesMap.Core;
 
-public enum PhenomenonMode { Off, Classic, Official }
+public enum PhenomenonMode { Off, Classic, Official, OnMap }
 
 public sealed record GameSettings
 {

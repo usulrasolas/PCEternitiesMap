@@ -32,7 +32,8 @@ internal sealed class WalkEngine(
         for (var i = 0; i < attempts && state.Deck.Count > 0; i++)
         {
             var card = state.Deck.Draw();
-            if (settings.PhenomenonMode == PhenomenonMode.Official && card.Kind == CardKind.Phenomenon)
+            // Official and OnMap: the origin is always a plane.
+            if ((settings.PhenomenonMode is PhenomenonMode.Official or PhenomenonMode.OnMap) && card.Kind == CardKind.Phenomenon)
             {
                 state.Deck.PutBottom(card);
                 continue;
@@ -166,6 +167,7 @@ internal sealed class WalkEngine(
         {
             if (state.CellOrNull(c) is not null) continue;
             // Official: phenomena drawn while filling go to the bottom; each card is looked at once per cell.
+            // OnMap places them face up like planes; they are encountered when walked into.
             for (var looked = state.Deck.Count; looked > 0; looked--)
             {
                 var card = state.Deck.Draw();

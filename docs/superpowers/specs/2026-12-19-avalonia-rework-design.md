@@ -117,11 +117,12 @@ All randomness goes through an injected `IRandom` so tests can seed it.
 
 ### 6.3 Phenomena (owner decision: both models, setting)
 
-Global setting **Phenomena**: `Off` / `Classic (random chance)` (default) / `Official (in the deck)`.
+Global setting **Phenomena**: `Off` / `Classic (random chance)` (default) / `Official (in the deck)` / `On the map` (issue #62).
 
 - **Classic** = 1.x behaviour. Phenomena from enabled packs go into `PhenomenonPool`, never the deck. On each walk, roll the normal-walk chance (default 0 %) or the hellride chance (default 25 %); on success pick one uniformly from the *eligible* pool **with replacement** (it stays in the pool). Eligible = its behaviour's deck requirement is met (bug §11.3). The phenomenon is resolved at the destination, then the walk completes as in 1.x `StdPhenomEvent`.
 - **Official** = phenomena are shuffled into the planar deck; the chance sliders are hidden. Per the *Eternities Map* article (builder to verify the exact wording at https://magic.wizards.com/en/articles/archive/feature/eternities-map-2010-07-19-0): a phenomenon drawn for the cell being walked into (hellride) is encountered and resolved, goes to the bottom of the deck, and a plane is drawn for that cell; a phenomenon drawn to fill any other cell goes to the bottom and is replaced. Finite-mode culling never sees phenomena because they're never left on the map.
-- Persistent phenomena (`persistUntilPlaneswalk`) behave the same in both modes.
+- **On the map** (`OnMap`, issue #62) = phenomena are shuffled into the planar deck as in Official, and a phenomenon drawn for the origin at the start goes to the bottom and is redrawn, but filling places phenomena on the map face up like planes, so players can see them coming and choose to walk into them. Walking into a cell holding a phenomenon (orthogonally), or a hellride draw that turns one up, encounters it with the normal flows; while it resolves it is held out (neither on the map nor in the deck). Afterwards it goes to the bottom of the deck and the top card takes its cell, through the same redraw chain as Official: a further phenomenon is encountered in turn, the chain is bounded by the deck size, and if no plane can be drawn the cell stays empty, the players stay on their current plane and a `Reminder` says "No plane could be drawn — the planeswalk is cancelled". A phenomenon is therefore never active (chaos and upkeep never run it); culling returns phenomena on the map to the deck like planes.
+- Persistent phenomena (`persistUntilPlaneswalk`) behave the same in every mode.
 
 ### 6.4 Actions and events
 
