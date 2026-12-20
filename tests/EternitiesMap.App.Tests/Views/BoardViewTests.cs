@@ -442,10 +442,13 @@ public class BoardViewTests
         var vm = Board(game);
         var (window, view) = Show(vm);
 
-        Assert.True(Named<Button>(view, "LogButton").Focus());
+        vm.CellCommand.Execute(East); // zoom: its Close button can take the focus
+        window.UpdateLayout();
+        var close = view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Close");
+        Assert.True(close.Focus());
         Key(window, Avalonia.Input.Key.Space);
         Assert.Null(game.State.Pending); // no planeswalk
-        Assert.True(vm.IsLogOpen); // the focused button was pressed
+        Assert.Null(vm.Overlay); // the focused button was pressed
 
         var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
         var bob = strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == "Bob");
@@ -464,6 +467,35 @@ public class BoardViewTests
         Assert.True(view.Focus());
         Key(window, Avalonia.Input.Key.Space);
         Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+    }
+
+    [AvaloniaFact]
+    public void Board_MouseClickOnMainButton_LeavesSpaceToPlaneswalk()
+    {
+        var game = Started(Plane("P0", "scroll", B("counterOnChaos", ("amount", "1"))), players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+
+        Click(window, Centre(Named<Button>(view, "ChaosButton"), window));
+        Assert.Equal(1, vm.ActiveCounters[0].Value);
+        Assert.Null(vm.Overlay);
+
+        Key(window, Avalonia.Input.Key.Space);
+
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending); // Space planeswalked
+        Assert.Equal(1, vm.ActiveCounters[0].Value); // and didn't roll Chaos again
+        Key(window, Avalonia.Input.Key.Escape);
+
+        // The board's main buttons never take keyboard focus; overlay/modal buttons do.
+        var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
+        var main = MainButtons.Append("StatusCancelButton").Select(n => Named<Button>(view, n))
+            .Concat([Named<Button>(strip, "NextTurnButton"), Named<Button>(strip, "ExtraTurnButton")])
+            .Concat(strip.GetVisualDescendants().OfType<Button>().Where(b => b.CommandParameter is "Ann" or "Bob"))
+            .Concat(view.GetVisualDescendants().OfType<Button>().Where(b => b.Content as string is "+" or "−"))
+            .ToList();
+        Assert.Equal(12, main.Count);
+        Assert.All(main, b => Assert.False(b.Focusable, b.Name ?? b.Content?.ToString() ?? b.CommandParameter?.ToString()));
+        Assert.True(Named<Button>(view, "ModalOkButton").Focusable);
     }
 
     [AvaloniaFact]

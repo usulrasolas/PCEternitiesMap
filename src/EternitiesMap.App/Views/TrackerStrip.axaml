@@ -7,11 +7,11 @@
   <DockPanel Margin="8,4">
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
       <Border Classes="explain">
-        <Button Name="NextTurnButton" Content="Next turn" Command="{Binding NextTurnCommand}"
+        <Button Name="NextTurnButton" Content="Next turn" Focusable="False" Command="{Binding NextTurnCommand}"
                 ToolTip.Tip="{Binding TurnDisabledReason}" ToolTip.ShowOnDisabled="True" />
       </Border>
       <Border Classes="explain">
-        <Button Name="ExtraTurnButton" Content="Extra turn" Command="{Binding ExtraTurnCommand}"
+        <Button Name="ExtraTurnButton" Content="Extra turn" Focusable="False" Command="{Binding ExtraTurnCommand}"
                 ToolTip.Tip="{Binding TurnDisabledReason}" ToolTip.ShowOnDisabled="True" />
       </Border>
     </StackPanel>
@@ -25,7 +25,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TrackerPlayer">
             <Button Command="{Binding $parent[ItemsControl].((vm:TrackerViewModel)DataContext).SetActiveCommand}"
-                    CommandParameter="{Binding Name}" ToolTip.Tip="Right-click or long-press for more">
+                    CommandParameter="{Binding Name}" Focusable="False" ToolTip.Tip="Right-click or long-press for more">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBlock Text="▶" IsVisible="{Binding IsActive}" Foreground="{DynamicResource TargetGlow}" />
                 <TextBlock Text="{Binding Name}" />

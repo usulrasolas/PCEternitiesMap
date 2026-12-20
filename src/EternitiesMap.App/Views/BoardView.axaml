@@ -7,6 +7,8 @@
              x:Class="EternitiesMap.App.Views.BoardView"
              x:DataType="vm:BoardViewModel">
   <!--
+    Main action buttons (panels, tracker) are Focusable=False: a mouse click must not leave the focus there, or Space
+    (Planeswalk) would press them again. Overlay and modal buttons stay focusable so Space/Enter press the focused one.
     Spec §12. DiamondPanel places every region from one BoardLayout.Compute call; BoardView adds the 25 cells
     (code-behind) underneath the layers below. Z-order: board and panels, log drawer, overlay, toasts, modal.
   -->
@@ -17,7 +19,7 @@
           <views:TrackerStrip DataContext="{Binding Tracker}" />
         </Panel>
         <DockPanel Grid.Row="1" Margin="12,0">
-          <Button Name="StatusCancelButton" DockPanel.Dock="Right" Content="Cancel" Command="{Binding PlaneswalkCommand}"
+          <Button Name="StatusCancelButton" DockPanel.Dock="Right" Content="Cancel" Focusable="False" Command="{Binding PlaneswalkCommand}"
                   IsVisible="{Binding IsChoosingWalkTarget}" VerticalAlignment="Center" />
           <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="{DynamicResource StatusFontSize}"
                      VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
@@ -45,19 +47,19 @@
       <ScrollViewer>
         <WrapPanel Classes="side">
           <Border Classes="explain">
-            <Button Name="PlaneswalkButton" Content="{Binding PlaneswalkLabel}" Command="{Binding PlaneswalkCommand}"
+            <Button Name="PlaneswalkButton" Content="{Binding PlaneswalkLabel}" Focusable="False" Command="{Binding PlaneswalkCommand}"
                     ToolTip.Tip="{Binding PlaneswalkDisabledReason}" ToolTip.ShowOnDisabled="True" />
           </Border>
           <Border Classes="explain">
-            <Button Name="ChaosButton" Content="Chaos" Command="{Binding ChaosCommand}"
+            <Button Name="ChaosButton" Content="Chaos" Focusable="False" Command="{Binding ChaosCommand}"
                     ToolTip.Tip="{Binding ChaosDisabledReason}" ToolTip.ShowOnDisabled="True" />
           </Border>
           <Border Classes="explain">
-            <Button Name="UndoButton" Content="Undo" Command="{Binding UndoCommand}"
+            <Button Name="UndoButton" Content="Undo" Focusable="False" Command="{Binding UndoCommand}"
                     ToolTip.Tip="{Binding UndoDisabledReason}" ToolTip.ShowOnDisabled="True" />
           </Border>
-          <Button Name="LogButton" Content="Log" Command="{Binding ToggleLogCommand}" />
-          <Button Name="MenuButton" Content="Menu" Command="{Binding MenuCommand}" />
+          <Button Name="LogButton" Content="Log" Focusable="False" Command="{Binding ToggleLogCommand}" />
+          <Button Name="MenuButton" Content="Menu" Focusable="False" Command="{Binding MenuCommand}" />
           <ItemsControl ItemsSource="{Binding ActiveCounters}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:CounterPanelItem">
@@ -65,14 +67,14 @@
                   <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" />
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <Border Grid.Column="0" Classes="explain">
-                      <Button Content="−" Command="{Binding Minus}"
+                      <Button Content="−" Command="{Binding Minus}" Focusable="False"
                               ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
                     </Border>
                     <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap">
                       <Run Text="{Binding CounterName}" /><Run Text=": " /><Run Text="{Binding Value}" FontWeight="Bold" />
                     </TextBlock>
                     <Border Grid.Column="2" Classes="explain">
-                      <Button Content="+" Command="{Binding Plus}"
+                      <Button Content="+" Command="{Binding Plus}" Focusable="False"
                               ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
                     </Border>
                   </Grid>
