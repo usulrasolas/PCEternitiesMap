@@ -1,5 +1,8 @@
+using EternitiesMap.Core;
 using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Cards;
+using EternitiesMap.Core.Randomness;
+using EternitiesMap.Core.Settings;
 using EternitiesMap.Packs.Loading;
 using EternitiesMap.Packs.Tests.TestSupport;
 
@@ -229,15 +232,100 @@ public class PackLoaderTests
             Card("noimage", image: "\"image\": \"missing.jpg\""),
             Card("good2"),
             Card("badsetting", ", \"behaviours\": [ { \"type\": \"thresholdPlaneswalk\", \"count\": \"setting:q\" } ]"),
-            Card("good1"));
-        var p = LoadOne(Pack(cards), "a.jpg");
-        Assert.Equal(["p:good1", "p:good2"], p.Cards.Select(c => c.Id));
-        Assert.Equal(5, p.Warnings.Count);
+            Card("good1"),
+            "{ \"id\": \"wrongkind\", \"name\": \"N\", \"kind\": 5, \"image\": \"a.jpg\" }",
+            Card("wrongoption", ", \"requiresOption\": true"),
+            Card("wrongbehaviours", ", \"behaviours\": { \"type\": \"chaosReminder\", \"message\": \"m\" }"),
+            Card("wrongbehaviour", ", \"behaviours\": [ 4 ]"),
+            Card("wrongstatus", ", \"status\": 7"),
+            Card("wrongimage", ", \"scryfallId\": \"abc\"", image: "\"image\": 3"));
+        var p = LoadOne(Pack(cards, ", \"options\": [ { \"id\": \"o\", \"label\": \"O\", \"default\": true } ]"), "a.jpg");
+        Assert.Equal(["p:good1", "p:good2", "p:wrongimage"], p.Cards.Select(c => c.Id));
+        Assert.Equal(11, p.Warnings.Count);
         Assert.Contains("p/badbehaviour: Unknown behaviour \"nope\"", p.Warnings);
         Assert.Contains("p/badkind: kind must be \"plane\" or \"phenomenon\"", p.Warnings);
         Assert.Contains("p/noimage: image \"missing.jpg\" not found", p.Warnings);
         Assert.Contains("p/badsetting: behaviour \"thresholdPlaneswalk\" refers to unknown setting \"q\"", p.Warnings);
         Assert.Contains("p/good1: duplicate card id", p.Warnings);
+        Assert.Contains("p/wrongkind: kind must be \"plane\" or \"phenomenon\"", p.Warnings);
+        Assert.Contains("p/wrongoption: requires unknown option \"true\"", p.Warnings);
+        Assert.Contains("p/wrongbehaviours: behaviours must be a list of objects", p.Warnings);
+        Assert.Contains("p/wrongbehaviour: behaviours must be a list of objects", p.Warnings);
+        Assert.Contains("p/wrongstatus: unknown status \"7\"", p.Warnings);
+        Assert.Contains("p/wrongimage: image: expected text", p.Warnings);
+
+        var game = new Game(p.Cards, new GameSettings(), new SystemRandom(1), Registry, new NoPackSettings());
+        Assert.True(game.Start().Ok);
+    }
+
+    private sealed class NoPackSettings : IPackSettings
+    {
+        public string? Get(string packId, string settingId) => null;
+    }
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("false")]
+    [InlineData("null")]
+    public void Card_WrongTypedRequiresOption_SkippedNotUngated(string value)
+    {
+        var p = LoadOne(Pack(Card("x", ", \"requiresOption\": " + value),
+            ", \"options\": [ { \"id\": \"o\", \"label\": \"O\", \"default\": true } ]"), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal($"p/x: requires unknown option \"{value}\"", Assert.Single(p.Warnings));
+    }
+
+    [Theory]
+    [InlineData("{ \"type\": \"chaosReminder\", \"message\": \"m\" }")]
+    [InlineData("\"chaosReminder\"")]
+    [InlineData("[ 4 ]")]
+    [InlineData("[ { \"type\": \"chaosReminder\", \"message\": \"m\" }, \"x\" ]")]
+    public void Card_MalformedBehaviours_SkippedWithOneWarning(string behaviours)
+    {
+        var p = LoadOne(Pack(Card("x", ", \"behaviours\": " + behaviours)), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal("p/x: behaviours must be a list of objects", Assert.Single(p.Warnings));
+    }
+
+    [Fact]
+    public void Card_WrongTypedKind_OneWarning()
+    {
+        var p = LoadOne(Pack("{ \"id\": \"x\", \"name\": \"N\", \"kind\": 5, \"image\": \"a.jpg\" }"), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal("p/x: kind must be \"plane\" or \"phenomenon\"", Assert.Single(p.Warnings));
+    }
+
+    [Fact]
+    public void Card_WrongTypedStatus_OneWarning()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"status\": 5")), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal("p/x: unknown status \"5\"", Assert.Single(p.Warnings));
+    }
+
+    [Fact]
+    public void Card_WrongTypedIdAndName_OneWarningEach()
+    {
+        var p = LoadOne(Pack("{ \"id\": 1, \"name\": \"N\", \"kind\": \"plane\", \"image\": \"a.jpg\" }, "
+            + "{ \"id\": \"y\", \"name\": 2, \"kind\": \"plane\", \"image\": \"a.jpg\" }"), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal(["p/(card #0): missing id", "p/y: missing name"], p.Warnings);
+    }
+
+    [Fact]
+    public void Card_ReaderWarnings_RelabelledWithCardId()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"counterName\": 4, \"behaviours\": [ { \"type\": \"chaosReminder\", \"message\": \"m\", \"extra\": [1] } ]")), "a.jpg");
+        Assert.Single(p.Cards);
+        Assert.Equal(["p/x: counterName: expected text", "p/x: behaviours[0].extra: expected a single value"], p.Warnings);
+    }
+
+    [Fact]
+    public void Card_ReaderWarnings_WithoutId_UseJsonPosition()
+    {
+        var p = LoadOne(Pack("\"oops\", { \"name\": \"N\", \"kind\": \"plane\", \"image\": \"a.jpg\" }"), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal(["p/(card #0): expected an object", "p/(card #1): missing id"], p.Warnings);
     }
 
     [Fact]

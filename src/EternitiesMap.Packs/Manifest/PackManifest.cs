@@ -11,9 +11,12 @@ public enum PackSettingType { Unknown, Bool, Int }
 public sealed record PackSettingDecl(string Id, string Label, PackSettingType Type, string Default, int? Min, int? Max);
 
 /// <param name="Kind">"plane" or "phenomenon".</param>
+/// <param name="RequiresOption">The option id; a wrong-typed value is kept as its raw JSON so the card can never load ungated.</param>
+/// <param name="BehavioursMalformed">True when "behaviours" is present but is not a list of objects.</param>
+/// <param name="Index">The entry's position in the JSON "cards" array (non-object entries still count).</param>
 public sealed record CardEntry(string Id, string Name, string Kind, string? Image,
     string? ScryfallId, string? CounterName, string? RequiresOption, string? Status,
-    IReadOnlyList<BehaviourEntry> Behaviours);
+    IReadOnlyList<BehaviourEntry> Behaviours, bool BehavioursMalformed, int Index);
 
 /// <param name="Params">JSON scalars rendered as invariant strings ("true", "3").</param>
 public sealed record BehaviourEntry(string Type, IReadOnlyDictionary<string, string> Params);

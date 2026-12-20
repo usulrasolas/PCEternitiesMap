@@ -78,11 +78,17 @@ public static partial class ManifestReader
             Int(e, "min", path + ".min", w), Int(e, "max", path + ".max", w));
     }
 
-    private static CardEntry ReadCard(JsonElement e, string path, List<string> w) => new(
+    private static CardEntry ReadCard(JsonElement e, string path, int index, List<string> w) => new(
         Str(e, "id", path + ".id", w) ?? "", Str(e, "name", path + ".name", w) ?? "", Str(e, "kind", path + ".kind", w) ?? "",
         Str(e, "image", path + ".image", w), Str(e, "scryfallId", path + ".scryfallId", w),
-        Str(e, "counterName", path + ".counterName", w), Str(e, "requiresOption", path + ".requiresOption", w),
-        StatusOf(e, path + ".status", w), Items(e, "behaviours", w, ReadBehaviour, path + "."));
+        Str(e, "counterName", path + ".counterName", w), RawIfWrongType(e, "requiresOption", path + ".requiresOption", w),
+        RawIfWrongType(e, "status", path + ".status", w), Items(e, "behaviours", w, ReadBehaviour, path + "."),
+        BehavioursMalformed(e), index);
+
+    /// <summary>Present but not a list whose every entry is an object.</summary>
+    private static bool BehavioursMalformed(JsonElement card) =>
+        card.TryGetProperty("behaviours", out var b)
+        && (b.ValueKind != JsonValueKind.Array || b.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.Object));
 
     private static BehaviourEntry ReadBehaviour(JsonElement e, string path, List<string> w)
     {
@@ -98,7 +104,7 @@ public static partial class ManifestReader
     }
 
     private static IReadOnlyList<T> Items<T>(JsonElement parent, string name, List<string> w,
-        Func<JsonElement, string, List<string>, T> read, string prefix = "")
+        Func<JsonElement, string, int, List<string>, T> read, string prefix = "")
     {
         if (!parent.TryGetProperty(name, out var arr)) return [];
         if (arr.ValueKind != JsonValueKind.Array)
@@ -110,15 +116,20 @@ public static partial class ManifestReader
         var i = 0;
         foreach (var item in arr.EnumerateArray())
         {
-            var path = $"{prefix}{name}[{i++}]";
+            var index = i++;
+            var path = $"{prefix}{name}[{index}]";
             if (item.ValueKind != JsonValueKind.Object) w.Add(path + ": expected an object");
-            else result.Add(read(item, path, w));
+            else result.Add(read(item, path, index, w));
         }
         return result;
     }
 
+    private static IReadOnlyList<T> Items<T>(JsonElement parent, string name, List<string> w,
+        Func<JsonElement, string, List<string>, T> read, string prefix = "") =>
+        Items(parent, name, w, (e, p, _, ww) => read(e, p, ww), prefix);
+
     private static IReadOnlyList<T> Items<T>(JsonElement parent, string name, List<string> w, Func<JsonElement, string, T> read) =>
-        Items(parent, name, w, (e, p, _) => read(e, p));
+        Items(parent, name, w, (e, p, _, _) => read(e, p));
 
     private static string? Str(JsonElement e, string name, string path, List<string> w)
     {
@@ -128,9 +139,10 @@ public static partial class ManifestReader
         return null;
     }
 
-    private static string? StatusOf(JsonElement e, string path, List<string> w)
+    /// <summary>Text as-is; any other JSON value comes back as its raw text so the loader rejects it visibly.</summary>
+    private static string? RawIfWrongType(JsonElement e, string name, string path, List<string> w)
     {
-        if (!e.TryGetProperty("status", out var v)) return null;
+        if (!e.TryGetProperty(name, out var v)) return null;
         if (v.ValueKind == JsonValueKind.String) return v.GetString();
         w.Add(path + ": expected text");
         return v.GetRawText();

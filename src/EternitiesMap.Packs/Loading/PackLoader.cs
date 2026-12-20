@@ -14,6 +14,10 @@ public static partial class PackLoader
     [GeneratedRegex("^[a-z0-9][a-z0-9-]*$")]
     private static partial Regex IdPattern();
 
+    /// <summary>A reader warning about a card: "cards[i]: problem" or "cards[i].field…: problem".</summary>
+    [GeneratedRegex(@"^cards\[(\d+)\](?:\.([^:]+))?: (.*)$")]
+    private static partial Regex CardWarning();
+
     public static (IReadOnlyList<LoadedPack> Packs, IReadOnlyList<PackLoadFailure> Failures)
         LoadAll(IPackSource source, BehaviourRegistry registry)
     {
@@ -47,7 +51,7 @@ public static partial class PackLoader
     private static LoadedPack Build(IPackSource source, string folder, ManifestReadResult read, BehaviourRegistry registry)
     {
         var m = read.Manifest!;
-        var warnings = read.Warnings.Select(w => $"{m.Id}: {w}").ToList();
+        var warnings = new List<string>();
 
         var options = new List<PackOption>();
         for (var i = 0; i < m.Options.Count; i++)
@@ -76,21 +80,58 @@ public static partial class PackLoader
         var cards = new List<CardDef>();
         var required = new Dictionary<string, string>(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var i = 0; i < m.Cards.Count; i++)
+        var cardWarnings = new List<string>();
+        var skippedFieldByIndex = new Dictionary<int, string>();
+        foreach (var entry in m.Cards)
         {
-            var entry = m.Cards[i];
-            var label = entry.Id.Length == 0 ? $"{m.Id}/(card #{i})" : $"{m.Id}/{entry.Id}";
-            var (card, reason, silent) = BuildCard(source, folder, m.Id, entry, optionIds, settingIds, seen, registry);
+            var (card, reason, silent, field) = BuildCard(source, folder, m.Id, entry, optionIds, settingIds, seen, registry);
             if (card is not null)
             {
                 seen.Add(entry.Id);
                 cards.Add(card);
                 if (entry.RequiresOption is not null) required[entry.Id] = entry.RequiresOption;
             }
-            else if (!silent) warnings.Add($"{label}: {reason}");
+            else if (!silent)
+            {
+                cardWarnings.Add($"{CardLabel(m, entry.Index)}: {reason}");
+                if (field is not null) skippedFieldByIndex[entry.Index] = field;
+            }
         }
-        return new LoadedPack(cleaned, source.Name, folder, cards, warnings, required);
+
+        var all = ReaderWarnings(m, read.Warnings, skippedFieldByIndex).Concat(warnings).Concat(cardWarnings).ToList();
+        return new LoadedPack(cleaned, source.Name, folder, cards, all, required);
     }
+
+    private static string CardLabel(PackManifest m, int index) =>
+        m.Cards.FirstOrDefault(c => c.Index == index) is { Id.Length: > 0 } entry
+            ? $"{m.Id}/{entry.Id}" : $"{m.Id}/(card #{index})";
+
+    /// <summary>
+    /// Pack-prefixes the reader's warnings; card warnings are relabelled with the card id. A warning about the
+    /// field a skipped card was rejected for is dropped, since the loader's skip message already reports it.
+    /// </summary>
+    private static IEnumerable<string> ReaderWarnings(PackManifest m, IReadOnlyList<string> readerWarnings,
+        Dictionary<int, string> skippedFieldByIndex)
+    {
+        foreach (var w in readerWarnings)
+        {
+            var match = CardWarning().Match(w);
+            if (!match.Success)
+            {
+                yield return $"{m.Id}: {w}";
+                continue;
+            }
+            var index = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            var field = match.Groups[2].Success ? match.Groups[2].Value : null;
+            if (field is not null && skippedFieldByIndex.TryGetValue(index, out var skipped) && IsSameField(field, skipped))
+                continue;
+            var label = CardLabel(m, index);
+            yield return field is null ? $"{label}: {match.Groups[3].Value}" : $"{label}: {field}: {match.Groups[3].Value}";
+        }
+    }
+
+    private static bool IsSameField(string path, string field) =>
+        path == field || path.StartsWith(field + "[", StringComparison.Ordinal) || path.StartsWith(field + ".", StringComparison.Ordinal);
 
     private static string? SettingProblem(PackSettingDecl s)
     {
@@ -111,16 +152,18 @@ public static partial class PackLoader
         return null;
     }
 
-    private static (CardDef? Card, string Reason, bool Silent) BuildCard(IPackSource source, string folder, string packId,
-        CardEntry e, HashSet<string> optionIds, HashSet<string> settingIds, HashSet<string> seen, BehaviourRegistry registry)
+    /// <returns><c>Field</c> names the card field a skip is about (null when the reason is not about one field).</returns>
+    private static (CardDef? Card, string Reason, bool Silent, string? Field) BuildCard(IPackSource source, string folder,
+        string packId, CardEntry e, HashSet<string> optionIds, HashSet<string> settingIds, HashSet<string> seen,
+        BehaviourRegistry registry)
     {
-        static (CardDef?, string, bool) Skip(string reason) => (null, reason, false);
+        static (CardDef?, string, bool, string?) Skip(string reason, string? field = null) => (null, reason, false, field);
 
-        if (e.Id.Length == 0) return Skip("missing id");
-        if (!IdPattern().IsMatch(e.Id)) return Skip("card id may only use lowercase letters, digits and dashes");
-        if (e.Name.Length == 0) return Skip("missing name");
-        if (e.Status == "unsupported") return (null, "", true);
-        if (e.Status is not null) return Skip($"unknown status \"{e.Status}\"");
+        if (e.Id.Length == 0) return Skip("missing id", "id");
+        if (!IdPattern().IsMatch(e.Id)) return Skip("card id may only use lowercase letters, digits and dashes", "id");
+        if (e.Name.Length == 0) return Skip("missing name", "name");
+        if (e.Status == "unsupported") return (null, "", true, null);
+        if (e.Status is not null) return Skip($"unknown status \"{e.Status}\"", "status");
         if (seen.Contains(e.Id)) return Skip("duplicate card id");
 
         CardKind kind;
@@ -128,7 +171,7 @@ public static partial class PackLoader
         {
             case "plane": kind = CardKind.Plane; break;
             case "phenomenon": kind = CardKind.Phenomenon; break;
-            default: return Skip("kind must be \"plane\" or \"phenomenon\"");
+            default: return Skip("kind must be \"plane\" or \"phenomenon\"", "kind");
         }
 
         var hasImage = !string.IsNullOrEmpty(e.Image);
@@ -145,7 +188,8 @@ public static partial class PackLoader
         }
 
         if (e.RequiresOption is not null && !optionIds.Contains(e.RequiresOption))
-            return Skip($"requires unknown option \"{e.RequiresOption}\"");
+            return Skip($"requires unknown option \"{e.RequiresOption}\"", "requiresOption");
+        if (e.BehavioursMalformed) return Skip("behaviours must be a list of objects", "behaviours");
 
         var behaviours = new List<BehaviourDef>();
         foreach (var b in e.Behaviours)
@@ -161,7 +205,7 @@ public static partial class PackLoader
         }
 
         return (new CardDef($"{packId}:{e.Id}", e.Name, kind, e.CounterName, behaviours,
-            hasImage ? e.Image : null, e.ScryfallId), "", false);
+            hasImage ? e.Image : null, e.ScryfallId), "", false, null);
     }
 
     private static bool StaysInsidePack(string path) =>

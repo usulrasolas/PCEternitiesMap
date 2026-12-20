@@ -182,6 +182,32 @@ public class ManifestReaderTests
         Assert.Contains("cards[0].status: expected text", r.Warnings);
     }
 
+    [Theory]
+    [InlineData("5", "5")]
+    [InlineData("true", "true")]
+    [InlineData("null", "null")]
+    [InlineData("[\"o\"]", "[\"o\"]")]
+    public void Read_WrongTypedRequiresOption_KeepsRawMarker(string json, string marker)
+    {
+        var r = ManifestReader.Read(OneCard("\"kind\": \"plane\", \"image\": \"i.jpg\", \"requiresOption\": " + json));
+        Assert.Equal(marker, r.Manifest!.Cards[0].RequiresOption);
+        Assert.Contains("cards[0].requiresOption: expected text", r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData(", \"behaviours\": []", false)]
+    [InlineData(", \"behaviours\": [ { \"type\": \"t\" } ]", false)]
+    [InlineData(", \"behaviours\": { \"type\": \"t\" }", true)]
+    [InlineData(", \"behaviours\": \"t\"", true)]
+    [InlineData(", \"behaviours\": null", true)]
+    [InlineData(", \"behaviours\": [ { \"type\": \"t\" }, 4 ]", true)]
+    public void Read_Behaviours_MalformedFlag(string extra, bool malformed)
+    {
+        var r = ManifestReader.Read(OneCard("\"kind\": \"plane\", \"image\": \"i.jpg\"" + extra));
+        Assert.Equal(malformed, r.Manifest!.Cards[0].BehavioursMalformed);
+    }
+
     [Fact]
     public void Read_StructuralProblems_ProduceWarnings()
     {
@@ -206,8 +232,9 @@ public class ManifestReaderTests
         Assert.Contains("cards[2].behaviours[1].amount: expected a single value", w);
         Assert.Contains("cards[2].behaviours[1].list: expected a single value", w);
         Assert.Contains("cards[2].behaviours[1].obj: expected a single value", w);
-        // index paths use the original array position
+        // index paths use the original array position, and each entry remembers it
         Assert.Equal("c2", r.Manifest!.Cards.Last().Id);
+        Assert.Equal([0, 2], r.Manifest.Cards.Select(c => c.Index));
     }
 
     [Fact]
