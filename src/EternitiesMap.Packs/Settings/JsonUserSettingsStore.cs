@@ -5,11 +5,20 @@ using EternitiesMap.Core;
 
 namespace EternitiesMap.Packs.Settings;
 
-/// <summary>settings.json: camelCase, indented, enums as strings. Reads leniently; saves atomically (temp file then move).</summary>
+/// <summary>
+/// settings.json: camelCase, indented, enums as strings. Reads leniently (comments, trailing commas, bad fields reset);
+/// a file that still can't be read is copied to "&lt;name&gt;.bad" before defaults are used. Saves atomically (temp file then move).
+/// </summary>
 public sealed class JsonUserSettingsStore(string path) : IUserSettingsStore
 {
     private const string ResetWarning = "Your settings file couldn't be read and was reset to defaults";
     private const string FieldWarning = "Some settings were reset to defaults";
+
+    private static readonly JsonDocumentOptions ReadOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
 
     private static readonly JsonSerializerOptions WriteOptions = new()
     {
@@ -28,13 +37,13 @@ public sealed class JsonUserSettingsStore(string path) : IUserSettingsStore
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return (new UserSettings(), ResetWarning);
+            return Unreadable();
         }
 
         try
         {
-            using var doc = JsonDocument.Parse(text);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return (new UserSettings(), ResetWarning);
+            using var doc = JsonDocument.Parse(text, ReadOptions);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return Unreadable();
             var bad = false;
             var root = doc.RootElement;
             var settings = new UserSettings
@@ -48,6 +57,21 @@ public sealed class JsonUserSettingsStore(string path) : IUserSettingsStore
             return (settings, bad ? FieldWarning : null);
         }
         catch (JsonException)
+        {
+            return Unreadable();
+        }
+    }
+
+    /// <summary>Defaults; the unreadable file is kept as "&lt;name&gt;.bad" (replacing an older one) when it can be copied.</summary>
+    private (UserSettings, string) Unreadable()
+    {
+        var badPath = path + ".bad";
+        try
+        {
+            File.Copy(path, badPath, overwrite: true);
+            return (new UserSettings(), $"{ResetWarning} (your old file was saved as {Path.GetFileName(badPath)})");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return (new UserSettings(), ResetWarning);
         }

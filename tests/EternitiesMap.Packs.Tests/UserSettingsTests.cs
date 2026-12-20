@@ -9,6 +9,7 @@ public sealed class UserSettingsTests : IDisposable
 {
     private const string Reset = "Your settings file couldn't be read and was reset to defaults";
     private const string FieldReset = "Some settings were reset to defaults";
+    private const string SavedAsBad = " (your old file was saved as settings.json.bad)";
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "emap-settings-" + Guid.NewGuid().ToString("N"));
 
@@ -76,11 +77,47 @@ public sealed class UserSettingsTests : IDisposable
     [InlineData("garbage")]
     [InlineData("[1,2]")]
     [InlineData("")]
-    public void Store_Corrupt_DefaultsWithWarning(string text)
+    public void Store_Corrupt_DefaultsWithWarning_AndKeepsCopy(string text)
     {
         var (s, warning) = new JsonUserSettingsStore(Write(text)).Load();
-        Assert.Equal(Reset, warning);
+        Assert.Equal(Reset + SavedAsBad, warning);
         Assert.Equal(new GameSettings(), s.Game);
+        Assert.Equal(text, File.ReadAllText(FilePath + ".bad"));
+    }
+
+    [Fact]
+    public void Store_Corrupt_OverwritesOlderBadCopy()
+    {
+        Write("garbage");
+        File.WriteAllText(FilePath + ".bad", "older");
+        var (_, warning) = new JsonUserSettingsStore(FilePath).Load();
+        Assert.Equal(Reset + SavedAsBad, warning);
+        Assert.Equal("garbage", File.ReadAllText(FilePath + ".bad"));
+    }
+
+    [Fact]
+    public void Store_CommentsAndTrailingCommas_Accepted()
+    {
+        var path = Write("""
+            {
+              // hand-edited
+              "useScryfallImages": true, /* yes */
+              "packEnabled": { "pca": false, },
+            }
+            """);
+        var (s, warning) = new JsonUserSettingsStore(path).Load();
+        Assert.Null(warning);
+        Assert.True(s.UseScryfallImages);
+        Assert.Equal(new Dictionary<string, bool> { ["pca"] = false }, s.PackEnabled);
+        Assert.False(File.Exists(path + ".bad"));
+    }
+
+    [Fact]
+    public void Store_FieldLevelProblem_NoBadCopy()
+    {
+        var path = Write("{ \"useScryfallImages\": 3 }");
+        Assert.Equal(FieldReset, new JsonUserSettingsStore(path).Load().Warning);
+        Assert.False(File.Exists(path + ".bad"));
     }
 
     [Fact]
