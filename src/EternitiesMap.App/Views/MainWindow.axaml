@@ -5,7 +5,7 @@
         x:Class="EternitiesMap.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Eternities Map"
-        Width="1280" Height="800" MinWidth="640" MinHeight="480">
+        WindowState="Maximized" Width="1280" Height="800" MinWidth="640" MinHeight="480">
   <ContentControl Content="{Binding Current}">
     <ContentControl.DataTemplates>
       <DataTemplate DataType="vm:StartMenuViewModel">

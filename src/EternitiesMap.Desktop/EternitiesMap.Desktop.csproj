@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="../../packs/**" LinkBase="packs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../packs/**" LinkBase="packs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>
