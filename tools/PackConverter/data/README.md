@@ -102,12 +102,17 @@ plane counters and get no behaviour).
 | 4 | Aretopolis | `counterOnChaos` 1 | "Whenever chaos ensues, put a scroll counter on Aretopolis, then draw cards equal to the number of scroll counters on it." |
 | 43 | Naar Isle | `counterOnUpkeep` 1 (message "{card} deals {counters} damage to {player}"), counterName `flame` | "At the beginning of your upkeep, put a flame counter on Naar Isle, then Naar Isle deals damage to you equal to the number of flame counters on it." |
 | 32 | Kilnspire District | `counterOnEnter` 1, counterName `charge` | "When you planeswalk to Kilnspire District and at the beginning of your first main phase, put a charge counter on Kilnspire District, then add {R} for each charge counter on it." |
-| 32 | Kilnspire District | `counterOnUpkeep` 1 (message "In your first main phase, add {R} for each {counterName} counter on {card} ({counters})") — **timing approximation** | same sentence: "at the beginning of your first main phase". The app fires upkeep on "Next turn", i.e. at the start of the turn before the first main phase, so the count is the same when the mana is added. |
-| 40 | Mount Keralia | `counterOnUpkeep` 1, counterName `pressure` — **timing approximation** | "At the beginning of your end step, put a pressure counter on Mount Keralia." The app has no end-step hook; "Next turn" (which fires upkeep) is pressed right after the end step, and a planar die can only send players away in a main phase, so the count when planeswalking away is the same except on the very last turn. Without this the `onLeaveReminder` (which only fires with counters) would never fire unless players add counters by hand. |
 
-The two approximations go beyond the three literal patterns ("At the beginning of your
-upkeep, put…", "Whenever you roll {CHAOS}, put…", "When you planeswalk to … put…"); remove
-the `counterOnUpkeep` entries of 32 and 40 if exact wording matching is preferred.
+Not automated in 2.0 (trigger timing not supported yet; candidate for a future
+`counterOnEndStep` / main-phase behaviour):
+
+- **32 Kilnspire District**: the counter "at the beginning of your first main phase"
+  ("When you planeswalk to Kilnspire District and at the beginning of your first main phase,
+  put a charge counter on Kilnspire District, …"). Only the planeswalk-to part is automated
+  (`counterOnEnter` above).
+- **40 Mount Keralia**: "At the beginning of your end step, put a pressure counter on Mount
+  Keralia." It keeps `counterName` `pressure` and its `onLeaveReminder`, which fires only
+  if counters were added by hand.
 
 No moc plane puts a counter on itself.
 

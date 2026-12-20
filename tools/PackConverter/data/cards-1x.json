@@ -636,11 +636,6 @@
         {
           "type": "counterOnEnter",
           "amount": 1
-        },
-        {
-          "type": "counterOnUpkeep",
-          "amount": 1,
-          "message": "In your first main phase, add {R} for each {counterName} counter on {card} ({counters})"
         }
       ],
       "source": "Resources/cards/c32.jpg",
@@ -755,10 +750,6 @@
       "requiresOption": null,
       "status": null,
       "behaviours": [
-        {
-          "type": "counterOnUpkeep",
-          "amount": 1
-        },
         {
           "type": "onLeaveReminder",
           "message": "{card} deals {counters} damage to each creature and each planeswalker"
