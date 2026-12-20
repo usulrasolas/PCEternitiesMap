@@ -9,9 +9,12 @@ public sealed record CatalogEntry(LoadedPack Pack, bool OverridesBuiltIn);
 public sealed class PackCatalog
 {
     private readonly Dictionary<string, LoadedPack> _byId;
+    private readonly IReadOnlyDictionary<string, IPackSource> _sourceById;
 
-    private PackCatalog(IReadOnlyList<CatalogEntry> packs, IReadOnlyList<PackLoadFailure> failures)
+    private PackCatalog(IReadOnlyList<CatalogEntry> packs, IReadOnlyList<PackLoadFailure> failures,
+        IReadOnlyDictionary<string, IPackSource> sourceById)
     {
+        _sourceById = sourceById;
         Packs = packs;
         Failures = failures;
         _byId = packs.ToDictionary(p => p.Pack.Manifest.Id, p => p.Pack, StringComparer.Ordinal);
@@ -29,17 +32,26 @@ public sealed class PackCatalog
         var userPacks = Dedupe(PackLoader.LoadAll(user, registry), failures);
 
         var entries = new List<CatalogEntry>();
+        var sources = new Dictionary<string, IPackSource>(StringComparer.Ordinal);
         foreach (var (id, pack) in builtInPacks.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
             var replacement = userPacks.GetValueOrDefault(id);
             entries.Add(replacement is null ? new CatalogEntry(pack, false) : new CatalogEntry(replacement, true));
+            sources[id] = replacement is null ? builtIn : user;
         }
         foreach (var (id, pack) in userPacks.OrderBy(kv => kv.Key, StringComparer.Ordinal))
-            if (!builtInPacks.ContainsKey(id)) entries.Add(new CatalogEntry(pack, false));
-        return new PackCatalog(entries, failures);
+            if (!builtInPacks.ContainsKey(id))
+            {
+                entries.Add(new CatalogEntry(pack, false));
+                sources[id] = user;
+            }
+        return new PackCatalog(entries, failures, sources);
     }
 
     public LoadedPack? Find(string packId) => _byId.GetValueOrDefault(packId);
+
+    /// <summary>The source the (winning) pack with this id was loaded from, for resolving its files.</summary>
+    public IPackSource? SourceFor(string packId) => _sourceById.GetValueOrDefault(packId);
 
     /// <summary>First pack per id (by folder name, ordinal) wins; the others become failures.</summary>
     private static Dictionary<string, LoadedPack> Dedupe(

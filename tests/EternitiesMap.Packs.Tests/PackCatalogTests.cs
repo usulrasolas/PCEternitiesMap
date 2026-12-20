@@ -27,6 +27,17 @@ public class PackCatalogTests
     }
 
     [Fact]
+    public void Catalog_SourceFor_IsWinningPacksSource()
+    {
+        var builtIn = new InMemoryPackSource("built-in").Add("pca", Pack("pca", "a"), "a.jpg").Add("pcb", Pack("pcb", "a"), "a.jpg");
+        var user = new InMemoryPackSource("user").Add("mine", Pack("pca", "z"), "a.jpg");
+        var cat = PackCatalog.Load(builtIn, user, Registry);
+        Assert.Same(user, cat.SourceFor("pca"));
+        Assert.Same(builtIn, cat.SourceFor("pcb"));
+        Assert.Null(cat.SourceFor("nope"));
+    }
+
+    [Fact]
     public void Catalog_UserOnlyPackAppended()
     {
         var builtIn = new InMemoryPackSource("built-in")
