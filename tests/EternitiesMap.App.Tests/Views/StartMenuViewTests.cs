@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
@@ -32,6 +33,36 @@ public sealed class StartMenuViewTests : IDisposable
         Assert.Equal(["Game modes", "Settings", "Phenomena", "Card sets", "Players", "Credits"], headers);
         Assert.Equal(StartMenuViewModel.TabNames, headers);
         Assert.Contains(view.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "New Game");
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_SharesBoardBackground()
+    {
+        var (_, view) = Show(_f.Menu());
+        Assert.True(view.TryFindResource("BoardBackground", view.ActualThemeVariant, out var board));
+        Assert.Same(board, view.Background);
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_Buttons_ReadableAndCentred()
+    {
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        Button Labelled(string label) => view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label);
+        foreach (var label in new[] { "Open mods folder", "Reload card sets", "New Game" })
+        {
+            var button = Labelled(label);
+            Assert.True(button.FontSize >= 16, $"{label}: font {button.FontSize}");
+            Assert.True(button.Bounds.Height >= 44, $"{label}: height {button.Bounds.Height}");
+            Assert.True(button.Padding.Left >= 16 && button.Padding.Top >= 8, $"{label}: padding {button.Padding}");
+            var text = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == label);
+            // Where the line is drawn (a stretched TextBlock draws its text at its top).
+            var textCentre = text.TranslatePoint(new Point(0, text.Padding.Top + text.TextLayout.Height / 2), button)!.Value.Y;
+            Assert.True(Math.Abs(textCentre - button.Bounds.Height / 2) <= 2, $"{label}: text centre {textCentre} in {button.Bounds.Height}");
+        }
     }
 
     [AvaloniaFact]

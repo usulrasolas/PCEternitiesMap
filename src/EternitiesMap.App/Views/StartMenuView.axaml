@@ -3,6 +3,7 @@
              xmlns:vm="using:EternitiesMap.App.ViewModels"
              x:Class="EternitiesMap.App.Views.StartMenuView"
              x:DataType="vm:StartMenuViewModel"
+             Background="{DynamicResource BoardBackground}"
              FontSize="16">
   <UserControl.Styles>
     <Style Selector="Border.warning">
@@ -18,6 +19,13 @@
     </Style>
     <Style Selector="CheckBox, Button, ComboBox, NumericUpDown, TextBox">
       <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <!-- Every button the same readable size, its label centred both ways (New Game only sets a bigger font). -->
+    <Style Selector="Button">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="Padding" Value="16,8" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="StackPanel.page">
       <Setter Property="Margin" Value="16" />
