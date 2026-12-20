@@ -22,6 +22,9 @@ internal sealed class WalkEngine(
     public ActionResult Start()
     {
         if (state.Cells.Any()) return ActionResult.Refused("The game has already started");
+        // Every mode needs a plane at the origin; refuse before shuffling so nothing changes.
+        if (!state.Deck.Cards.Any(c => c.Kind == CardKind.Plane))
+            return ActionResult.Refused("No plane could be placed — the deck has no planes");
 
         var events = new List<GameEvent>();
         state.Deck.Shuffle(random);

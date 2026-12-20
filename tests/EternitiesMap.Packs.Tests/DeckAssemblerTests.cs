@@ -1,6 +1,7 @@
 using EternitiesMap.Core;
 using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Randomness;
+using EternitiesMap.Packs.Loading;
 using EternitiesMap.Packs.Settings;
 using EternitiesMap.Packs.Tests.TestSupport;
 
@@ -9,6 +10,7 @@ namespace EternitiesMap.Packs.Tests;
 public class DeckAssemblerTests
 {
     private const string Empty = "No cards are enabled — turn on at least one card set";
+    private const string NoPlanes = "No planes are enabled — turn on at least one card set with planes";
 
     private static PackCatalog Catalog()
     {
@@ -79,6 +81,34 @@ public class DeckAssemblerTests
         var deck = DeckAssembler.Assemble(c, Resolve(c));
         Assert.Empty(deck.Cards);
         Assert.Equal(Empty, deck.Reason);
+    }
+
+    [Fact]
+    public void Assemble_OnlyPhenomenaEnabled_ReturnsNoPlanesReason()
+    {
+        var json = """
+            { "formatVersion": 1, "id": "p1", "name": "P1", "defaultEnabled": true,
+              "cards": [ { "id": "c", "name": "C", "kind": "phenomenon", "image": "a.jpg" } ] }
+            """;
+        var c = PackCatalog.Load(new InMemoryPackSource("built-in").Add("p1", json, "a.jpg"),
+            new InMemoryPackSource("user"), BehaviourRegistry.CreateDefault());
+        var deck = DeckAssembler.Assemble(c, Resolve(c));
+        Assert.Empty(deck.Cards);
+        Assert.Equal(NoPlanes, deck.Reason);
+    }
+
+    [Fact]
+    public void Assemble_BuiltInsWithOnlyPhenomenaMe_ReturnsNoPlanesReason()
+    {
+        var c = PackCatalog.Load(
+            new FolderPackSource(RepoPaths.BuiltInPacks, "built-in"),
+            new FolderPackSource(Path.Combine(Path.GetTempPath(), "em-no-user-packs-" + Guid.NewGuid().ToString("N")), "user"),
+            BehaviourRegistry.CreateDefault());
+        var enabled = c.Packs.ToDictionary(p => p.Pack.Manifest.Id, p => p.Pack.Manifest.Id == "phenomena-me");
+        var settings = Resolve(c, new UserSettings { PackEnabled = enabled });
+        var deck = DeckAssembler.Assemble(c, settings);
+        Assert.Empty(deck.Cards);
+        Assert.Equal(NoPlanes, deck.Reason);
     }
 
     [Fact]

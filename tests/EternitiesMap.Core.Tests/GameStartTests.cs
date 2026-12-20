@@ -52,6 +52,32 @@ public class GameStartTests
     }
 
     [Theory]
+    [InlineData(PhenomenonMode.Off)]
+    [InlineData(PhenomenonMode.Classic)]
+    [InlineData(PhenomenonMode.Official)]
+    [InlineData(PhenomenonMode.OnMap)]
+    public void Start_NoPlanesInDeck_RefusedAndStateUnchanged(PhenomenonMode mode)
+    {
+        var cards = new[] { TestCards.Phenomenon("x"), TestCards.Phenomenon("y"), TestCards.Phenomenon("z") };
+        var game = GameFactory.Create(cards, new GameSettings { PhenomenonMode = mode }, players: ["Ann", "Bo"]);
+        var deckBefore = game.State.Deck.Cards.ToList();
+        var poolBefore = game.State.PhenomenonPool.ToList();
+
+        var r = game.Start();
+
+        Assert.False(r.Ok);
+        Assert.Equal("No plane could be placed — the deck has no planes", r.Reason);
+        Assert.Empty(r.Events);
+        Assert.Empty(game.State.Map);
+        Assert.Empty(game.State.Active);
+        Assert.Equal(deckBefore, game.State.Deck.Cards);
+        Assert.Equal(poolBefore, game.State.PhenomenonPool);
+        Assert.Null(game.State.Pending);
+        Assert.Equal("The game has not started", game.WalkBlockedReason);
+        Assert.Equal("Nothing to undo", game.UndoBlockedReason);
+    }
+
+    [Theory]
     [InlineData(-1, 0)]
     [InlineData(101, 0)]
     [InlineData(0, -1)]

@@ -9,8 +9,12 @@ public sealed record AssembledDeck(IReadOnlyList<CardDef> Cards, string? Reason)
 public static class DeckAssembler
 {
     private const string NothingEnabled = "No cards are enabled — turn on at least one card set";
+    private const string NoPlanes = "No planes are enabled — turn on at least one card set with planes";
 
-    /// <summary>Enabled packs in catalog order; cards whose required option is off are dropped.</summary>
+    /// <summary>
+    /// Enabled packs in catalog order; cards whose required option is off are dropped.
+    /// A deck without a plane cannot start a game, so it comes back empty with a reason.
+    /// </summary>
     public static AssembledDeck Assemble(PackCatalog catalog, ResolvedPackSettings settings)
     {
         var cards = new List<CardDef>();
@@ -27,6 +31,8 @@ public static class DeckAssembler
                 cards.Add(card);
             }
         }
-        return cards.Count == 0 ? new AssembledDeck([], NothingEnabled) : new AssembledDeck(cards, null);
+        if (cards.Count == 0) return new AssembledDeck([], NothingEnabled);
+        if (!cards.Any(c => c.Kind == CardKind.Plane)) return new AssembledDeck([], NoPlanes);
+        return new AssembledDeck(cards, null);
     }
 }
