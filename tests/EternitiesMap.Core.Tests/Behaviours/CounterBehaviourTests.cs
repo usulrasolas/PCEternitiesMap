@@ -108,6 +108,30 @@ public class CounterBehaviourTests
     }
 
     [Fact]
+    public void CounterOnEnter_NoMessage_EmitsNoReminder()
+    {
+        var card = Special("A", "charge", B("counterOnEnter", ("amount", "1")));
+        var game = StartedWith(card);
+        var events = new List<GameEvent>();
+        Make(card.Behaviours[0]).OnEnterActive(Ctx(game, events), card);
+        Assert.Equal(2, game.State.GetCounters(card));
+        Assert.DoesNotContain(events, e => e is Reminder);
+    }
+
+    [Fact]
+    public void CounterOnEnter_WithMessage_EmitsReminderAfterAdding()
+    {
+        var card = Special("A", "charge", B("counterOnEnter", ("amount", "1"), ("message", "{card} now has {counters} {counterName}")));
+        var game = StartedWith(card);
+        var events = new List<GameEvent>();
+        Make(card.Behaviours[0]).OnEnterActive(Ctx(game, events), card);
+        var reminder = Assert.Single(events.OfType<Reminder>());
+        Assert.Equal("A now has 2 charge", reminder.Text);
+        Assert.False(reminder.MustAcknowledge);
+        Assert.IsType<CountersChanged>(events[0]);
+    }
+
+    [Fact]
     public void CounterOnEnter_AddsWhenBecomingActive()
     {
         var all = Enumerable.Range(1, 12).Select(i => Special($"p{i}", "c", B("counterOnEnter", ("amount", "2")))).ToList();

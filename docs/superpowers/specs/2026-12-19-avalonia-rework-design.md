@@ -224,7 +224,7 @@ Each behaviour is a C# class in Core implementing a small interface (`OnChaos`, 
 |---|---|---|
 | `counterOnChaos` | amount | (new automation) |
 | `counterOnUpkeep` | amount, `message` template e.g. "{card}: {counters} {counterName} — deals {counters} damage to {player}" | (new; e.g. Naar Isle, Mount Keralia) |
-| `counterOnEnter` | amount | (new) |
+| `counterOnEnter` | amount, optional `message` template (Reminder after adding) | (new; e.g. Aretopolis) |
 | `thresholdPlaneswalk` | count, resetAfter | flag 5 Aretopolis (max/reset settings) |
 | `onLeaveReset` | when (`always` / `setting:…`) | flag 6 Naar Isle reset |
 | `onLeaveReminder` | message template, `onlyIfCounters`, `resetAfter` | flag 7 Mount Keralia damage |

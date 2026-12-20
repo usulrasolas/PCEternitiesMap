@@ -211,7 +211,8 @@
       "behaviours": [
         {
           "type": "counterOnEnter",
-          "amount": 1
+          "amount": 1,
+          "message": "{player} gains {counters} life ({card})"
         },
         {
           "type": "counterOnUpkeep",
