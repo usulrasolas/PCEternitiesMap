@@ -70,11 +70,20 @@ public sealed class Game
     private const int UndoDepth = 20;
     private readonly List<GameState> _undo = [];
 
-    /// <summary>Runs <paramref name="action"/>; when it succeeds, the state from before it ran becomes an undo snapshot.</summary>
+    /// <summary>
+    /// Runs <paramref name="action"/>; when it succeeds, the state from before it ran becomes an undo snapshot.
+    /// When it throws, the state is put back as it was and the exception propagates.
+    /// </summary>
     private ActionResult Undoable(Func<ActionResult> action)
     {
         var before = State.Clone();
-        var result = action();
+        ActionResult result;
+        try { result = action(); }
+        catch
+        {
+            State.RestoreFrom(before);
+            throw;
+        }
         if (result.Ok)
         {
             _undo.Add(before);
@@ -101,9 +110,10 @@ public sealed class Game
     /// <summary>Sets Pending = ChoosingWalkTarget.</summary>
     public ActionResult BeginWalk() => Undoable(_walk.BeginWalk);
 
-    public ActionResult CancelWalk() => Undoable(_walk.CancelWalk);
+    /// <summary>Cancels a planeswalk being chosen; chaos abilities queued behind it then run.</summary>
+    public ActionResult CancelWalk() => Undoable(() => ContinueChaos(_walk.CancelWalk()));
 
-    public ActionResult WalkTo(Coord target) => Undoable(() => _walk.WalkTo(target));
+    public ActionResult WalkTo(Coord target) => Undoable(() => ContinueChaos(_walk.WalkTo(target)));
 
     /// <summary>Null when <see cref="BeginWalk"/> is allowed.</summary>
     public string? WalkBlockedReason => _walk.WalkBlockedReason;
@@ -136,14 +146,16 @@ public sealed class Game
         {
             if (State.Pending is not null) return "Finish the current step first";
             if (State.Active.Count == 0) return "The game has not started";
-            var needed = State.Active.Max(c => Behaviours[c.Id].Select(b => b.RequiredDeckCards).DefaultIfEmpty(0).Max());
+            // Merged planes resolve one after the other, each holding its cards out until done: needs add up.
+            var needed = State.Active.Sum(c => Behaviours.For(c).Select(b => b.RequiredDeckCards).DefaultIfEmpty(0).Max());
             return needed > State.Deck.Count ? "The planar deck has too few cards for this chaos ability" : null;
         }
     }
 
     /// <summary>
-    /// Runs every behaviour's OnChaos for every active card. A card is "automated" when its hooks emitted
-    /// an event or set a Pending; otherwise the UI is told to zoom the card so the players can read it.
+    /// Runs every behaviour's OnChaos for every active card, in order. A card is "automated" when its hooks
+    /// emitted an event or set a Pending; otherwise the UI is told to zoom the card so the players can read it.
+    /// When a card sets a Pending, the cards after it wait in <see cref="GameState.ChaosQueue"/> until it resolves.
     /// </summary>
     public ActionResult RollChaos() => Undoable(RollChaosCore);
 
@@ -153,20 +165,40 @@ public sealed class Game
         if (blocked is not null) return ActionResult.Refused(blocked);
 
         var events = new List<GameEvent>();
-        var ctx = CreateContext(events);
-        foreach (var card in State.Active.ToList())
-        {
-            var before = events.Count;
-            var pendingBefore = State.Pending;
-            foreach (var b in Behaviours[card.Id]) b.OnChaos(ctx, card);
-            var automated = events.Count > before || !ReferenceEquals(State.Pending, pendingBefore);
-            events.Add(new ChaosRolled(card, automated));
-        }
+        RunChaos(State.Active.ToList(), events);
         return new ActionResult(true, null, events);
     }
 
+    /// <summary>Runs chaos for <paramref name="cards"/> until one sets a Pending; the rest are queued.</summary>
+    private void RunChaos(IReadOnlyList<CardDef> cards, List<GameEvent> events)
+    {
+        State.ChaosQueue = [];
+        var ctx = CreateContext(events);
+        for (var i = 0; i < cards.Count; i++)
+        {
+            var card = cards[i];
+            var before = events.Count;
+            foreach (var b in Behaviours.For(card)) b.OnChaos(ctx, card);
+            var pending = State.Pending is not null;
+            events.Add(new ChaosRolled(card, pending || events.Count > before));
+            if (!pending) continue;
+            State.ChaosQueue = cards.Skip(i + 1).ToArray();
+            return;
+        }
+    }
+
+    /// <summary>After a successful step: once nothing is pending, runs the chaos abilities still queued.</summary>
+    private ActionResult ContinueChaos(ActionResult result)
+    {
+        if (!result.Ok || State.Pending is not null || State.Walk is not null || State.ChaosQueue.Count == 0)
+            return result;
+        var events = result.Events.ToList();
+        RunChaos(State.ChaosQueue, events);
+        return result with { Events = events };
+    }
+
     /// <summary>Resolves the current Pending choice; each Pending type accepts its own ids.</summary>
-    public ActionResult Choose(string choiceId) => Undoable(() => ChooseCore(choiceId));
+    public ActionResult Choose(string choiceId) => Undoable(() => ContinueChaos(ChooseCore(choiceId)));
 
     private ActionResult ChooseCore(string choiceId)
     {
@@ -220,7 +252,7 @@ public sealed class Game
         var events = new List<GameEvent> { new TurnAdvanced(turns.Active, extra) };
         var ctx = CreateContext(events);
         foreach (var card in State.Active.ToList())
-            foreach (var b in Behaviours[card.Id]) b.OnUpkeep(ctx, card);
+            foreach (var b in Behaviours.For(card)) b.OnUpkeep(ctx, card);
         return new ActionResult(true, null, events);
     }
 

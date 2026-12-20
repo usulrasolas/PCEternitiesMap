@@ -36,6 +36,12 @@ public sealed class GameState
     /// <summary>The planeswalk suspended while a phenomenon resolves; null otherwise.</summary>
     internal WalkInProgress? Walk { get; set; }
 
+    /// <summary>
+    /// Active cards whose chaos ability still has to run: when one merged plane's chaos sets a Pending, the
+    /// cards after it wait here until that Pending resolves. Always replaced, never mutated in place.
+    /// </summary>
+    internal IReadOnlyList<CardDef> ChaosQueue { get; set; } = [];
+
     // ---- internal mutators (engine only) ----
 
     internal void AddToCell(Coord at, CardDef card)
@@ -93,11 +99,12 @@ public sealed class GameState
         Pending = c.Pending;
         Turns = c.Turns;
         Walk = c.Walk;
+        ChaosQueue = c.ChaosQueue;
     }
 
     public GameState Clone()
     {
-        var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns?.Clone(), Walk = Walk };
+        var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns?.Clone(), Walk = Walk, ChaosQueue = ChaosQueue };
         foreach (var (k, v) in _map) c._map[k] = [.. v];
         foreach (var (k, v) in _counters) c._counters[k] = v;
         c._pool.AddRange(_pool);

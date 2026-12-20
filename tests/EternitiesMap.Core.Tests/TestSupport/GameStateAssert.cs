@@ -16,6 +16,7 @@ public static class GameStateAssert
         Assert.Equal(Describe(expected.Pending), Describe(actual.Pending));
         Assert.Equal(TurnsText(expected), TurnsText(actual));
         Assert.Equal(WalkText(expected), WalkText(actual));
+        Assert.Equal(Ids(expected.ChaosQueue), Ids(actual.ChaosQueue));
     }
 
     private static string Ids(IEnumerable<CardDef> cards) => string.Join(",", cards.Select(c => c.Id));

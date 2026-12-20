@@ -177,3 +177,30 @@ public class UndoTests
         GameStateAssert.Equal(before, game.State);
     }
 }
+
+public class UndoFailureTests
+{
+    private sealed class ThrowOnChaos : Core.Behaviours.IBehaviour
+    {
+        public void OnChaos(Core.Behaviours.IBehaviourContext ctx, CardDef self) => throw new InvalidOperationException("boom");
+    }
+
+    [Fact]
+    public void Undoable_ActionThrows_StateRestored_ExceptionPropagates_NoSnapshot()
+    {
+        var registry = Core.Behaviours.BehaviourRegistry.CreateDefault();
+        registry.Register("throwOnChaos", _ => new ThrowOnChaos());
+        // The counter is added before the throw, so the state really changes mid-action.
+        BehaviourDef[] b = [B("counterOnChaos", ("amount", "2")), B("throwOnChaos")];
+        var cards = Enumerable.Range(1, 12).Select(i => Plane($"p{i}", "c", b));
+        var game = GameFactory.Create(cards, null, new Randomness.SystemRandom(1), registry: registry);
+        Assert.True(game.Start().Ok);
+        var before = game.State.Clone();
+
+        var ex = Assert.Throws<InvalidOperationException>(() => game.RollChaos());
+        Assert.Equal("boom", ex.Message);
+        GameStateAssert.Equal(before, game.State);
+        Assert.Equal(0, game.State.GetCounters(game.State.Active.Single()));
+        Assert.Equal("Nothing to undo", game.UndoBlockedReason);
+    }
+}

@@ -98,6 +98,9 @@ internal sealed class WalkEngine(
     /// <summary>Walk steps 1–9; called by <see cref="PhenomenonEngine"/>. The target may already hold planes (Official redraw, merge).</summary>
     internal void CompleteWalk(Coord target, bool hellride, List<GameEvent> events)
     {
+        // Chaos abilities still queued belonged to the planes being left.
+        state.ChaosQueue = [];
+
         // 1. leave hooks, PreTranslateReset
         OnLeavePlanes(events);
         if (settings.PreTranslateReset)
