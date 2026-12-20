@@ -89,7 +89,7 @@
     <views:OverlayView DataContext="{Binding Overlay}"
                        IsVisible="{Binding $parent[views:BoardView].((vm:BoardViewModel)DataContext).Overlay, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-    <views:ToastHost DataContext="{Binding Toasts}" />
+    <views:ToastHost controls:DiamondPanel.Region="Board" DataContext="{Binding Toasts}" />
 
     <Border Name="ModalLayer" Background="{DynamicResource Scrim}"
             IsVisible="{Binding Modal, Converter={x:Static ObjectConverters.IsNotNull}}">

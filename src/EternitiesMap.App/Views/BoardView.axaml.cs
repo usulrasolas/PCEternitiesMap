@@ -60,7 +60,8 @@ public partial class BoardView : UserControl
         Resources["TouchTarget"] = 48 * ui;
         Resources["GlowThickness"] = new Thickness(3 * ui);
         Resources["DrawerWidth"] = Math.Min(size.Width, Math.Max(320, 0.3 * size.Width));
-        Resources["ToastMaxWidth"] = Math.Min(size.Width - 32, Math.Max(300, 0.3 * size.Width));
+        // Toasts live in the board area (DiamondRegion.Board); 30% of the long side, so portrait toasts aren't a narrow column.
+        Resources["ToastMaxWidth"] = Math.Max(0, Math.Min(layout.Board.Width - 32, Math.Max(300, 0.3 * Math.Max(size.Width, size.Height))));
         Resources["SideItemWidth"] = SideItemWidth(layout, ui);
         Classes.Set("portrait", layout.SidePanelsAtBottom);
     }

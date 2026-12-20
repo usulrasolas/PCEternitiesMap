@@ -7,7 +7,7 @@
              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16"
              MaxWidth="{DynamicResource ToastMaxWidth}"
              IsHitTestVisible="False">
-  <!-- Toasts stack in the bottom-right corner, newest at the bottom; they never take clicks. -->
+  <!-- Toasts stack in the bottom-right corner of the board area (never over the panels' buttons), newest at the bottom; they never take clicks. -->
   <ItemsControl ItemsSource="{Binding Visible}">
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="p:PlayerMessage">

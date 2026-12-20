@@ -463,6 +463,44 @@ public class BoardViewTests
         Assert.Equal(["Message 2", "Message 3", "Message 4"], texts);
     }
 
+    [AvaloniaTheory]
+    [InlineData(1080, 1920)]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    public void Board_Toasts_NeverCoverPanelButtons(double width, double height)
+    {
+        var vm = Board(Started(Plane("P0", "scroll"), players: ["Ann", "Bob"]));
+        var (window, view) = Show(vm, width, height);
+        for (var i = 0; i < 3; i++) vm.ShowReason($"A fairly long warning message number {i} that wraps onto a second line");
+        window.UpdateLayout();
+
+        var toasts = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("toast")).ToList();
+        Assert.Equal(3, toasts.Count);
+        var panels = view.GetVisualDescendants().OfType<Control>()
+            .Where(c => DiamondPanel.GetRegion(c) is DiamondRegion.TopBars or DiamondRegion.LeftPanel or DiamondRegion.RightPanel
+                        && c.Parent is DiamondPanel);
+        var buttons = panels.SelectMany(p => p.GetVisualDescendants().OfType<Button>()).Where(b => b.IsEffectivelyVisible).ToList();
+        Assert.Contains(buttons, b => b.Name == "PlaneswalkButton");
+        Assert.Contains(buttons, b => b.Content as string == "+");
+        var newest = BoundsIn(toasts[^1], window);
+        var area = BoardLayout.Compute(width, height, DiamondPanel.TopBarsHeight(width, height)).Board;
+        Assert.True(newest.Bottom >= area.Bottom - 40, $"newest toast {newest} not at the bottom of {area}");
+        foreach (var toast in toasts)
+        {
+            var rect = BoundsIn(toast, window);
+            Assert.True(Inside(rect, new Rect(0, 0, width, height)), $"{rect} off screen");
+            // Their own region: the bottom-right of the board area (in portrait, just above the bottom bar).
+            Assert.True(Inside(rect, area), $"toast {rect} outside the board area {area}");
+            Assert.True(rect.Right >= area.Right - 40, $"toast {rect} not right-aligned in {area}");
+            foreach (var button in buttons)
+            {
+                var overlap = rect.Intersect(BoundsIn(button, window));
+                Assert.True(overlap.Width < Eps || overlap.Height < Eps,
+                    $"toast {rect} covers {button.Name ?? button.Content as string} at {BoundsIn(button, window)}");
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void Board_LogDrawer_ShowsLogNewestFirst()
     {

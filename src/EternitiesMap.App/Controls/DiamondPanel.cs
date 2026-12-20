@@ -18,6 +18,8 @@ public enum DiamondRegion
     RightPanel,
     /// <summary>One board cell, chosen by <see cref="DiamondPanel.CellProperty"/>.</summary>
     Cell,
+    /// <summary>The board area between the panels (in portrait: between the top bars and the bottom bar); toasts.</summary>
+    Board,
 }
 
 /// <summary>
@@ -102,6 +104,7 @@ public sealed class DiamondPanel : Panel
         DiamondRegion.RightPanel when layout.SidePanelsAtBottom => BottomRight(layout),
         DiamondRegion.RightPanel => layout.RightPanel,
         DiamondRegion.Cell => CellRect(layout, GetCell(child)),
+        DiamondRegion.Board => layout.Board,
         _ => new Rect(size),
     };
 
