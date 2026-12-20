@@ -13,7 +13,8 @@
     <SolidColorBrush x:Key="PanelBackground" Color="#161B22" />
     <SolidColorBrush x:Key="CellBackground" Color="#1E2530" />
     <SolidColorBrush x:Key="TextPrimary" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Scrim" Color="#D9000000" />
+    <!-- ~60%: dialogs stand out, the board, tracker and toasts stay faintly visible behind them. -->
+    <SolidColorBrush x:Key="Scrim" Color="#99000000" />
     <SolidColorBrush x:Key="NameBackdrop" Color="#CC000000" />
     <SolidColorBrush x:Key="TargetGlow" Color="#FFD740" />
     <SolidColorBrush x:Key="HellrideGlow" Color="#FF4FE8" />

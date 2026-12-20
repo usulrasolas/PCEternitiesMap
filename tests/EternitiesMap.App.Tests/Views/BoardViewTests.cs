@@ -351,6 +351,17 @@ public class BoardViewTests
     }
 
     [AvaloniaFact]
+    public void Board_ModalScrim_LetsTheBoardShowThrough()
+    {
+        var vm = Board(Started(), initial: [new Reminder(Plane("P0"), "Read this first", true)]);
+        var (_, view) = Show(vm);
+        var scrim = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(Named<Border>(view, "ModalLayer").Background);
+        Assert.InRange(scrim.Color.A / 255.0 * scrim.Opacity, 0.55, 0.65);
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.Same(Named<Border>(view, "ModalLayer").Background, overlay.Background);
+    }
+
+    [AvaloniaFact]
     public void Board_PortraitPanelsAtBottom()
     {
         var (window, view) = Show(Board(Started()), 1080, 1920);
