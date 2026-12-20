@@ -27,7 +27,7 @@
 
 ## Review Focus
 
-1. **Deck runs out** (small packs, or cull off): walk targets are only occupied orthogonal cells; hellride is refused with reason "The planar deck is empty"; filling leaves cells empty; nothing throws. → Task 4, `DeckExhaustion_*` tests.
+1. **Deck runs out** (small packs, or cull off): walk targets are only occupied orthogonal cells; hellride targets are not offered; filling leaves cells empty; nothing throws. → Task 4, `DeckExhaustion_*` tests.
 2. **Two active planes after Spatial Merging**: chaos, upkeep and leave behaviours fire for *both* cards; walking away returns both correctly; status data shows both. → Task 9, `MergedPlanes_*` tests.
 3. **A chaos ability needing more cards than the deck has** (Pools of Becoming with 2 cards left): `RollChaos` is refused with a reason, state unchanged, no undo snapshot pushed. → Task 8, `ChaosReveal_RefusedWhenDeckTooSmall`.
 4. **Undo across a multi-step resolution** (phenomenon pick then walk): one `Undo` after completion restores deck order, map, counters and pending exactly. → Task 11, `Undo_AfterPhenomenonPickWalk_RestoresExactState`.

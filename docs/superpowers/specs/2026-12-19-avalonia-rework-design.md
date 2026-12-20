@@ -150,6 +150,16 @@ A single `Pending` value says what the game waits for; the status line text and 
 
 Every pending state that the player can back out of has a visible Cancel. 1.x's Yes/No `MsgBox` confirmations become explicit buttons with the outcome on them ("Put on bottom", "Keep on top").
 
+### Engine notes (Plan 1)
+
+How the Plan 1 engine realises the table above:
+
+- **Must-acknowledge reminders** are a `Reminder` event with `MustAcknowledge = true`. The UI shows the blocking dialog; the engine holds no `Pending` for it.
+- **Merged planes** are not a `Pending`: they are simply `State.Active.Count == 2`. Chaos on merged planes runs each card in order; when one sets a `Pending`, the rest wait until it resolves (a completed planeswalk drops them).
+- **Events** as implemented (`GameEvent` subtypes): `PlaneRevealed`, `Planeswalked(To, Hellride)`, `PhenomenonEncountered`, `CountersChanged`, `CountersReset`, `CardsReturned`, `DeckShuffled`, `ForcedPlaneswalk`, `Reminder(Source, Text, MustAcknowledge)`, `ChaosRolled(Card, Automated)`, `TurnAdvanced(Player, Extra)`, `PlayerRemoved`, `ExtraTurnGranted`, `ActivePlayerSet`, `CardMovedInDeck(Card, ToTop)`, `WalkCancelled`, `UndoPerformed(Description)`.
+- **A hellride** is reported as `Planeswalked` with `Hellride = true`.
+- **The UI re-reads `Game.State` after every action** (including undo); it must not cache sub-objects such as `State.Turns`, which undo may replace with a new instance.
+
 ## 8. Card packs
 
 ### 8.1 Locations
