@@ -12,10 +12,16 @@ public sealed class RequestGate(TimeSpan minInterval, TimeProvider time)
         await _turn.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            TimeSpan wait;
-            lock (_lock) wait = _nextAllowed - time.GetUtcNow();
-            if (wait > TimeSpan.Zero) await Task.Delay(wait, time, ct).ConfigureAwait(false);
-            lock (_lock) _nextAllowed = time.GetUtcNow() + minInterval;
+            while (true)
+            {
+                TimeSpan wait;
+                lock (_lock) wait = _nextAllowed - time.GetUtcNow();
+                if (wait <= TimeSpan.Zero) break;
+                // Re-check after the delay: a Pause() may have moved _nextAllowed meanwhile.
+                await Task.Delay(wait, time, ct).ConfigureAwait(false);
+            }
+            lock (_lock) _nextAllowed = DateTimeOffset.Compare(_nextAllowed, time.GetUtcNow() + minInterval) > 0
+                ? _nextAllowed : time.GetUtcNow() + minInterval;
         }
         finally { _turn.Release(); }
     }

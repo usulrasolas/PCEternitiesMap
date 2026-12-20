@@ -12,14 +12,19 @@ public sealed class ScryfallClient
 {
     public const int MaxImageBytes = 5 * 1024 * 1024;
     private const int MaxJsonBytes = 1024 * 1024;
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
     private const string ImageHost = "cards.scryfall.io";
 
     private readonly HttpClient _http;
     private readonly RequestGate _gate;
+    private readonly TimeProvider _time;
 
-    public ScryfallClient(HttpMessageHandler handler, RequestGate gate)
+    /// <param name="handler">Should be created with <c>AllowAutoRedirect = false</c>; redirects are treated as errors,
+    /// and a response whose final URI is not the expected host is refused either way.</param>
+    public ScryfallClient(HttpMessageHandler handler, RequestGate gate, TimeProvider? time = null)
     {
-        _http = new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(20) };
+        _time = time ?? TimeProvider.System;
+        _http = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
         _gate = gate;
     }
 
@@ -29,7 +34,7 @@ public sealed class ScryfallClient
         if (!Guid.TryParse(scryfallId, out var guid)) return Fail("invalid Scryfall id");
         try
         {
-            var api = await GetAsync(new Uri($"https://api.scryfall.com/cards/{guid:D}"), "application/json", MaxJsonBytes, ct);
+            var api = await GetAsync(new Uri($"https://api.scryfall.com/cards/{guid:D}"), "api.scryfall.com", "application/json", MaxJsonBytes, ct);
             if (api.Error is not null) return Fail(api.Error);
 
             var url = ExtractImageUrl(api.Bytes!);
@@ -39,12 +44,13 @@ public sealed class ScryfallClient
                 || !string.Equals(uri.Host, ImageHost, StringComparison.OrdinalIgnoreCase))
                 return Fail("unexpected image host");
 
-            var img = await GetAsync(uri, "image/*", MaxImageBytes, ct);
+            var img = await GetAsync(uri, ImageHost, "image/*", MaxImageBytes, ct);
             if (img.Error is not null) return Fail(img.Error);
             return HasImageSignature(img.Bytes!) ? new FetchResult(img.Bytes, null) : Fail("not an image");
         }
+        // Caller cancellation propagates; our own 20 s timeout cancels a linked token and is reported as unreachable below.
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
+        catch (Exception)
         {
             return Fail("Scryfall couldn't be reached");
         }
@@ -52,29 +58,40 @@ public sealed class ScryfallClient
 
     private static FetchResult Fail(string error) => new(null, error);
 
-    private async Task<(byte[]? Bytes, string? Error)> GetAsync(Uri uri, string accept, int limit, CancellationToken ct)
+    private async Task<(byte[]? Bytes, string? Error)> GetAsync(Uri uri, string expectedHost, string accept, int limit, CancellationToken ct)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
+        // The timeout covers the whole exchange: headers and body.
+        using var timeout = new CancellationTokenSource(RequestTimeout, _time);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+        var token = linked.Token;
+
         using var req = new HttpRequestMessage(HttpMethod.Get, uri);
         req.Headers.UserAgent.Add(new ProductInfoHeaderValue("EternitiesMap", "2.0"));
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-        using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
 
+        var isImage = limit == MaxImageBytes;
+        var code = (int)resp.StatusCode;
         if (resp.StatusCode == HttpStatusCode.TooManyRequests)
         {
             _gate.Pause(TimeSpan.FromSeconds(1));
             return (null, "Scryfall asked us to slow down");
         }
-        if (!resp.IsSuccessStatusCode) return (null, $"Scryfall returned {(int)resp.StatusCode}");
+        if (code is >= 300 and < 400) return (null, isImage ? "unexpected image host" : $"Scryfall returned {code}");
+        var final = resp.RequestMessage?.RequestUri ?? uri;
+        if (final.Scheme != Uri.UriSchemeHttps || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase))
+            return (null, "unexpected image host");
+        if (!resp.IsSuccessStatusCode) return (null, $"Scryfall returned {code}");
 
-        var tooLarge = limit == MaxImageBytes ? "image too large" : "Scryfall couldn't be reached";
+        var tooLarge = isImage ? "image too large" : "Scryfall couldn't be reached";
         if (resp.Content.Headers.ContentLength > limit) return (null, tooLarge);
 
-        await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await using var stream = await resp.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         using var ms = new MemoryStream();
         var buf = new byte[16 * 1024];
         int n;
-        while ((n = await stream.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
+        while ((n = await stream.ReadAsync(buf, token).ConfigureAwait(false)) > 0)
         {
             if (ms.Length + n > limit) return (null, tooLarge);
             ms.Write(buf, 0, n);

@@ -17,7 +17,7 @@ public class ScryfallClientTests
     {
         var time = new FakeTimeProvider();
         var handler = new FakeHttpHandler(time);
-        return (new ScryfallClient(handler, new RequestGate(TimeSpan.FromMilliseconds(100), time)), handler, time);
+        return (new ScryfallClient(handler, new RequestGate(TimeSpan.FromMilliseconds(100), time), time), handler, time);
     }
 
     /// <summary>Runs the task while advancing the fake clock so gate delays elapse without real sleeping.</summary>
@@ -193,6 +193,119 @@ public class ScryfallClientTests
         starts.Sort();
         Assert.True(starts[1] - starts[0] >= TimeSpan.FromMilliseconds(100));
         Assert.True(starts[2] - starts[1] >= TimeSpan.FromMilliseconds(100));
+    }
+
+    [Fact]
+    public async Task Client_Redirect_ApiRequest_IsError()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () => { var r = new HttpResponseMessage(HttpStatusCode.Found); r.Headers.Location = new Uri("https://evil.example.com/x"); return r; });
+        Assert.Equal("Scryfall returned 302", (await Fetch(c, Id, t)).Error);
+        Assert.Single(h.Requests);
+    }
+
+    [Fact]
+    public async Task Client_Redirect_ImageRequest_IsForeignHost()
+    {
+        var (c, h, t) = Make();
+        h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, () => { var r = new HttpResponseMessage(HttpStatusCode.Found); r.Headers.Location = new Uri("https://evil.example.com/x.jpg"); return r; });
+        var r = await Fetch(c, Id, t);
+        Assert.Equal("unexpected image host", r.Error);
+        Assert.Null(r.Bytes);
+    }
+
+    [Fact]
+    public async Task Client_FollowedRedirectToOtherHost_Refused()
+    {
+        var (c, h, t) = Make();
+        h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.OK, Jpeg, "image/jpeg");
+            r.RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://evil.example.com/x.jpg");
+            return r;
+        });
+        var res = await Fetch(c, Id, t);
+        Assert.Equal("unexpected image host", res.Error);
+        Assert.Null(res.Bytes);
+    }
+
+    [Fact]
+    public async Task Client_FollowedRedirectOnApi_Refused()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.OK, System.Text.Encoding.UTF8.GetBytes(CardJson(ImgUrl)), "application/json");
+            r.RequestMessage = new HttpRequestMessage(HttpMethod.Get, "http://api.scryfall.com/cards/x");
+            return r;
+        });
+        Assert.Equal("unexpected image host", (await Fetch(c, Id, t)).Error);
+    }
+
+    [Fact]
+    public async Task Client_StalledBody_TimesOutAsUnreachable()
+    {
+        var (c, h, t) = Make();
+        h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledStream()) });
+        var r = await Fetch(c, Id, t);
+        Assert.Equal("Scryfall couldn't be reached", r.Error);
+    }
+
+    [Fact]
+    public async Task Client_UnexpectedHandlerException_Unreachable()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () => throw new InvalidOperationException("boom"));
+        Assert.Equal("Scryfall couldn't be reached", (await Fetch(c, Id, t)).Error);
+    }
+
+    [Fact]
+    public async Task Gate_PauseWhileWaiterDelayed_WaiterStartsAfterPause()
+    {
+        var time = new FakeTimeProvider();
+        var gate = new RequestGate(TimeSpan.FromMilliseconds(100), time);
+        await gate.WaitAsync(CancellationToken.None);
+        var t0 = time.GetUtcNow();
+        var waiter = gate.WaitAsync(CancellationToken.None);
+        await Task.Delay(50); // let the waiter reach its delay
+        gate.Pause(TimeSpan.FromSeconds(1));
+        await Pump(waiter.ContinueWith(_ => 0), time);
+        Assert.True(time.GetUtcNow() - t0 >= TimeSpan.FromMilliseconds(1100), $"started at +{time.GetUtcNow() - t0}");
+    }
+
+    [Fact]
+    public async Task Gate_CancelledWaiter_DoesNotBreakLaterOnes()
+    {
+        var time = new FakeTimeProvider();
+        var gate = new RequestGate(TimeSpan.FromMilliseconds(100), time);
+        await gate.WaitAsync(CancellationToken.None);
+        using var cts = new CancellationTokenSource();
+        var cancelled = gate.WaitAsync(cts.Token);
+        await Task.Delay(50);
+        var later = gate.WaitAsync(CancellationToken.None);
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
+        await Pump(later.ContinueWith(_ => 0), time);
+        Assert.True(later.IsCompletedSuccessfully);
+    }
+
+    private sealed class StalledStream : Stream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return 0;
+        }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long o, SeekOrigin s) => throw new NotSupportedException();
+        public override void SetLength(long v) => throw new NotSupportedException();
+        public override void Write(byte[] b, int o, int c) => throw new NotSupportedException();
     }
 
     private sealed class EndlessStream : Stream
