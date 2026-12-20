@@ -84,7 +84,8 @@ public static partial class PackLoader
         var skippedFieldByIndex = new Dictionary<int, string>();
         foreach (var entry in m.Cards)
         {
-            var (card, reason, silent, field) = BuildCard(source, folder, m.Id, entry, optionIds, settingIds, seen, registry);
+            var (card, reason, silent, field, note) = BuildCard(source, folder, m.Id, entry, optionIds, settingIds, seen, registry);
+            if (note is not null && !silent) cardWarnings.Add($"{CardLabel(m, entry.Index)}: {note}");
             if (card is not null)
             {
                 seen.Add(entry.Id);
@@ -152,17 +153,19 @@ public static partial class PackLoader
         return null;
     }
 
-    /// <returns><c>Field</c> names the card field a skip is about (null when the reason is not about one field).</returns>
-    private static (CardDef? Card, string Reason, bool Silent, string? Field) BuildCard(IPackSource source, string folder,
+    /// <returns><c>Field</c> names the card field a skip is about (null when the reason is not about one field);
+    /// <c>Note</c> is a warning about a loaded (or skipped) card that is not the skip reason.</returns>
+    private static (CardDef? Card, string Reason, bool Silent, string? Field, string? Note) BuildCard(IPackSource source, string folder,
         string packId, CardEntry e, HashSet<string> optionIds, HashSet<string> settingIds, HashSet<string> seen,
         BehaviourRegistry registry)
     {
-        static (CardDef?, string, bool, string?) Skip(string reason, string? field = null) => (null, reason, false, field);
+        string? note = null;
+        (CardDef?, string, bool, string?, string?) Skip(string reason, string? field = null) => (null, reason, false, field, note);
 
         if (e.Id.Length == 0) return Skip("missing id", "id");
         if (!IdPattern().IsMatch(e.Id)) return Skip("card id may only use lowercase letters, digits and dashes", "id");
         if (e.Name.Length == 0) return Skip("missing name", "name");
-        if (e.Status == "unsupported") return (null, "", true, null);
+        if (e.Status == "unsupported") return (null, "", true, null, null);
         if (e.Status is not null) return Skip($"unknown status \"{e.Status}\"", "status");
         if (seen.Contains(e.Id)) return Skip("duplicate card id");
 
@@ -174,8 +177,16 @@ public static partial class PackLoader
             default: return Skip("kind must be \"plane\" or \"phenomenon\"", "kind");
         }
 
+        // A malformed id is treated as absent: the card still loads from its own image, if it has one.
+        var scryfallId = e.ScryfallId;
+        if (!string.IsNullOrEmpty(scryfallId) && !Guid.TryParse(scryfallId, out _))
+        {
+            note = "scryfallId is not a valid Scryfall id";
+            scryfallId = null;
+        }
+
         var hasImage = !string.IsNullOrEmpty(e.Image);
-        if (!hasImage && string.IsNullOrEmpty(e.ScryfallId)) return Skip("needs an image or a scryfallId");
+        if (!hasImage && scryfallId is null) return Skip("needs an image or a scryfallId");
         if (hasImage)
         {
             if (!StaysInsidePack(e.Image!)) return Skip("image path must stay inside the pack folder");
@@ -205,7 +216,7 @@ public static partial class PackLoader
         }
 
         return (new CardDef($"{packId}:{e.Id}", e.Name, kind, e.CounterName, behaviours,
-            hasImage ? e.Image : null, e.ScryfallId), "", false, null);
+            hasImage ? e.Image : null, scryfallId), "", false, null, note);
     }
 
     private static bool StaysInsidePack(string path) =>

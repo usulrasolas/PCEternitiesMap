@@ -70,7 +70,7 @@ public sealed class StartMenuViewTests : IDisposable
     {
         _f.WritePack(_f.BuiltIn, "two", StartMenuFixture.Pack("two"));
         _f.WritePack(_f.User, "two", StartMenuFixture.Pack("two", defaultEnabled: false,
-            cards: """{ "id": "a", "name": "A", "kind": "bogus", "scryfallId": "abc" }, { "id": "b", "name": "B", "kind": "plane", "scryfallId": "abd" }"""));
+            cards: """{ "id": "a", "name": "A", "kind": "bogus", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }, { "id": "b", "name": "B", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000002" }"""));
         _f.WritePack(_f.User, "broken", "{ not json");
         var vm = _f.Menu();
         var (window, view) = Show(vm);

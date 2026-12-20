@@ -34,7 +34,7 @@ public sealed class StartMenuFixture : IDisposable
     public static string Pack(string id, bool defaultEnabled = true, string extra = "", string? cards = null) =>
         $$"""
         { "formatVersion": 1, "id": "{{id}}", "name": "Pack {{id}}", "defaultEnabled": {{(defaultEnabled ? "true" : "false")}} {{extra}},
-          "cards": [ {{cards ?? """{ "id": "a", "name": "A", "kind": "plane", "scryfallId": "abc" }, { "id": "b", "name": "B", "kind": "plane", "scryfallId": "abd" }"""}} ] }
+          "cards": [ {{cards ?? """{ "id": "a", "name": "A", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }, { "id": "b", "name": "B", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000002" }"""}} ] }
         """;
 
     public AppServices Services() => AppServices.Load(BuiltIn, User, Store);

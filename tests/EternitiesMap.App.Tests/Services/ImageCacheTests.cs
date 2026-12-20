@@ -25,7 +25,7 @@ public sealed class ImageCacheTests : IDisposable
               "cards": [
                 { "id": "a", "name": "A", "kind": "plane", "image": "img/a.jpg" },
                 { "id": "m", "name": "M", "kind": "plane", "image": "img/missing.jpg" },
-                { "id": "n", "name": "N", "kind": "plane", "scryfallId": "abc" } ] }
+                { "id": "n", "name": "N", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" } ] }
             """);
         var catalog = PackCatalog.Load(new FolderPackSource(_root, "built-in"),
             new FolderPackSource(Path.Combine(_root, "none"), "user"), BehaviourRegistry.CreateDefault());

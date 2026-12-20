@@ -36,7 +36,7 @@ public class PackLoaderTests
     public void Load_ValidPack_BuildsCardDefs()
     {
         var json = Pack("""
-            { "id": "x", "name": "X", "kind": "phenomenon", "image": "img/x.jpg", "scryfallId": "abc", "counterName": "scroll",
+            { "id": "x", "name": "X", "kind": "phenomenon", "image": "img/x.jpg", "scryfallId": "0000aaaa-0000-4000-8000-000000000001", "counterName": "scroll",
               "behaviours": [ { "type": "chaosReminder", "message": "hi" } ] }
             """);
         var p = LoadOne(json, "img/x.jpg");
@@ -46,7 +46,7 @@ public class PackLoaderTests
         Assert.Equal(CardKind.Phenomenon, c.Kind);
         Assert.Equal("scroll", c.CounterName);
         Assert.Equal("img/x.jpg", c.ImagePath);
-        Assert.Equal("abc", c.ScryfallId);
+        Assert.Equal("0000aaaa-0000-4000-8000-000000000001", c.ScryfallId);
         var b = Assert.Single(c.Behaviours);
         Assert.Equal("chaosReminder", b.Type);
         Assert.Equal("hi", b.Params["message"]);
@@ -58,9 +58,30 @@ public class PackLoaderTests
     [Fact]
     public void Load_ScryfallIdOnly_IsValid()
     {
-        var p = LoadOne(Pack(Card("x", ", \"scryfallId\": \"abc\"", image: "")));
+        var p = LoadOne(Pack(Card("x", ", \"scryfallId\": \"0000aaaa-0000-4000-8000-000000000001\"", image: "")));
         Assert.Single(p.Cards);
         Assert.Empty(p.Warnings);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData(" ")]
+    [InlineData("b6e4-not-a-guid")]
+    public void Card_InvalidScryfallId_WithImage_LoadsWithoutIt_AndWarns(string id)
+    {
+        var p = LoadOne(Pack(Card("x", ", \"scryfallId\": \"" + id + "\"")), "a.jpg");
+        var c = Assert.Single(p.Cards);
+        Assert.Null(c.ScryfallId);
+        Assert.Equal("a.jpg", c.ImagePath);
+        Assert.Equal("p/x: scryfallId is not a valid Scryfall id", Assert.Single(p.Warnings));
+    }
+
+    [Fact]
+    public void Card_InvalidScryfallId_NoImage_Skipped()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"scryfallId\": \"abc\"", image: "")));
+        Assert.Empty(p.Cards);
+        Assert.Equal(["p/x: scryfallId is not a valid Scryfall id", "p/x: needs an image or a scryfallId"], p.Warnings);
     }
 
     [Fact]
@@ -238,7 +259,7 @@ public class PackLoaderTests
             Card("wrongbehaviours", ", \"behaviours\": { \"type\": \"chaosReminder\", \"message\": \"m\" }"),
             Card("wrongbehaviour", ", \"behaviours\": [ 4 ]"),
             Card("wrongstatus", ", \"status\": 7"),
-            Card("wrongimage", ", \"scryfallId\": \"abc\"", image: "\"image\": 3"));
+            Card("wrongimage", ", \"scryfallId\": \"0000aaaa-0000-4000-8000-000000000001\"", image: "\"image\": 3"));
         var p = LoadOne(Pack(cards, ", \"options\": [ { \"id\": \"o\", \"label\": \"O\", \"default\": true } ]"), "a.jpg");
         Assert.Equal(["p:good1", "p:good2", "p:wrongimage"], p.Cards.Select(c => c.Id));
         Assert.Equal(11, p.Warnings.Count);
@@ -279,7 +300,7 @@ public class PackLoaderTests
     public void Card_NullRequiresOptionAndStatus_LoadUngated_NoWarning()
     {
         var p = LoadOne(Pack(Card("x", ", \"requiresOption\": null, \"status\": null, \"counterName\": null, \"behaviours\": null")
-                + ", { \"id\": \"y\", \"name\": \"Y\", \"kind\": \"plane\", \"image\": null, \"scryfallId\": \"abc\" }",
+                + ", { \"id\": \"y\", \"name\": \"Y\", \"kind\": \"plane\", \"image\": null, \"scryfallId\": \"0000aaaa-0000-4000-8000-000000000001\" }",
             ", \"description\": null, \"options\": [ { \"id\": \"o\", \"label\": \"O\", \"default\": false } ]"), "a.jpg");
         Assert.Equal(["p:x", "p:y"], p.Cards.Select(c => c.Id));
         Assert.Empty(p.RequiredOptionByCardId);

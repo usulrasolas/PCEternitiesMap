@@ -27,7 +27,7 @@ public sealed class StartMenuViewModelTests : IDisposable
         OnePlayablePack();
         _f.WritePack(_f.BuiltIn, "two", StartMenuFixture.Pack("two"));
         _f.WritePack(_f.User, "two", StartMenuFixture.Pack("two", defaultEnabled: false,
-            cards: """{ "id": "a", "name": "A", "kind": "bogus", "scryfallId": "abc" }"""));
+            cards: """{ "id": "a", "name": "A", "kind": "bogus", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }"""));
         _f.WritePack(_f.User, "broken", "{ not json");
 
         var vm = _f.Menu();
@@ -146,7 +146,7 @@ public sealed class StartMenuViewModelTests : IDisposable
     public void StartMenu_SaveFails_ShowsBanner_KeepsWorking()
     {
         _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one", extra: OptionsAndSettings, cards:
-            """{ "id": "a", "name": "A", "kind": "plane", "scryfallId": "abc" }, { "id": "p", "name": "P", "kind": "phenomenon", "scryfallId": "abd" }"""));
+            """{ "id": "a", "name": "A", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }, { "id": "p", "name": "P", "kind": "phenomenon", "scryfallId": "0000aaaa-0000-4000-8000-000000000002" }"""));
         _f.Store = new StartMenuFixture.FakeStore(saveError: new IOException("disk full"));
         var services = _f.Services();
         var vm = _f.Menu(services);

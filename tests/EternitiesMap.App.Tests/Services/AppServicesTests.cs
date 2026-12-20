@@ -20,7 +20,7 @@ public sealed class AppServicesTests : IDisposable
         File.WriteAllText(Path.Combine(root, folder, "pack.json"), json);
     }
 
-    private static string Pack(string id, string cards = """{ "id": "a", "name": "A", "kind": "plane", "scryfallId": "abc" }""") =>
+    private static string Pack(string id, string cards = """{ "id": "a", "name": "A", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }""") =>
         $$"""{ "formatVersion": 1, "id": "{{id}}", "name": "{{id}}", "defaultEnabled": true, "cards": [ {{cards}} ] }""";
 
     private sealed class FakeStore(UserSettings? settings = null, string? warning = null, Exception? saveError = null)
@@ -50,7 +50,7 @@ public sealed class AppServicesTests : IDisposable
     [Fact]
     public void Load_ReportsFailuresAndWarnings_AsStartupWarnings()
     {
-        WritePack(BuiltIn, "good", Pack("good", """{ "id": "a", "name": "A", "kind": "bogus", "scryfallId": "abc" }"""));
+        WritePack(BuiltIn, "good", Pack("good", """{ "id": "a", "name": "A", "kind": "bogus", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }"""));
         WritePack(User, "broken", "{ not json");
         var svc = AppServices.Load(BuiltIn, User, new FakeStore(warning: "settings were reset"));
 

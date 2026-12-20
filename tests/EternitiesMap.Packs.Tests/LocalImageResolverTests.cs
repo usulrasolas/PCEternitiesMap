@@ -21,7 +21,7 @@ public sealed class LocalImageResolverTests : IDisposable
             { "formatVersion": 1, "id": "p1", "name": "P1", "defaultEnabled": true,
               "cards": [
                 { "id": "a", "name": "A", "kind": "plane", "image": "img/a.jpg" },
-                { "id": "s", "name": "S", "kind": "plane", "scryfallId": "abc" } ] }
+                { "id": "s", "name": "S", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" } ] }
             """);
         return PackCatalog.Load(new Loading.FolderPackSource(_root, "built-in"),
             new Tests.TestSupport.InMemoryPackSource("user"), BehaviourRegistry.CreateDefault());
