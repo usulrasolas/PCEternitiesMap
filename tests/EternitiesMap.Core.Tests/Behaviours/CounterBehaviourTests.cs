@@ -172,6 +172,38 @@ public class CounterBehaviourTests
     }
 
     [Fact]
+    public void ThresholdPlaneswalk_CardNotActive_DoesNotFire()
+    {
+        var card = Special("A", "charge", B("thresholdPlaneswalk", ("count", "3")));
+        var game = StartedWith(card);
+        WalkAway(game); // A stays on the map next to the new active plane
+        Assert.DoesNotContain(card, game.State.Active);
+
+        var r = game.AdjustCounter(card.Id, 3);
+        Assert.True(r.Ok, r.Reason);
+        Assert.Equal(3, game.State.GetCounters(card));
+        Assert.DoesNotContain(r.Events, e => e is ForcedPlaneswalk);
+        Assert.Null(game.State.Pending);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("setting:missing")]
+    public void ThresholdPlaneswalk_CountZeroOrLess_Disabled(string count)
+    {
+        var card = Special("A", "charge", B("thresholdPlaneswalk", ("count", count)));
+        var game = StartedWith(card);
+
+        var r = game.AdjustCounter(card.Id, 2);
+        Assert.DoesNotContain(r.Events, e => e is ForcedPlaneswalk);
+        Assert.Null(game.State.Pending);
+
+        WalkAway(game); // no reset on leave either
+        Assert.Equal(2, game.State.GetCounters(card));
+    }
+
+    [Fact]
     public void AdjustCounter_FiresCounterChangedHook()
     {
         var card = Special("A", "charge", B("thresholdPlaneswalk", ("count", "2")));
