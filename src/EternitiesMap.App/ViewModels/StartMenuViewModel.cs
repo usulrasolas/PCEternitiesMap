@@ -121,6 +121,11 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(DownloadProgressText))]
     private int _downloadFailed;
 
+    /// <summary>Why the most recent image failed; shown with the failure count.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadProgressText))]
+    private string? _downloadLastError;
+
     /// <summary>The outcome of the last download (offline, cancelled or the totals); null before one has finished.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDownloadMessage))]
@@ -132,7 +137,9 @@ public sealed partial class StartMenuViewModel : ViewModelBase
 
     public bool HasDownloadMessage => DownloadMessage is not null;
 
-    public string DownloadProgressText => $"{DownloadDone} / {DownloadTotal} · {DownloadFailed} failed";
+    public string DownloadProgressText => $"{DownloadDone} / {DownloadTotal} · {DownloadFailed} failed{LastErrorSuffix(DownloadFailed)}";
+
+    private string LastErrorSuffix(int failed) => failed > 0 && DownloadLastError is { } last ? $" (last: {last})" : "";
 
     private CancellationTokenSource? _downloadCts;
 
@@ -153,25 +160,45 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         IsDownloading = true;
         HasDownloadProgress = true;
         DownloadMessage = null;
-        (DownloadDone, DownloadTotal, DownloadFailed) = (0, 0, 0);
+        (DownloadDone, DownloadTotal, DownloadFailed, DownloadLastError) = (0, 0, 0, null);
 
-        var progress = new DispatchedProgress(_dispatcher, p => (DownloadDone, DownloadTotal, DownloadFailed) = (p.Done, p.Total, p.Failed));
+        var progress = new DispatchedProgress(_dispatcher,
+            p => (DownloadDone, DownloadTotal, DownloadFailed, DownloadLastError) = (p.Done, p.Total, p.Failed, p.LastError));
         var downloader = _downloader;
-        var summary = await Task.Run(() => downloader.DownloadMissingAsync(cards, progress, cts.Token));
-
-        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _dispatcher.Post(() =>
+        DownloadSummary? summary = null;
+        string? crash = null;
+        try
         {
-            DownloadMessage = summary.Message ?? (summary.Cancelled
-                ? "Download cancelled"
-                : $"Done: {summary.Downloaded} downloaded, {summary.AlreadyCached} already saved, {summary.Failed} failed");
-            if (ReferenceEquals(_downloadCts, cts)) _downloadCts = null;
-            cts.Dispose();
-            IsDownloading = false;
-            finished.SetResult();
-        });
-        // Not ConfigureAwait(false): the command must finish (and re-enable its button) on the UI thread.
-        await finished.Task;
+            summary = await Task.Run(() => downloader.DownloadMissingAsync(cards, progress, cts.Token));
+        }
+        catch (Exception ex)
+        {
+            // The downloader itself never throws, but a progress subscriber can; the menu must not stay "downloading".
+            crash = $"Download failed: {ex.Message}";
+        }
+        finally
+        {
+            var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _dispatcher.Post(() =>
+            {
+                try
+                {
+                    DownloadMessage = crash ?? summary!.Message ?? (summary.Cancelled
+                        ? "Download cancelled"
+                        : $"Done: {summary.Downloaded} downloaded, {summary.AlreadyCached} already saved, {summary.Failed} failed"
+                          + LastErrorSuffix(summary.Failed));
+                }
+                finally
+                {
+                    if (ReferenceEquals(_downloadCts, cts)) _downloadCts = null;
+                    cts.Dispose();
+                    IsDownloading = false;
+                    finished.SetResult();
+                }
+            });
+            // Not ConfigureAwait(false): the command must finish (and re-enable its button) on the UI thread.
+            await finished.Task;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(IsDownloading))]

@@ -117,8 +117,50 @@ public sealed class ScryfallIntegrationTests : IDisposable
 
         Assert.Equal(Offline, menu.DownloadMessage);
         Assert.Equal(6, menu.DownloadFailed);
-        Assert.Equal("6 / 6 · 6 failed", menu.DownloadProgressText);
+        Assert.Equal("6 / 6 · 6 failed (last: Scryfall couldn't be reached)", menu.DownloadProgressText);
         Assert.False(menu.IsDownloading);
+    }
+
+    [Fact]
+    public async Task StartMenu_DownloadSomeFail_ShowsLastError()
+    {
+        var ids = NewIds(3);
+        WritePack("one", ids);
+        _handler.Serve(ids[0], ids[1]); // ids[2] is unknown to the fake: 404
+        var menu = Menu();
+        var progressTexts = new List<string>();
+        menu.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(StartMenuViewModel.DownloadProgressText)) progressTexts.Add(menu.DownloadProgressText);
+        };
+
+        await menu.DownloadImagesCommand.ExecuteAsync(null);
+
+        Assert.Contains("3 / 3 · 1 failed (last: Scryfall returned 404)", progressTexts);
+        Assert.Equal("3 / 3 · 1 failed (last: Scryfall returned 404)", menu.DownloadProgressText);
+        Assert.Equal("Done: 2 downloaded, 0 already saved, 1 failed (last: Scryfall returned 404)", menu.DownloadMessage);
+    }
+
+    [Fact]
+    public async Task StartMenu_DownloadThrows_StillFinishes()
+    {
+        var ids = NewIds(2);
+        WritePack("one", ids);
+        _handler.Serve(ids);
+        var menu = Menu();
+        // A failing progress subscriber makes the run throw part-way (on the downloading thread, with the inline dispatcher).
+        menu.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(StartMenuViewModel.DownloadDone) && menu.DownloadDone > 0)
+                throw new InvalidOperationException("boom");
+        };
+
+        await menu.DownloadImagesCommand.ExecuteAsync(null);
+
+        Assert.False(menu.IsDownloading);
+        Assert.Equal("Download failed: boom", menu.DownloadMessage);
+        Assert.True(menu.DownloadImagesCommand.CanExecute(null));
+        Assert.False(menu.CancelDownloadCommand.CanExecute(null));
     }
 
     [Fact]
