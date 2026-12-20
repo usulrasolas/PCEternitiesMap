@@ -268,10 +268,10 @@ public sealed partial class BoardViewModel : ViewModelBase
         {
             null => ZoomOverlay(state),
             ChoosingWalkTarget => null,
-            AcknowledgePhenomenon a => new AcknowledgeOverlay(Status, Shown([a.Phenomenon, .. a.Revealed]), [Choice("Continue", "continue")]),
-            PickOne p => new PickOverlay(Status, p.Options.Select(c => Shown(c) with { Command = ChooseCommand, Parameter = c.Id }).ToList()),
-            RevealResolve r => new RevealOverlay(Status, Shown(r.Cards), [Choice("Done", "done")]),
-            ScryTop s => new ScryOverlay(Status, Shown([s.Card]), [Choice("Keep on top", "top"), Choice("Put on bottom", "bottom")]),
+            AcknowledgePhenomenon a => new AcknowledgeOverlay(Status, Shown([a.Phenomenon, .. a.Revealed]), [Choice("Continue", "continue"), UndoButton]),
+            PickOne p => new PickOverlay(Status, p.Options.Select(c => Shown(c) with { Command = ChooseCommand, Parameter = c.Id }).ToList(), [UndoButton]),
+            RevealResolve r => new RevealOverlay(Status, Shown(r.Cards), [Choice("Done", "done"), UndoButton]),
+            ScryTop s => new ScryOverlay(Status, Shown([s.Card]), [Choice("Keep on top", "top"), Choice("Put on bottom", "bottom"), UndoButton]),
             _ => throw new ArgumentOutOfRangeException(nameof(state), state.Pending, "Unmapped Pending type"),
         };
     }
@@ -285,6 +285,9 @@ public sealed partial class BoardViewModel : ViewModelBase
     }
 
     private OverlayButton Choice(string label, string id) => new(label, ChooseCommand, id);
+
+    /// <summary>Pending choices cover the side panel, so they carry their own Undo (back to before the action that asked).</summary>
+    private OverlayButton UndoButton => new("Undo", UndoCommand);
 
     /// <summary>The zoomed cards that are still on the map (undo may have removed them); null when none.</summary>
     private ZoomOverlay? ZoomOverlay(GameState state)

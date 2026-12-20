@@ -29,8 +29,9 @@ public abstract class OverlayViewModel(string title, IReadOnlyList<OverlayCard> 
     public virtual IReadOnlyList<ZoomCard> Items => [];
 }
 
-/// <summary>PickOne: tap one of the cards.</summary>
-public sealed class PickOverlay(string title, IReadOnlyList<OverlayCard> cards) : OverlayViewModel(title, cards, []);
+/// <summary>PickOne: tap one of the cards (the buttons are only Undo).</summary>
+public sealed class PickOverlay(string title, IReadOnlyList<OverlayCard> cards, IReadOnlyList<OverlayButton> buttons)
+    : OverlayViewModel(title, cards, buttons);
 
 /// <summary>RevealResolve: the revealed cards and Done.</summary>
 public sealed class RevealOverlay(string title, IReadOnlyList<OverlayCard> cards, IReadOnlyList<OverlayButton> buttons)

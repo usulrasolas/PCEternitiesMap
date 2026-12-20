@@ -247,6 +247,36 @@ public class BoardViewTests
     }
 
     [AvaloniaFact]
+    public void Board_RevealOverlay_UndoButtonRestoresPreviousChoice()
+    {
+        // Merged planes: Scry's choice comes first, then Reveal's. Undo on the Reveal overlay brings back the Scry.
+        var merge = Phen("Merge", B("phenomenonMergePlanes"));
+        var settings = new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100, PhenomenonHellrideChance = 0 };
+        var scry = Plane("A", null, B("chaosScryTop", ("count", "1")));
+        var reveal = Plane("B", null, B("chaosRevealResolve", ("count", "1")));
+        var game = TestGames.Create([.. Planes(5), scry, reveal, .. Planes(6, from: 7), merge], settings, start: true);
+        var vm = Board(game);
+        vm.PlaneswalkCommand.Execute(null);
+        vm.CellCommand.Execute(East);
+        vm.ChooseCommand.Execute("continue");
+        vm.ChaosCommand.Execute(null);
+        Assert.IsType<ScryOverlay>(vm.Overlay);
+        vm.ChooseCommand.Execute("top");
+        Assert.IsType<RevealOverlay>(vm.Overlay);
+        var (window, view) = Show(vm);
+
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Click(window, Centre(overlay.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Undo"), window));
+
+        var restored = Assert.IsType<ScryTop>(game.State.Pending);
+        var shown = Assert.IsType<ScryOverlay>(vm.Overlay);
+        Assert.Equal(restored.Card.Name, Assert.Single(shown.Cards).Name);
+        Assert.Equal(vm.Status, shown.Title);
+        Assert.Contains("Undid: Choice", vm.Toasts.Visible.Select(m => m.Text));
+        Assert.Contains(overlay.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Keep on top" && b.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
     public void Board_ModalBlocksBoard()
     {
         var game = Started();

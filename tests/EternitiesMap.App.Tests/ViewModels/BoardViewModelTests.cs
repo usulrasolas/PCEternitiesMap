@@ -164,7 +164,8 @@ public class BoardViewModelTests
         Assert.Equal(["img:t:P5", "img:t:P6"], overlay.Cards.Select(c => c.Image));
         Assert.Equal("Pools: resolve all 2 chaos abilities in any order, then tap Done", overlay.Title);
         Assert.Equal(board.Status, overlay.Title);
-        var done = Assert.Single(overlay.Buttons);
+        Assert.Equal(["Done", "Undo"], overlay.Buttons.Select(b => b.Label));
+        var done = overlay.Buttons[0];
         Assert.Equal(("Done", "done"), (done.Label, done.Parameter));
 
         done.Command.Execute(done.Parameter);
@@ -183,7 +184,7 @@ public class BoardViewModelTests
 
         var overlay = Assert.IsType<ScryOverlay>(board.Overlay);
         Assert.Equal("P5", Assert.Single(overlay.Cards).Name);
-        Assert.Equal([("Keep on top", "top"), ("Put on bottom", "bottom")],
+        Assert.Equal([("Keep on top", "top"), ("Put on bottom", "bottom"), ("Undo", null)],
             overlay.Buttons.Select(b => (b.Label, b.Parameter)));
 
         overlay.Buttons[1].Command.Execute(overlay.Buttons[1].Parameter);
@@ -211,7 +212,8 @@ public class BoardViewModelTests
 
         var ack = Assert.IsType<AcknowledgeOverlay>(board.Overlay);
         Assert.Equal(["Merge", "A", "B"], ack.Cards.Select(c => c.Name));
-        var go = Assert.Single(ack.Buttons);
+        Assert.Equal(["Continue", "Undo"], ack.Buttons.Select(b => b.Label));
+        var go = ack.Buttons[0];
         Assert.Equal(("Continue", "continue"), (go.Label, go.Parameter));
         go.Command.Execute(go.Parameter);
 
@@ -462,6 +464,40 @@ public class BoardViewModelTests
         board.ChooseCommand.Execute("continue");
 
         Assert.Equal("Fog", Assert.Single(board.PersistentPhenomena).Name);
+    }
+
+    [Fact]
+    public void BoardVm_PendingOverlays_OfferUndo_ConfirmAndZoomDoNot()
+    {
+        static OverlayButton? UndoOn(OverlayViewModel? o) => o!.Buttons.SingleOrDefault(b => b.Label == "Undo");
+
+        var fog = Phen("Fog", B("persistUntilPlaneswalk"));
+        var settings = new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100, PhenomenonHellrideChance = 0 };
+        var game = TestGames.Create([.. Planes(12), fog], settings, start: true);
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(East);
+        var undo = UndoOn(Assert.IsType<AcknowledgeOverlay>(board.Overlay));
+        Assert.Same(board.UndoCommand, undo!.Command);
+        undo.Command.Execute(undo.Parameter);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending); // back to before the walk: choosing its target
+        Assert.Null(board.Overlay);
+        Assert.Equal("P0", Assert.Single(game.State.Map[Coord.Origin]).Name);
+
+        var reveal = Board(Started(Plane("Pools", null, Reveal(1))));
+        reveal.ChaosCommand.Execute(null);
+        Assert.Same(reveal.UndoCommand, UndoOn(Assert.IsType<RevealOverlay>(reveal.Overlay))!.Command);
+
+        var scry = Board(Started(Plane("Lens", null, Scry)));
+        scry.ChaosCommand.Execute(null);
+        Assert.Same(scry.UndoCommand, UndoOn(Assert.IsType<ScryOverlay>(scry.Overlay))!.Command);
+
+        var plain = Board(Started());
+        plain.CellCommand.Execute(East);
+        Assert.Null(UndoOn(Assert.IsType<ZoomOverlay>(plain.Overlay)));
+        plain.EscapeCommand.Execute(null);
+        plain.MenuCommand.Execute(null);
+        Assert.Null(UndoOn(Assert.IsType<ConfirmOverlay>(plain.Overlay)));
     }
 
     [Fact]
