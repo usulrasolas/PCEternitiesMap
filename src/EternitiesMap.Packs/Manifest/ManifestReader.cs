@@ -14,6 +14,7 @@ public static partial class ManifestReader
 
     public static ManifestReadResult Read(string json)
     {
+        if (json is null) return Fail("pack.json is not valid JSON: no content");
         try
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions
@@ -25,7 +26,7 @@ public static partial class ManifestReader
         }
         catch (JsonException ex)
         {
-            return new ManifestReadResult(null, "pack.json is not valid JSON: " + ex.Message);
+            return Fail("pack.json is not valid JSON: " + ex.Message);
         }
     }
 
@@ -34,11 +35,14 @@ public static partial class ManifestReader
         if (root.ValueKind != JsonValueKind.Object)
             return Fail("pack.json is not valid JSON: the top level must be an object");
 
-        var id = Str(root, "id");
-        var name = Str(root, "name");
+        var w = new List<string>();
+        var id = root.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String ? idEl.GetString() : null;
+        var name = root.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String ? nameEl.GetString() : null;
         if (id is null) return Fail("pack.json is missing \"id\"");
         if (name is null) return Fail("pack.json is missing \"name\"");
-        if (!root.TryGetProperty("formatVersion", out var fv) || fv.ValueKind != JsonValueKind.Number || !fv.TryGetInt32(out var format))
+        if (!root.TryGetProperty("formatVersion", out var fv) || fv.ValueKind != JsonValueKind.Number)
+            return Fail("pack.json is missing \"formatVersion\"");
+        if (!TryWhole(fv, out var format))
             return Fail("pack.json is missing \"formatVersion\"");
         if (format > SupportedFormat)
             return Fail($"Pack \"{id}\" needs a newer version of Eternities Map (format {format})");
@@ -46,53 +50,114 @@ public static partial class ManifestReader
             return Fail($"Pack id \"{id}\" may only use lowercase letters, digits and dashes");
 
         var manifest = new PackManifest(
-            format, id, name, Str(root, "description"), Bool(root, "defaultEnabled"),
-            Items(root, "options", o => new PackOption(Str(o, "id") ?? "", Str(o, "label") ?? "", Bool(o, "default"))),
-            Items(root, "settings", ReadSetting),
-            Items(root, "cards", ReadCard));
-        return new ManifestReadResult(manifest, null);
+            format, id, name, Str(root, "description", "description", w), Bool(root, "defaultEnabled", "defaultEnabled", w),
+            Items(root, "options", w, (o, p) => new PackOption(Str(o, "id", p + ".id", w) ?? "", Str(o, "label", p + ".label", w) ?? "", Bool(o, "default", p + ".default", w))),
+            Items(root, "settings", w, ReadSetting),
+            Items(root, "cards", w, ReadCard));
+        return new ManifestReadResult(manifest, null, w);
     }
 
-    private static ManifestReadResult Fail(string error) => new(null, error);
+    private static ManifestReadResult Fail(string error) => new(null, error, []);
 
-    private static PackSettingDecl ReadSetting(JsonElement e)
+    private static PackSettingDecl ReadSetting(JsonElement e, string path, List<string> w)
     {
-        var type = string.Equals(Str(e, "type"), "bool", StringComparison.OrdinalIgnoreCase) ? PackSettingType.Bool : PackSettingType.Int;
-        var def = e.TryGetProperty("default", out var d) ? Scalar(d) ?? "" : "";
-        return new PackSettingDecl(Str(e, "id") ?? "", Str(e, "label") ?? "", type, def, Int(e, "min"), Int(e, "max"));
+        var typeText = Str(e, "type", path + ".type", w);
+        var type = typeText switch
+        {
+            "bool" => PackSettingType.Bool,
+            "int" => PackSettingType.Int,
+            _ => PackSettingType.Unknown,
+        };
+        var def = "";
+        if (e.TryGetProperty("default", out var d))
+        {
+            var sc = Scalar(d);
+            if (sc is null) w.Add(path + ".default: expected a single value"); else def = sc;
+        }
+        return new PackSettingDecl(Str(e, "id", path + ".id", w) ?? "", Str(e, "label", path + ".label", w) ?? "", type, def,
+            Int(e, "min", path + ".min", w), Int(e, "max", path + ".max", w));
     }
 
-    private static CardEntry ReadCard(JsonElement e) => new(
-        Str(e, "id") ?? "", Str(e, "name") ?? "", Str(e, "kind") ?? "plane", Str(e, "image"),
-        Str(e, "scryfallId"), Str(e, "counterName"), Str(e, "requiresOption"), Str(e, "status"),
-        Items(e, "behaviours", ReadBehaviour));
+    private static CardEntry ReadCard(JsonElement e, string path, List<string> w) => new(
+        Str(e, "id", path + ".id", w) ?? "", Str(e, "name", path + ".name", w) ?? "", Str(e, "kind", path + ".kind", w) ?? "",
+        Str(e, "image", path + ".image", w), Str(e, "scryfallId", path + ".scryfallId", w),
+        Str(e, "counterName", path + ".counterName", w), Str(e, "requiresOption", path + ".requiresOption", w),
+        StatusOf(e, path + ".status", w), Items(e, "behaviours", w, ReadBehaviour, path + "."));
 
-    private static BehaviourEntry ReadBehaviour(JsonElement e)
+    private static BehaviourEntry ReadBehaviour(JsonElement e, string path, List<string> w)
     {
         var parameters = new Dictionary<string, string>();
         foreach (var p in e.EnumerateObject())
         {
             if (p.Name == "type") continue;
             var v = Scalar(p.Value);
-            if (v is not null) parameters[p.Name] = v;
+            if (v is null) w.Add($"{path}.{p.Name}: expected a single value");
+            else parameters[p.Name] = v;
         }
-        return new BehaviourEntry(Str(e, "type") ?? "", parameters);
+        return new BehaviourEntry(Str(e, "type", path + ".type", w) ?? "", parameters);
     }
 
-    private static IReadOnlyList<T> Items<T>(JsonElement parent, string name, Func<JsonElement, T> read)
+    private static IReadOnlyList<T> Items<T>(JsonElement parent, string name, List<string> w,
+        Func<JsonElement, string, List<string>, T> read, string prefix = "")
     {
-        if (!parent.TryGetProperty(name, out var arr) || arr.ValueKind != JsonValueKind.Array) return [];
-        return arr.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).Select(read).ToList();
+        if (!parent.TryGetProperty(name, out var arr)) return [];
+        if (arr.ValueKind != JsonValueKind.Array)
+        {
+            w.Add($"{prefix}{name}: expected a list");
+            return [];
+        }
+        var result = new List<T>();
+        var i = 0;
+        foreach (var item in arr.EnumerateArray())
+        {
+            var path = $"{prefix}{name}[{i++}]";
+            if (item.ValueKind != JsonValueKind.Object) w.Add(path + ": expected an object");
+            else result.Add(read(item, path, w));
+        }
+        return result;
     }
 
-    private static string? Str(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    private static IReadOnlyList<T> Items<T>(JsonElement parent, string name, List<string> w, Func<JsonElement, string, T> read) =>
+        Items(parent, name, w, (e, p, _) => read(e, p));
 
-    private static bool Bool(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    private static string? Str(JsonElement e, string name, string path, List<string> w)
+    {
+        if (!e.TryGetProperty(name, out var v)) return null;
+        if (v.ValueKind == JsonValueKind.String) return v.GetString();
+        w.Add(path + ": expected text");
+        return null;
+    }
 
-    private static int? Int(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : null;
+    private static string? StatusOf(JsonElement e, string path, List<string> w)
+    {
+        if (!e.TryGetProperty("status", out var v)) return null;
+        if (v.ValueKind == JsonValueKind.String) return v.GetString();
+        w.Add(path + ": expected text");
+        return v.GetRawText();
+    }
+
+    private static bool Bool(JsonElement e, string name, string path, List<string> w)
+    {
+        if (!e.TryGetProperty(name, out var v)) return false;
+        if (v.ValueKind is JsonValueKind.True or JsonValueKind.False) return v.GetBoolean();
+        w.Add(path + ": expected true or false");
+        return false;
+    }
+
+    private static int? Int(JsonElement e, string name, string path, List<string> w)
+    {
+        if (!e.TryGetProperty(name, out var v)) return null;
+        if (v.ValueKind == JsonValueKind.Number && TryWhole(v, out var i)) return i;
+        w.Add(path + ": expected a whole number");
+        return null;
+    }
+
+    private static bool TryWhole(JsonElement v, out int i)
+    {
+        if (v.TryGetInt32(out i)) return true;
+        if (v.TryGetDouble(out var d) && d == Math.Floor(d) && Math.Abs(d) <= int.MaxValue) { i = (int)d; return true; }
+        return false;
+    }
 
     private static string? Scalar(JsonElement v) => v.ValueKind switch
     {

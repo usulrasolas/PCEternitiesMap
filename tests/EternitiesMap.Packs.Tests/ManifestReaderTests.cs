@@ -144,4 +144,85 @@ public class ManifestReaderTests
         Assert.Equal("false", p["z"]);
         Assert.Equal("x", p["s"]);
     }
+
+    private static string OneCard(string cardBody) =>
+        "{ \"formatVersion\": 1, \"id\": \"a\", \"name\": \"A\", \"cards\": [ { \"id\": \"c\", \"name\": \"C\", " + cardBody + " } ] }";
+
+    [Fact]
+    public void Read_CleanPack_HasNoWarnings() =>
+        Assert.Empty(ManifestReader.Read(SpecExample).Warnings);
+
+    [Fact]
+    public void Read_MissingOrBadKind_StaysEmpty()
+    {
+        Assert.Equal("", ManifestReader.Read(OneCard("\"image\": \"i.jpg\"")).Manifest!.Cards[0].Kind);
+        var r = ManifestReader.Read(OneCard("\"kind\": 5, \"image\": \"i.jpg\""));
+        Assert.Equal("", r.Manifest!.Cards[0].Kind);
+        Assert.Contains("cards[0].kind: expected text", r.Warnings);
+    }
+
+    [Fact]
+    public void Read_BadSettingType_IsUnknown()
+    {
+        var r = ManifestReader.Read("""
+            { "formatVersion": 1, "id": "a", "name": "A", "settings": [
+              { "id": "s1", "label": "L", "default": 1 },
+              { "id": "s2", "label": "L", "type": "intt", "default": 1 },
+              { "id": "s3", "label": "L", "type": 7, "default": 1 } ] }
+            """);
+        Assert.All(r.Manifest!.Settings, s => Assert.Equal(PackSettingType.Unknown, s.Type));
+        Assert.Contains("settings[2].type: expected text", r.Warnings);
+    }
+
+    [Fact]
+    public void Read_WrongTypedStatus_KeepsVisibleMarker()
+    {
+        var r = ManifestReader.Read(OneCard("\"kind\": \"plane\", \"image\": \"i.jpg\", \"status\": 5"));
+        Assert.Equal("5", r.Manifest!.Cards[0].Status);
+        Assert.Contains("cards[0].status: expected text", r.Warnings);
+    }
+
+    [Fact]
+    public void Read_StructuralProblems_ProduceWarnings()
+    {
+        var r = ManifestReader.Read("""
+            { "formatVersion": 1, "id": "a", "name": "A", "defaultEnabled": "yes",
+              "options": [ 1 ],
+              "settings": [ { "id": "s", "label": "L", "type": "int", "default": 1, "min": "x" } ],
+              "cards": [
+                { "id": "c0", "name": "C", "kind": "plane", "image": 3 },
+                "oops",
+                { "id": "c2", "name": "C", "kind": "plane", "image": "i.jpg",
+                  "behaviours": [ 4, { "type": "t", "amount": null, "list": [1], "obj": {} } ] } ] }
+            """);
+        Assert.Null(r.Error);
+        var w = r.Warnings;
+        Assert.Contains("defaultEnabled: expected true or false", w);
+        Assert.Contains("options[0]: expected an object", w);
+        Assert.Contains("settings[0].min: expected a whole number", w);
+        Assert.Contains("cards[0].image: expected text", w);
+        Assert.Contains("cards[1]: expected an object", w);
+        Assert.Contains("cards[2].behaviours[0]: expected an object", w);
+        Assert.Contains("cards[2].behaviours[1].amount: expected a single value", w);
+        Assert.Contains("cards[2].behaviours[1].list: expected a single value", w);
+        Assert.Contains("cards[2].behaviours[1].obj: expected a single value", w);
+        // index paths use the original array position
+        Assert.Equal("c2", r.Manifest!.Cards.Last().Id);
+    }
+
+    [Fact]
+    public void Read_Null_ReturnsError()
+    {
+        var r = ManifestReader.Read(null!);
+        Assert.Null(r.Manifest);
+        Assert.StartsWith("pack.json is not valid JSON: ", r.Error);
+    }
+
+    [Fact]
+    public void Read_IntegralFormatVersion_Accepted()
+    {
+        var r = ManifestReader.Read("{ \"formatVersion\": 1.0, \"id\": \"a\", \"name\": \"A\" }");
+        Assert.Null(r.Error);
+        Assert.Equal(1, r.Manifest!.FormatVersion);
+    }
 }
