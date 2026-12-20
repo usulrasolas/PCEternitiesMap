@@ -1,0 +1,305 @@
+{
+  "formatVersion": 1,
+  "id": "pc2019",
+  "name": "Planechase 2019",
+  "description": "Themed fan set",
+  "defaultEnabled": false,
+  "options": [
+    {
+      "id": "ixalanGame",
+      "label": "Ixalan, the Binding Isle (Explorers of Ixalan game)",
+      "default": false
+    },
+    {
+      "id": "monarch",
+      "label": "Throne Room of Paliano (monarch mechanic)",
+      "default": false
+    },
+    {
+      "id": "contraption",
+      "label": "Steamflogger Workshop (contraption mechanic)",
+      "default": false
+    },
+    {
+      "id": "commanderCards",
+      "label": "Commander cards",
+      "default": false
+    }
+  ],
+  "cards": [
+    {
+      "id": "anomaly-miasma",
+      "name": "Anomaly Miasma",
+      "kind": "plane",
+      "image": "images/anomaly-miasma.png"
+    },
+    {
+      "id": "the-blind-eternities",
+      "name": "The Blind Eternities",
+      "kind": "plane",
+      "image": "images/the-blind-eternities.png"
+    },
+    {
+      "id": "the-cliffs-at-sungdol",
+      "name": "The Cliffs at Sungdol",
+      "kind": "plane",
+      "image": "images/the-cliffs-at-sungdol.png"
+    },
+    {
+      "id": "dimir-underground",
+      "name": "Dimir Underground",
+      "kind": "plane",
+      "image": "images/dimir-underground.png"
+    },
+    {
+      "id": "direct-order",
+      "name": "Direct Order",
+      "kind": "phenomenon",
+      "image": "images/direct-order.png",
+      "requiresOption": "commanderCards"
+    },
+    {
+      "id": "fields-of-forever",
+      "name": "Fields of Forever",
+      "kind": "plane",
+      "image": "images/fields-of-forever.png"
+    },
+    {
+      "id": "fragile-image-cliffs",
+      "name": "Fragile-Image Cliffs",
+      "kind": "plane",
+      "image": "images/fragile-image-cliffs.png"
+    },
+    {
+      "id": "ghirapur-fairground",
+      "name": "Ghirapur Fairground",
+      "kind": "plane",
+      "image": "images/ghirapur-fairground.png"
+    },
+    {
+      "id": "glacial-prison",
+      "name": "Glacial Prison",
+      "kind": "plane",
+      "image": "images/glacial-prison.png",
+      "status": "unsupported"
+    },
+    {
+      "id": "glistening-oilfield",
+      "name": "Glistening Oilfield",
+      "kind": "plane",
+      "image": "images/glistening-oilfield.png"
+    },
+    {
+      "id": "the-great-red-spot",
+      "name": "The Great Red Spot",
+      "kind": "plane",
+      "image": "images/the-great-red-spot.png"
+    },
+    {
+      "id": "hanweir",
+      "name": "Hanweir",
+      "kind": "plane",
+      "image": "images/hanweir.png"
+    },
+    {
+      "id": "the-infinite-dunes",
+      "name": "The Infinite Dunes",
+      "kind": "plane",
+      "image": "images/the-infinite-dunes.png"
+    },
+    {
+      "id": "iquati-memory-scape",
+      "name": "Iquati Memory-Scape",
+      "kind": "plane",
+      "image": "images/iquati-memory-scape.png"
+    },
+    {
+      "id": "itlimoc",
+      "name": "Itlimoc",
+      "kind": "plane",
+      "image": "images/itlimoc.png"
+    },
+    {
+      "id": "ixalan-the-binding-isle",
+      "name": "Ixalan, the Binding Isle",
+      "kind": "plane",
+      "image": "images/ixalan-the-binding-isle.png",
+      "requiresOption": "ixalanGame"
+    },
+    {
+      "id": "izzet-inventarium",
+      "name": "Izzet Inventarium",
+      "kind": "plane",
+      "image": "images/izzet-inventarium.png"
+    },
+    {
+      "id": "kalonia",
+      "name": "Kalonia",
+      "kind": "plane",
+      "image": "images/kalonia.png"
+    },
+    {
+      "id": "krosan-canopy",
+      "name": "Krosan Canopy",
+      "kind": "plane",
+      "image": "images/krosan-canopy.png"
+    },
+    {
+      "id": "lake-of-herons",
+      "name": "Lake of Herons",
+      "kind": "plane",
+      "image": "images/lake-of-herons.png"
+    },
+    {
+      "id": "lurenbaum-fortress",
+      "name": "Lurenbaum Fortress",
+      "kind": "plane",
+      "image": "images/lurenbaum-fortress.png"
+    },
+    {
+      "id": "nyx",
+      "name": "Nyx",
+      "kind": "plane",
+      "image": "images/nyx.png"
+    },
+    {
+      "id": "okiba-gang-academy",
+      "name": "Okiba-Gang Academy",
+      "kind": "plane",
+      "image": "images/okiba-gang-academy.png"
+    },
+    {
+      "id": "past-blast",
+      "name": "Past Blast!",
+      "kind": "phenomenon",
+      "image": "images/past-blast.png",
+      "status": "unsupported"
+    },
+    {
+      "id": "potentia-cascades",
+      "name": "Potentia Cascades",
+      "kind": "plane",
+      "image": "images/potentia-cascades.png"
+    },
+    {
+      "id": "salivation-chamber",
+      "name": "Salivation Chamber",
+      "kind": "plane",
+      "image": "images/salivation-chamber.png",
+      "status": "unsupported"
+    },
+    {
+      "id": "digestion-chamber",
+      "name": "Digestion Chamber",
+      "kind": "plane",
+      "image": "images/digestion-chamber.png",
+      "status": "unsupported"
+    },
+    {
+      "id": "eradication-chamber",
+      "name": "Eradication Chamber",
+      "kind": "plane",
+      "image": "images/eradication-chamber.png",
+      "status": "unsupported"
+    },
+    {
+      "id": "scallywag-s-dock",
+      "name": "Scallywag's Dock",
+      "kind": "plane",
+      "image": "images/scallywag-s-dock.png"
+    },
+    {
+      "id": "skylight-tower",
+      "name": "Skylight Tower",
+      "kind": "plane",
+      "image": "images/skylight-tower.png",
+      "requiresOption": "commanderCards"
+    },
+    {
+      "id": "sliver-lair",
+      "name": "Sliver Lair",
+      "kind": "plane",
+      "image": "images/sliver-lair.png"
+    },
+    {
+      "id": "spatial-twining",
+      "name": "Spatial Twining",
+      "kind": "phenomenon",
+      "image": "images/spatial-twining.png",
+      "behaviours": [
+        {
+          "type": "persistUntilPlaneswalk"
+        }
+      ]
+    },
+    {
+      "id": "steamflogger-workshop",
+      "name": "Steamflogger Workshop",
+      "kind": "plane",
+      "image": "images/steamflogger-workshop.png",
+      "requiresOption": "contraption"
+    },
+    {
+      "id": "the-sun-coast",
+      "name": "The Sun Coast",
+      "kind": "plane",
+      "image": "images/the-sun-coast.png"
+    },
+    {
+      "id": "temple-of-heliud",
+      "name": "Temple of Heliud",
+      "kind": "plane",
+      "image": "images/temple-of-heliud.png"
+    },
+    {
+      "id": "throne-room-of-paliano",
+      "name": "Throne Room of Paliano",
+      "kind": "plane",
+      "image": "images/throne-room-of-paliano.png",
+      "requiresOption": "monarch"
+    },
+    {
+      "id": "tomb-of-the-eternals",
+      "name": "Tomb of the Eternals",
+      "kind": "plane",
+      "image": "images/tomb-of-the-eternals.png"
+    },
+    {
+      "id": "torrent-of-refraction",
+      "name": "Torrent of Refraction",
+      "kind": "plane",
+      "image": "images/torrent-of-refraction.png"
+    },
+    {
+      "id": "trial-of-the-mindful",
+      "name": "Trial of the Mindful",
+      "kind": "plane",
+      "image": "images/trial-of-the-mindful.png"
+    },
+    {
+      "id": "ugin-s-reservoir",
+      "name": "Ugin's Reservoir",
+      "kind": "plane",
+      "image": "images/ugin-s-reservoir.png"
+    },
+    {
+      "id": "vhelnish-sanctum-of-the-lich-lord",
+      "name": "Vhelnish, Sanctum of the Lich Lord",
+      "kind": "plane",
+      "image": "images/vhelnish-sanctum-of-the-lich-lord.png"
+    },
+    {
+      "id": "yomiji-s-threshold",
+      "name": "Yomiji's Threshold",
+      "kind": "plane",
+      "image": "images/yomiji-s-threshold.png"
+    },
+    {
+      "id": "your-god-pharaoh-has-returned",
+      "name": "Your God-Pharaoh Has Returned",
+      "kind": "phenomenon",
+      "image": "images/your-god-pharaoh-has-returned.png",
+      "status": "unsupported"
+    }
+  ]
+}

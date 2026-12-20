@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "id": "fiora-me",
+  "name": "Multiverse Expansion: Fiora",
+  "description": "Multiverse Expansion fan set (monarch centric)",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "the-academy-of-paliano",
+      "name": "The Academy of Paliano",
+      "kind": "plane",
+      "image": "images/the-academy-of-paliano.jpg"
+    },
+    {
+      "id": "the-dungeon-labyrinth",
+      "name": "The Dungeon Labyrinth",
+      "kind": "plane",
+      "image": "images/the-dungeon-labyrinth.jpg"
+    },
+    {
+      "id": "the-high-city-of-paliano",
+      "name": "The High City of Paliano",
+      "kind": "plane",
+      "image": "images/the-high-city-of-paliano.jpg"
+    },
+    {
+      "id": "thieves-quarter",
+      "name": "Thieves' Quarter",
+      "kind": "plane",
+      "image": "images/thieves-quarter.jpg"
+    },
+    {
+      "id": "trest",
+      "name": "Trest",
+      "kind": "plane",
+      "image": "images/trest.jpg"
+    }
+  ]
+}

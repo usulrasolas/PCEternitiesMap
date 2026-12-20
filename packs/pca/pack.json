@@ -1,0 +1,712 @@
+{
+  "formatVersion": 1,
+  "id": "pca",
+  "name": "Planechase Anthology",
+  "description": "Official set",
+  "defaultEnabled": true,
+  "settings": [
+    {
+      "id": "aretopolisMax",
+      "label": "Maximum scroll counters on Aretopolis",
+      "type": "int",
+      "default": 10,
+      "min": 1,
+      "max": 99
+    },
+    {
+      "id": "aretopolisReset",
+      "label": "Aretopolis resets when its ability triggers",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "id": "naarReset",
+      "label": "Naar Isle resets its counters when you planeswalk away",
+      "type": "bool",
+      "default": false
+    }
+  ],
+  "cards": [
+    {
+      "id": "academy-at-tolaria-west",
+      "name": "Academy at Tolaria West",
+      "kind": "plane",
+      "image": "images/academy-at-tolaria-west.jpg",
+      "scryfallId": "ed4f4210-9871-4cec-9b46-100c80f93cd4"
+    },
+    {
+      "id": "agyrem",
+      "name": "Agyrem",
+      "kind": "plane",
+      "image": "images/agyrem.jpg",
+      "scryfallId": "6caf8b21-1807-442c-a461-c89c7591df70"
+    },
+    {
+      "id": "akoum",
+      "name": "Akoum",
+      "kind": "plane",
+      "image": "images/akoum.jpg",
+      "scryfallId": "a1c7f2eb-0654-46f9-ae3d-11efcac837b8"
+    },
+    {
+      "id": "aretopolis",
+      "name": "Aretopolis",
+      "kind": "plane",
+      "image": "images/aretopolis.jpg",
+      "scryfallId": "d6dc655e-d8ef-443a-bb3e-46c7ca1555ba",
+      "counterName": "scroll",
+      "behaviours": [
+        {
+          "type": "counterOnEnter",
+          "amount": 1
+        },
+        {
+          "type": "counterOnUpkeep",
+          "amount": 1,
+          "message": "{player} gains {counters} life ({card})"
+        },
+        {
+          "type": "counterOnChaos",
+          "amount": 1
+        },
+        {
+          "type": "chaosReminder",
+          "message": "Draw a card for each {counterName} counter on {card} ({counters})"
+        },
+        {
+          "type": "thresholdPlaneswalk",
+          "count": "setting:aretopolisMax",
+          "resetAfter": "setting:aretopolisReset"
+        }
+      ]
+    },
+    {
+      "id": "astral-arena",
+      "name": "Astral Arena",
+      "kind": "plane",
+      "image": "images/astral-arena.jpg",
+      "scryfallId": "56c735c0-9346-431b-869f-3accfa193016"
+    },
+    {
+      "id": "bant",
+      "name": "Bant",
+      "kind": "plane",
+      "image": "images/bant.jpg",
+      "scryfallId": "434a2d09-5776-4168-b863-f3b0a736d19b"
+    },
+    {
+      "id": "bloodhill-bastion",
+      "name": "Bloodhill Bastion",
+      "kind": "plane",
+      "image": "images/bloodhill-bastion.jpg",
+      "scryfallId": "27efe0cb-e3b9-4058-8c3e-aad8e693f077"
+    },
+    {
+      "id": "celestine-reef",
+      "name": "Celestine Reef",
+      "kind": "plane",
+      "image": "images/celestine-reef.jpg",
+      "scryfallId": "0cf339cb-04c0-40e8-a64c-b80229a32cec"
+    },
+    {
+      "id": "chaotic-aether",
+      "name": "Chaotic Aether",
+      "kind": "phenomenon",
+      "image": "images/chaotic-aether.jpg",
+      "scryfallId": "42ecb371-53aa-4368-8ddd-88ae8e90ae0c",
+      "behaviours": [
+        {
+          "type": "persistUntilPlaneswalk"
+        }
+      ]
+    },
+    {
+      "id": "cliffside-market",
+      "name": "Cliffside Market",
+      "kind": "plane",
+      "image": "images/cliffside-market.jpg",
+      "scryfallId": "ff65643b-e8bb-49d6-8887-13a146ee5174"
+    },
+    {
+      "id": "edge-of-malacol",
+      "name": "Edge of Malacol",
+      "kind": "plane",
+      "image": "images/edge-of-malacol.jpg",
+      "scryfallId": "ca4c429a-ca40-4656-aea5-86eb450e47b7"
+    },
+    {
+      "id": "eloren-wilds",
+      "name": "Eloren Wilds",
+      "kind": "plane",
+      "image": "images/eloren-wilds.jpg",
+      "scryfallId": "bec61f7a-cf02-4150-aff9-9465fa14c779"
+    },
+    {
+      "id": "feeding-grounds",
+      "name": "Feeding Grounds",
+      "kind": "plane",
+      "image": "images/feeding-grounds.jpg",
+      "scryfallId": "1dde33fa-f748-43c9-9ead-9461332e9e67"
+    },
+    {
+      "id": "fields-of-summer",
+      "name": "Fields of Summer",
+      "kind": "plane",
+      "image": "images/fields-of-summer.jpg",
+      "scryfallId": "b52a233b-cc51-4f3e-94d0-a4b75ecb248e"
+    },
+    {
+      "id": "furnace-layer",
+      "name": "Furnace Layer",
+      "kind": "plane",
+      "image": "images/furnace-layer.jpg",
+      "scryfallId": "d89133d1-06e7-4b8f-8f42-e0551fd93a5b"
+    },
+    {
+      "id": "gavony",
+      "name": "Gavony",
+      "kind": "plane",
+      "image": "images/gavony.jpg",
+      "scryfallId": "99ee3cd9-321e-4dfa-a144-65854d914d84"
+    },
+    {
+      "id": "glen-elendra",
+      "name": "Glen Elendra",
+      "kind": "plane",
+      "image": "images/glen-elendra.jpg",
+      "scryfallId": "fdaaef56-0c95-404a-8de5-e8f21e0282d3"
+    },
+    {
+      "id": "glimmervoid-basin",
+      "name": "Glimmervoid Basin",
+      "kind": "plane",
+      "image": "images/glimmervoid-basin.jpg",
+      "scryfallId": "56a1afab-782c-4f31-96f5-17b676852fea"
+    },
+    {
+      "id": "goldmeadow",
+      "name": "Goldmeadow",
+      "kind": "plane",
+      "image": "images/goldmeadow.jpg",
+      "scryfallId": "830c7c81-335e-4f0b-81b9-209732408093"
+    },
+    {
+      "id": "grand-ossuary",
+      "name": "Grand Ossuary",
+      "kind": "plane",
+      "image": "images/grand-ossuary.jpg",
+      "scryfallId": "3dfccef2-4d55-423f-8375-4e349bbf615e"
+    },
+    {
+      "id": "grixis",
+      "name": "Grixis",
+      "kind": "plane",
+      "image": "images/grixis.jpg",
+      "scryfallId": "ecbe3339-2cd1-45e2-bac1-8ea995238c30"
+    },
+    {
+      "id": "grove-of-the-dreampods",
+      "name": "Grove of the Dreampods",
+      "kind": "plane",
+      "image": "images/grove-of-the-dreampods.jpg",
+      "scryfallId": "7e1e76f3-4a95-4bb1-bc21-22614b070711"
+    },
+    {
+      "id": "hedron-fields-of-agadeem",
+      "name": "Hedron Fields of Agadeem",
+      "kind": "plane",
+      "image": "images/hedron-fields-of-agadeem.jpg",
+      "scryfallId": "5d87893f-36e0-4621-a139-fedbc74ed4c5"
+    },
+    {
+      "id": "horizon-boughs",
+      "name": "Horizon Boughs",
+      "kind": "plane",
+      "image": "images/horizon-boughs.jpg",
+      "scryfallId": "61471ab4-749a-40e4-b06b-153edec80daa"
+    },
+    {
+      "id": "immersturm",
+      "name": "Immersturm",
+      "kind": "plane",
+      "image": "images/immersturm.jpg",
+      "scryfallId": "d44a959c-7a04-4342-8827-882349f786fc"
+    },
+    {
+      "id": "interplanar-tunnel",
+      "name": "Interplanar Tunnel",
+      "kind": "phenomenon",
+      "image": "images/interplanar-tunnel.jpg",
+      "scryfallId": "56e4874c-9d3d-4a1c-a027-186a33ce0da7",
+      "behaviours": [
+        {
+          "type": "phenomenonPickToTop",
+          "reveal": 5
+        }
+      ]
+    },
+    {
+      "id": "isle-of-vesuva",
+      "name": "Isle of Vesuva",
+      "kind": "plane",
+      "image": "images/isle-of-vesuva.jpg",
+      "scryfallId": "51bbbfd8-795f-4223-86f3-b3b3111d38c3"
+    },
+    {
+      "id": "izzet-steam-maze",
+      "name": "Izzet Steam Maze",
+      "kind": "plane",
+      "image": "images/izzet-steam-maze.jpg",
+      "scryfallId": "d01d1b4f-5ac5-40b0-b4ad-34ac70aeb488"
+    },
+    {
+      "id": "jund",
+      "name": "Jund",
+      "kind": "plane",
+      "image": "images/jund.jpg",
+      "scryfallId": "dc91f536-b3e5-48d2-a306-003e1bdfe8ba"
+    },
+    {
+      "id": "kessig",
+      "name": "Kessig",
+      "kind": "plane",
+      "image": "images/kessig.jpg",
+      "scryfallId": "5271d8fd-3657-45a3-8147-00cc1d19425f"
+    },
+    {
+      "id": "kharasha-foothills",
+      "name": "Kharasha Foothills",
+      "kind": "plane",
+      "image": "images/kharasha-foothills.jpg",
+      "scryfallId": "0f05d1ae-d70b-474c-93fc-a5d2e3ac6b64"
+    },
+    {
+      "id": "kilnspire-district",
+      "name": "Kilnspire District",
+      "kind": "plane",
+      "image": "images/kilnspire-district.jpg",
+      "scryfallId": "93f386a5-08ce-4f76-944f-f38620a41027",
+      "counterName": "charge",
+      "behaviours": [
+        {
+          "type": "counterOnEnter",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "krosa",
+      "name": "Krosa",
+      "kind": "plane",
+      "image": "images/krosa.jpg",
+      "scryfallId": "95d5c842-5768-49f8-8711-fdb7850b480d"
+    },
+    {
+      "id": "lair-of-the-ashen-idol",
+      "name": "Lair of the Ashen Idol",
+      "kind": "plane",
+      "image": "images/lair-of-the-ashen-idol.jpg",
+      "scryfallId": "b6078774-f681-46dd-a68e-1cefa8261d16"
+    },
+    {
+      "id": "lethe-lake",
+      "name": "Lethe Lake",
+      "kind": "plane",
+      "image": "images/lethe-lake.jpg",
+      "scryfallId": "7a049235-2fda-48a7-b46e-d150a4893397"
+    },
+    {
+      "id": "llanowar",
+      "name": "Llanowar",
+      "kind": "plane",
+      "image": "images/llanowar.jpg",
+      "scryfallId": "00832a47-dec8-411e-9708-b3ebbd3a2dfc"
+    },
+    {
+      "id": "minamo",
+      "name": "Minamo",
+      "kind": "plane",
+      "image": "images/minamo.jpg",
+      "scryfallId": "9c155a59-afee-4821-9715-10dafb9f9d9a"
+    },
+    {
+      "id": "mirrored-depths",
+      "name": "Mirrored Depths",
+      "kind": "plane",
+      "image": "images/mirrored-depths.jpg",
+      "scryfallId": "d7a2b02e-3ff2-4c71-9022-b08472f53664"
+    },
+    {
+      "id": "morphic-tide",
+      "name": "Morphic Tide",
+      "kind": "phenomenon",
+      "image": "images/morphic-tide.jpg",
+      "scryfallId": "54327aa2-319d-4430-a266-03cadeed6146"
+    },
+    {
+      "id": "mount-keralia",
+      "name": "Mount Keralia",
+      "kind": "plane",
+      "image": "images/mount-keralia.jpg",
+      "scryfallId": "a4d3edeb-4a78-4de3-a167-4565c494ba23",
+      "counterName": "pressure",
+      "behaviours": [
+        {
+          "type": "onLeaveReminder",
+          "message": "{card} deals {counters} damage to each creature and each planeswalker"
+        }
+      ]
+    },
+    {
+      "id": "murasa",
+      "name": "Murasa",
+      "kind": "plane",
+      "image": "images/murasa.jpg",
+      "scryfallId": "46daa243-7c4e-4b0c-8ec2-e70cba8e72c3"
+    },
+    {
+      "id": "mutual-epiphany",
+      "name": "Mutual Epiphany",
+      "kind": "phenomenon",
+      "image": "images/mutual-epiphany.jpg",
+      "scryfallId": "3205818c-c7a9-4b70-a403-854c2ad9456d"
+    },
+    {
+      "id": "naar-isle",
+      "name": "Naar Isle",
+      "kind": "plane",
+      "image": "images/naar-isle.jpg",
+      "scryfallId": "f63b82f9-ebc4-465c-b25e-5ee710525143",
+      "counterName": "flame",
+      "behaviours": [
+        {
+          "type": "counterOnUpkeep",
+          "amount": 1,
+          "message": "{card} deals {counters} damage to {player}"
+        },
+        {
+          "type": "onLeaveReset",
+          "enabled": "setting:naarReset"
+        }
+      ]
+    },
+    {
+      "id": "naya",
+      "name": "Naya",
+      "kind": "plane",
+      "image": "images/naya.jpg",
+      "scryfallId": "15611e29-6f96-4c5c-a919-c8fe590581b0"
+    },
+    {
+      "id": "nephalia",
+      "name": "Nephalia",
+      "kind": "plane",
+      "image": "images/nephalia.jpg",
+      "scryfallId": "9f4b51ac-3e56-494f-aad7-ff5b0c3ed6ed"
+    },
+    {
+      "id": "norn-s-dominion",
+      "name": "Norn's Dominion",
+      "kind": "plane",
+      "image": "images/norn-s-dominion.jpg",
+      "scryfallId": "20d23638-74fb-481d-a3c4-d7f5fd666211"
+    },
+    {
+      "id": "onakke-catacomb",
+      "name": "Onakke Catacomb",
+      "kind": "plane",
+      "image": "images/onakke-catacomb.jpg",
+      "scryfallId": "2eef332f-d47f-4bc3-b39d-572dce4997b2"
+    },
+    {
+      "id": "orochi-colony",
+      "name": "Orochi Colony",
+      "kind": "plane",
+      "image": "images/orochi-colony.jpg",
+      "scryfallId": "f9fc5e0d-e605-468b-98da-34101087b8c4"
+    },
+    {
+      "id": "orzhova",
+      "name": "Orzhova",
+      "kind": "plane",
+      "image": "images/orzhova.jpg",
+      "scryfallId": "be92be0a-e10d-478b-bc09-9cd09bfb269e"
+    },
+    {
+      "id": "otaria",
+      "name": "Otaria",
+      "kind": "plane",
+      "image": "images/otaria.jpg",
+      "scryfallId": "35add85f-a70a-497d-9a11-593325a1a4ef"
+    },
+    {
+      "id": "panopticon",
+      "name": "Panopticon",
+      "kind": "plane",
+      "image": "images/panopticon.jpg",
+      "scryfallId": "74242a9e-4add-4140-847e-a296e46e6f94"
+    },
+    {
+      "id": "planewide-disaster",
+      "name": "Planewide Disaster",
+      "kind": "phenomenon",
+      "image": "images/planewide-disaster.jpg",
+      "scryfallId": "10fc16b9-3913-400f-bd27-02fcd5c28147"
+    },
+    {
+      "id": "pools-of-becoming",
+      "name": "Pools of Becoming",
+      "kind": "plane",
+      "image": "images/pools-of-becoming.jpg",
+      "scryfallId": "559007a6-c515-413a-8d3c-8ce1df0742ff",
+      "behaviours": [
+        {
+          "type": "chaosRevealResolve",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "prahv",
+      "name": "Prahv",
+      "kind": "plane",
+      "image": "images/prahv.jpg",
+      "scryfallId": "86ff49dd-9845-459e-baaf-f65126ccb648"
+    },
+    {
+      "id": "quicksilver-sea",
+      "name": "Quicksilver Sea",
+      "kind": "plane",
+      "image": "images/quicksilver-sea.jpg",
+      "scryfallId": "072c1a59-dbdc-469c-9743-e083e52b0b6d"
+    },
+    {
+      "id": "raven-s-run",
+      "name": "Raven's Run",
+      "kind": "plane",
+      "image": "images/raven-s-run.jpg",
+      "scryfallId": "de770524-9afc-4971-842a-6ee0b81176fb"
+    },
+    {
+      "id": "reality-shaping",
+      "name": "Reality Shaping",
+      "kind": "phenomenon",
+      "image": "images/reality-shaping.jpg",
+      "scryfallId": "211014b3-ad13-41b3-bfb6-b907108769fd"
+    },
+    {
+      "id": "sanctum-of-serra",
+      "name": "Sanctum of Serra",
+      "kind": "plane",
+      "image": "images/sanctum-of-serra.jpg",
+      "scryfallId": "4c20e1cd-c541-4b44-8e20-adaa45a989a2"
+    },
+    {
+      "id": "sea-of-sand",
+      "name": "Sea of Sand",
+      "kind": "plane",
+      "image": "images/sea-of-sand.jpg",
+      "scryfallId": "0693024b-7eed-4aa5-a890-66c947db6b73"
+    },
+    {
+      "id": "selesnya-loft-gardens",
+      "name": "Selesnya Loft Gardens",
+      "kind": "plane",
+      "image": "images/selesnya-loft-gardens.jpg",
+      "scryfallId": "94be33ca-0615-424a-9c4d-0fc91606af40"
+    },
+    {
+      "id": "shiv",
+      "name": "Shiv",
+      "kind": "plane",
+      "image": "images/shiv.jpg",
+      "scryfallId": "8ce18193-76d6-4357-80e3-67ab453f47ac"
+    },
+    {
+      "id": "skybreen",
+      "name": "Skybreen",
+      "kind": "plane",
+      "image": "images/skybreen.jpg",
+      "scryfallId": "24ad1b98-17ef-4c58-a947-384ef39f1193"
+    },
+    {
+      "id": "sokenzan",
+      "name": "Sokenzan",
+      "kind": "plane",
+      "image": "images/sokenzan.jpg",
+      "scryfallId": "fd5cb6c4-2ad7-47db-848b-8f6f157f3529"
+    },
+    {
+      "id": "spatial-merging",
+      "name": "Spatial Merging",
+      "kind": "phenomenon",
+      "image": "images/spatial-merging.jpg",
+      "scryfallId": "de44957b-3dcb-45db-a6a7-b5c6e64b582a",
+      "behaviours": [
+        {
+          "type": "phenomenonMergePlanes"
+        }
+      ]
+    },
+    {
+      "id": "stairs-to-infinity",
+      "name": "Stairs to Infinity",
+      "kind": "plane",
+      "image": "images/stairs-to-infinity.jpg",
+      "scryfallId": "eceba6df-8821-499b-b3c2-4d54c6eab257",
+      "behaviours": [
+        {
+          "type": "chaosScryTop",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "stensia",
+      "name": "Stensia",
+      "kind": "plane",
+      "image": "images/stensia.jpg",
+      "scryfallId": "52906665-4acb-47d4-a443-b337503060d2"
+    },
+    {
+      "id": "stronghold-furnace",
+      "name": "Stronghold Furnace",
+      "kind": "plane",
+      "image": "images/stronghold-furnace.jpg",
+      "scryfallId": "d5b7baf7-3d9a-4acf-8985-126cbee14248"
+    },
+    {
+      "id": "takenuma",
+      "name": "Takenuma",
+      "kind": "plane",
+      "image": "images/takenuma.jpg",
+      "scryfallId": "0dadba2e-1d9a-4f04-b9d5-a3edff017662"
+    },
+    {
+      "id": "talon-gates",
+      "name": "Talon Gates",
+      "kind": "plane",
+      "image": "images/talon-gates.jpg",
+      "scryfallId": "09feed09-96de-4208-b6b9-cac0ec150e70"
+    },
+    {
+      "id": "tazeem",
+      "name": "Tazeem",
+      "kind": "plane",
+      "image": "images/tazeem.jpg",
+      "scryfallId": "18c94ada-d864-4e94-9d95-e796ab0d0cff"
+    },
+    {
+      "id": "tember-city",
+      "name": "Tember City",
+      "kind": "plane",
+      "image": "images/tember-city.jpg",
+      "scryfallId": "ec65904f-c0dd-45ab-a85a-af4a6a631e11"
+    },
+    {
+      "id": "the-aether-flues",
+      "name": "The Aether Flues",
+      "kind": "plane",
+      "image": "images/the-aether-flues.jpg",
+      "scryfallId": "3d8c9d69-be51-4ad4-9c2a-0ec1952e4f72"
+    },
+    {
+      "id": "the-dark-barony",
+      "name": "The Dark Barony",
+      "kind": "plane",
+      "image": "images/the-dark-barony.jpg",
+      "scryfallId": "0b8a0cad-92df-45a1-a3cc-561be2f06778"
+    },
+    {
+      "id": "the-eon-fog",
+      "name": "The Eon Fog",
+      "kind": "plane",
+      "image": "images/the-eon-fog.jpg",
+      "scryfallId": "501268b6-878b-4725-be1f-a64c90f79b87"
+    },
+    {
+      "id": "the-fourth-sphere",
+      "name": "The Fourth Sphere",
+      "kind": "plane",
+      "image": "images/the-fourth-sphere.jpg",
+      "scryfallId": "decef464-d1d3-4459-a1c4-fbad684d5d02"
+    },
+    {
+      "id": "the-great-forest",
+      "name": "The Great Forest",
+      "kind": "plane",
+      "image": "images/the-great-forest.jpg",
+      "scryfallId": "8c08ca87-a485-4e4e-8f19-0da6a351142e"
+    },
+    {
+      "id": "the-hippodrome",
+      "name": "The Hippodrome",
+      "kind": "plane",
+      "image": "images/the-hippodrome.jpg",
+      "scryfallId": "4ba7ce8f-e11d-4e06-8cb6-668de2a43a4e"
+    },
+    {
+      "id": "the-maelstrom",
+      "name": "The Maelstrom",
+      "kind": "plane",
+      "image": "images/the-maelstrom.jpg",
+      "scryfallId": "6223caca-e993-4834-a673-3eee65b8afe1"
+    },
+    {
+      "id": "the-zephyr-maze",
+      "name": "The Zephyr Maze",
+      "kind": "plane",
+      "image": "images/the-zephyr-maze.jpg",
+      "scryfallId": "4c9dc306-92e9-46e1-a67c-d4f2a65ce339"
+    },
+    {
+      "id": "time-distortion",
+      "name": "Time Distortion",
+      "kind": "phenomenon",
+      "image": "images/time-distortion.jpg",
+      "scryfallId": "ba38fb01-ea16-4a2d-964a-41f7b4d74024"
+    },
+    {
+      "id": "trail-of-the-mage-rings",
+      "name": "Trail of the Mage-Rings",
+      "kind": "plane",
+      "image": "images/trail-of-the-mage-rings.jpg",
+      "scryfallId": "f5f307bf-80ac-46cb-9003-3e70a0703e71"
+    },
+    {
+      "id": "truga-jungle",
+      "name": "Truga Jungle",
+      "kind": "plane",
+      "image": "images/truga-jungle.jpg",
+      "scryfallId": "93f94fb5-abf6-46f8-860c-e93446b8236a"
+    },
+    {
+      "id": "turri-island",
+      "name": "Turri Island",
+      "kind": "plane",
+      "image": "images/turri-island.jpg",
+      "scryfallId": "d212c626-3557-465a-bc1f-65faf3811755"
+    },
+    {
+      "id": "undercity-reaches",
+      "name": "Undercity Reaches",
+      "kind": "plane",
+      "image": "images/undercity-reaches.jpg",
+      "scryfallId": "6a1b27bc-bb7e-47e1-add5-a9d3e1bfda8b"
+    },
+    {
+      "id": "velis-vel",
+      "name": "Velis Vel",
+      "kind": "plane",
+      "image": "images/velis-vel.jpg",
+      "scryfallId": "621a8224-7ea2-4ca4-be74-e460d05ad12b"
+    },
+    {
+      "id": "windriddle-palaces",
+      "name": "Windriddle Palaces",
+      "kind": "plane",
+      "image": "images/windriddle-palaces.jpg",
+      "scryfallId": "27f3c16a-34f9-497d-835c-5942e395ded8"
+    }
+  ]
+}

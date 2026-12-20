@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\EternitiesMap.Packs\EternitiesMap.Packs.csproj" />
     <ProjectReference Include="..\..\src\EternitiesMap.Core\EternitiesMap.Core.csproj" />
+    <ProjectReference Include="..\..\tools\PackConverter\PackConverter.csproj" />
   </ItemGroup>
 
 </Project>

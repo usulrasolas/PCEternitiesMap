@@ -1,0 +1,191 @@
+{
+  "formatVersion": 1,
+  "id": "moc",
+  "name": "March of the Machine Commander",
+  "description": "Official set",
+  "defaultEnabled": true,
+  "cards": [
+    {
+      "id": "the-caldaia",
+      "name": "The Caldaia",
+      "kind": "plane",
+      "image": "images/the-caldaia.png",
+      "scryfallId": "de4c566d-85ef-49af-a5cb-bcfa4aaba245"
+    },
+    {
+      "id": "enigma-ridges",
+      "name": "Enigma Ridges",
+      "kind": "plane",
+      "image": "images/enigma-ridges.png",
+      "scryfallId": "a4400c14-2aed-4018-a3fb-7de2b0456c07"
+    },
+    {
+      "id": "esper",
+      "name": "Esper",
+      "kind": "plane",
+      "image": "images/esper.png",
+      "scryfallId": "ffdf27d3-80b4-4aa1-b943-d247e502d32c"
+    },
+    {
+      "id": "the-fertile-lands-of-saulvinia",
+      "name": "The Fertile Lands of Saulvinia",
+      "kind": "plane",
+      "image": "images/the-fertile-lands-of-saulvinia.png",
+      "scryfallId": "fe2e52fb-4633-46c1-a48a-cde89d709e07",
+      "behaviours": [
+        {
+          "type": "chaosRevealResolve",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "ghirapur",
+      "name": "Ghirapur",
+      "kind": "plane",
+      "image": "images/ghirapur.png",
+      "scryfallId": "0c8456bd-d290-43af-b2b9-06823bab65a2"
+    },
+    {
+      "id": "the-golden-city-of-orazca",
+      "name": "The Golden City of Orazca",
+      "kind": "plane",
+      "image": "images/the-golden-city-of-orazca.png",
+      "scryfallId": "03a2c40d-6adb-4ad7-ba8e-3954d33f0e09"
+    },
+    {
+      "id": "the-great-aerie",
+      "name": "The Great Aerie",
+      "kind": "plane",
+      "image": "images/the-great-aerie.png",
+      "scryfallId": "4afe8c95-efeb-4f7d-834d-fa5b095c9a06"
+    },
+    {
+      "id": "inys-haen",
+      "name": "Inys Haen",
+      "kind": "plane",
+      "image": "images/inys-haen.png",
+      "scryfallId": "6a9b4ba6-12cb-488c-b9d5-245e094f72c3"
+    },
+    {
+      "id": "ketria",
+      "name": "Ketria",
+      "kind": "plane",
+      "image": "images/ketria.png",
+      "scryfallId": "8d63dc8a-101c-4b12-bf56-06a8a3cea64e"
+    },
+    {
+      "id": "littjara",
+      "name": "Littjara",
+      "kind": "plane",
+      "image": "images/littjara.png",
+      "scryfallId": "2a098e3b-00e7-48d5-bc0d-f153e7cc5dfd"
+    },
+    {
+      "id": "megaflora-jungle",
+      "name": "Megaflora Jungle",
+      "kind": "plane",
+      "image": "images/megaflora-jungle.png",
+      "scryfallId": "53f91325-e95a-4b68-9491-4249c2e940b4"
+    },
+    {
+      "id": "naktamun",
+      "name": "Naktamun",
+      "kind": "plane",
+      "image": "images/naktamun.png",
+      "scryfallId": "7ff092bb-e284-4397-a584-6a046145424b"
+    },
+    {
+      "id": "new-argive",
+      "name": "New Argive",
+      "kind": "plane",
+      "image": "images/new-argive.png",
+      "scryfallId": "e22ac94f-03a7-49ee-a059-fc123708962e"
+    },
+    {
+      "id": "norn-s-seedcore",
+      "name": "Norn's Seedcore",
+      "kind": "plane",
+      "image": "images/norn-s-seedcore.png",
+      "scryfallId": "1a4238ce-2a8f-404f-a893-9bb8b3f26835",
+      "status": "unsupported"
+    },
+    {
+      "id": "nyx",
+      "name": "Nyx",
+      "kind": "plane",
+      "image": "images/nyx.png",
+      "scryfallId": "d8da872d-55e0-4596-ba8e-f9ff7b2c0a86"
+    },
+    {
+      "id": "paliano",
+      "name": "Paliano",
+      "kind": "plane",
+      "image": "images/paliano.png",
+      "scryfallId": "fe509cef-83e5-48d9-a9ec-e187ab65b5e0"
+    },
+    {
+      "id": "the-pit",
+      "name": "The Pit",
+      "kind": "plane",
+      "image": "images/the-pit.png",
+      "scryfallId": "fd571dc7-b0b0-49a2-938a-d4336efe5e76"
+    },
+    {
+      "id": "riptide-island",
+      "name": "Riptide Island",
+      "kind": "plane",
+      "image": "images/riptide-island.png",
+      "scryfallId": "618dbae8-7e3f-47ba-8f02-292047e86a05"
+    },
+    {
+      "id": "strixhaven",
+      "name": "Strixhaven",
+      "kind": "plane",
+      "image": "images/strixhaven.png",
+      "scryfallId": "6a8a8752-6849-4abc-9acb-bafffe685e94"
+    },
+    {
+      "id": "ten-wizards-mountain",
+      "name": "Ten Wizards Mountain",
+      "kind": "plane",
+      "image": "images/ten-wizards-mountain.png",
+      "scryfallId": "d2603e7a-1b1b-4f71-81d9-7e84c766312d"
+    },
+    {
+      "id": "towashi",
+      "name": "Towashi",
+      "kind": "plane",
+      "image": "images/towashi.png",
+      "scryfallId": "6d37cf73-e128-4367-b030-313d987fda7a"
+    },
+    {
+      "id": "unyaro",
+      "name": "Unyaro",
+      "kind": "plane",
+      "image": "images/unyaro.png",
+      "scryfallId": "6ef8454d-1aac-4907-91cf-535ea679042c"
+    },
+    {
+      "id": "valor-s-reach",
+      "name": "Valor's Reach",
+      "kind": "plane",
+      "image": "images/valor-s-reach.png",
+      "scryfallId": "450ed99e-7fb6-45d3-b043-27ff58fe8dbb"
+    },
+    {
+      "id": "the-western-cloud",
+      "name": "The Western Cloud",
+      "kind": "plane",
+      "image": "images/the-western-cloud.png",
+      "scryfallId": "4a0e558d-cfd7-4ecf-b951-50016e8cc569"
+    },
+    {
+      "id": "the-wilds",
+      "name": "The Wilds",
+      "kind": "plane",
+      "image": "images/the-wilds.png",
+      "scryfallId": "1fccd76c-cce9-4ae3-84c1-000e54ca4734"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "id": "tarkir-me",
+  "name": "Multiverse Expansion: Tarkir",
+  "description": "Multiverse Expansion fan set",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "arashin",
+      "name": "Arashin",
+      "kind": "plane",
+      "image": "images/arashin.jpeg"
+    },
+    {
+      "id": "ayagor",
+      "name": "Ayagor",
+      "kind": "plane",
+      "image": "images/ayagor.jpeg"
+    },
+    {
+      "id": "cori-mountain-stronghold",
+      "name": "Cori Mountain Stronghold",
+      "kind": "plane",
+      "image": "images/cori-mountain-stronghold.jpeg"
+    },
+    {
+      "id": "marang-river-fortress",
+      "name": "Marang River Fortress",
+      "kind": "plane",
+      "image": "images/marang-river-fortress.jpeg"
+    },
+    {
+      "id": "screamreach",
+      "name": "Screamreach",
+      "kind": "plane",
+      "image": "images/screamreach.jpeg"
+    }
+  ]
+}

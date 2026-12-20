@@ -15,6 +15,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EternitiesMap.Packs", "src\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EternitiesMap.Packs.Tests", "tests\EternitiesMap.Packs.Tests\EternitiesMap.Packs.Tests.csproj", "{E08DACC4-F31D-4A8E-B088-932A548DF09C}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{07C2787E-EAC7-C090-1BA3-A61EC2A24D84}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PackConverter", "tools\PackConverter\PackConverter.csproj", "{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -73,6 +77,18 @@ Global
 		{E08DACC4-F31D-4A8E-B088-932A548DF09C}.Release|x64.Build.0 = Release|Any CPU
 		{E08DACC4-F31D-4A8E-B088-932A548DF09C}.Release|x86.ActiveCfg = Release|Any CPU
 		{E08DACC4-F31D-4A8E-B088-932A548DF09C}.Release|x86.Build.0 = Release|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Debug|x64.Build.0 = Debug|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Debug|x86.Build.0 = Debug|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Release|x64.ActiveCfg = Release|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Release|x64.Build.0 = Release|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Release|x86.ActiveCfg = Release|Any CPU
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -82,5 +98,6 @@ Global
 		{22FEBF12-EA9C-42D7-9E8C-FBDE6D5F4909} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{44B09967-AE47-452D-A88B-F0FDF3BD4610} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{E08DACC4-F31D-4A8E-B088-932A548DF09C} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{309DC37E-6AEC-4FD4-A5D0-B800C05A25DA} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,108 @@
+{
+  "formatVersion": 1,
+  "id": "ixalan",
+  "name": "Ixalan",
+  "description": "Fan set (mostly phenomena)",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "blessing-of-the-shapers",
+      "name": "Blessing of the Shapers",
+      "kind": "phenomenon",
+      "image": "images/blessing-of-the-shapers.jpg",
+      "behaviours": [
+        {
+          "type": "persistUntilPlaneswalk"
+        }
+      ]
+    },
+    {
+      "id": "bloodfast",
+      "name": "Bloodfast",
+      "kind": "phenomenon",
+      "image": "images/bloodfast.jpg",
+      "behaviours": [
+        {
+          "type": "persistUntilPlaneswalk"
+        }
+      ]
+    },
+    {
+      "id": "bloodstained-massacre",
+      "name": "Bloodstained Massacre",
+      "kind": "phenomenon",
+      "image": "images/bloodstained-massacre.jpg"
+    },
+    {
+      "id": "deeproot-tree",
+      "name": "Deeproot Tree",
+      "kind": "plane",
+      "image": "images/deeproot-tree.jpg"
+    },
+    {
+      "id": "dramatic-entrance",
+      "name": "Dramatic Entrance",
+      "kind": "phenomenon",
+      "image": "images/dramatic-entrance.jpg"
+    },
+    {
+      "id": "gates-of-orazca",
+      "name": "Gates of Orazca",
+      "kind": "phenomenon",
+      "image": "images/gates-of-orazca.jpg"
+    },
+    {
+      "id": "gold-laden-shipwreck",
+      "name": "Gold-Laden Shipwreck",
+      "kind": "phenomenon",
+      "image": "images/gold-laden-shipwreck.jpg"
+    },
+    {
+      "id": "mass-mutiny",
+      "name": "Mass Mutiny",
+      "kind": "phenomenon",
+      "image": "images/mass-mutiny.jpg"
+    },
+    {
+      "id": "orazca-the-golden-city",
+      "name": "Orazca, the Golden City",
+      "kind": "plane",
+      "image": "images/orazca-the-golden-city.jpg"
+    },
+    {
+      "id": "queen-s-bay",
+      "name": "Queen's Bay",
+      "kind": "plane",
+      "image": "images/queen-s-bay.jpg"
+    },
+    {
+      "id": "river-s-rebuke",
+      "name": "River's Rebuke",
+      "kind": "phenomenon",
+      "image": "images/river-s-rebuke.jpg"
+    },
+    {
+      "id": "savage-instinct",
+      "name": "Savage Instinct",
+      "kind": "phenomenon",
+      "image": "images/savage-instinct.jpg",
+      "behaviours": [
+        {
+          "type": "persistUntilPlaneswalk"
+        }
+      ]
+    },
+    {
+      "id": "the-stormwreck-sea",
+      "name": "The Stormwreck Sea",
+      "kind": "plane",
+      "image": "images/the-stormwreck-sea.jpg"
+    },
+    {
+      "id": "temple-of-the-birthing-sun",
+      "name": "Temple of the Birthing Sun",
+      "kind": "plane",
+      "image": "images/temple-of-the-birthing-sun.jpg"
+    }
+  ]
+}

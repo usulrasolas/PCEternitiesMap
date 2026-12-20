@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "id": "amonkhet-me",
+  "name": "Multiverse Expansion: Amonkhet",
+  "description": "Multiverse Expansion fan set",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "the-desert-lands",
+      "name": "The Desert Lands",
+      "kind": "plane",
+      "image": "images/the-desert-lands.jpg"
+    },
+    {
+      "id": "the-forgotten-district",
+      "name": "The Forgotten District",
+      "kind": "plane",
+      "image": "images/the-forgotten-district.jpg"
+    },
+    {
+      "id": "gauntlet-of-naktamun",
+      "name": "Gauntlet of Naktamun",
+      "kind": "plane",
+      "image": "images/gauntlet-of-naktamun.jpg"
+    },
+    {
+      "id": "the-luxa-river",
+      "name": "The Luxa River",
+      "kind": "plane",
+      "image": "images/the-luxa-river.jpg"
+    },
+    {
+      "id": "the-obelisk-path",
+      "name": "The Obelisk Path",
+      "kind": "plane",
+      "image": "images/the-obelisk-path.jpg"
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+{
+  "formatVersion": 1,
+  "id": "pc2017",
+  "name": "Planechase 2017",
+  "description": "Fan set",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "avacyn-s-tomb",
+      "name": "Avacyn's Tomb",
+      "kind": "plane",
+      "image": "images/avacyn-s-tomb.png"
+    },
+    {
+      "id": "baurin-s-forge",
+      "name": "Baurin's Forge",
+      "kind": "plane",
+      "image": "images/baurin-s-forge.png"
+    },
+    {
+      "id": "blood-cathedral-of-ni-ama",
+      "name": "Blood Cathedral of Ni'Ama",
+      "kind": "plane",
+      "image": "images/blood-cathedral-of-ni-ama.png"
+    },
+    {
+      "id": "brazen-metropolis",
+      "name": "Brazen Metropolis",
+      "kind": "plane",
+      "image": "images/brazen-metropolis.png"
+    },
+    {
+      "id": "breeding-grounds-of-skep",
+      "name": "Breeding Grounds of Skep",
+      "kind": "plane",
+      "image": "images/breeding-grounds-of-skep.png"
+    },
+    {
+      "id": "the-clan-tree",
+      "name": "The Clan Tree",
+      "kind": "plane",
+      "image": "images/the-clan-tree.png"
+    },
+    {
+      "id": "collective-assault",
+      "name": "Collective Assault",
+      "kind": "phenomenon",
+      "image": "images/collective-assault.png"
+    },
+    {
+      "id": "dark-bargain",
+      "name": "Dark Bargain",
+      "kind": "phenomenon",
+      "image": "images/dark-bargain.png"
+    },
+    {
+      "id": "the-dragon-tempests",
+      "name": "The Dragon Tempests",
+      "kind": "plane",
+      "image": "images/the-dragon-tempests.png"
+    },
+    {
+      "id": "esper",
+      "name": "Esper",
+      "kind": "plane",
+      "image": "images/esper.png"
+    },
+    {
+      "id": "evos-isle",
+      "name": "Evos Isle",
+      "kind": "plane",
+      "image": "images/evos-isle.png"
+    },
+    {
+      "id": "ghirapur",
+      "name": "Ghirapur",
+      "kind": "plane",
+      "image": "images/ghirapur.png"
+    },
+    {
+      "id": "hall-of-the-council",
+      "name": "Hall of the Council",
+      "kind": "plane",
+      "image": "images/hall-of-the-council.png"
+    },
+    {
+      "id": "infinite-possibilities",
+      "name": "Infinite Possibilities",
+      "kind": "phenomenon",
+      "image": "images/infinite-possibilities.png"
+    },
+    {
+      "id": "itsaso-warfront",
+      "name": "Itsaso Warfront",
+      "kind": "plane",
+      "image": "images/itsaso-warfront.png"
+    },
+    {
+      "id": "jukai",
+      "name": "Jukai",
+      "kind": "plane",
+      "image": "images/jukai.png"
+    },
+    {
+      "id": "karakyk-valley",
+      "name": "Karakyk Valley",
+      "kind": "plane",
+      "image": "images/karakyk-valley.png"
+    },
+    {
+      "id": "keral-keep",
+      "name": "Keral Keep",
+      "kind": "plane",
+      "image": "images/keral-keep.png"
+    },
+    {
+      "id": "markov-manor",
+      "name": "Markov Manor",
+      "kind": "plane",
+      "image": "images/markov-manor.png"
+    },
+    {
+      "id": "medev",
+      "name": "Medev",
+      "kind": "plane",
+      "image": "images/medev.png"
+    },
+    {
+      "id": "meletis",
+      "name": "Meletis",
+      "kind": "plane",
+      "image": "images/meletis.png"
+    },
+    {
+      "id": "naziir-jungle",
+      "name": "Naziir Jungle",
+      "kind": "plane",
+      "image": "images/naziir-jungle.png"
+    },
+    {
+      "id": "nyx",
+      "name": "Nyx",
+      "kind": "plane",
+      "image": "images/nyx.png"
+    },
+    {
+      "id": "ondu",
+      "name": "Ondu",
+      "kind": "plane",
+      "image": "images/ondu.png"
+    },
+    {
+      "id": "planar-flooding",
+      "name": "Planar Flooding",
+      "kind": "phenomenon",
+      "image": "images/planar-flooding.png",
+      "behaviours": [
+        {
+          "type": "persistUntilPlaneswalk"
+        }
+      ]
+    },
+    {
+      "id": "planeswalkers-duel",
+      "name": "Planeswalkers' Duel",
+      "kind": "phenomenon",
+      "image": "images/planeswalkers-duel.png"
+    },
+    {
+      "id": "porcelain-shrine",
+      "name": "Porcelain Shrine",
+      "kind": "plane",
+      "image": "images/porcelain-shrine.png"
+    },
+    {
+      "id": "portal-to-the-blind-eternities",
+      "name": "Portal to the Blind Eternities",
+      "kind": "phenomenon",
+      "image": "images/portal-to-the-blind-eternities.png"
+    },
+    {
+      "id": "rix-maadi",
+      "name": "Rix Maadi",
+      "kind": "plane",
+      "image": "images/rix-maadi.png"
+    },
+    {
+      "id": "ruins-of-bala-ged",
+      "name": "Ruins of Bala Ged",
+      "kind": "plane",
+      "image": "images/ruins-of-bala-ged.png"
+    },
+    {
+      "id": "sage-s-rest",
+      "name": "Sage's Rest",
+      "kind": "plane",
+      "image": "images/sage-s-rest.png"
+    },
+    {
+      "id": "sanctum-of-the-ghost-council",
+      "name": "Sanctum of the Ghost Council",
+      "kind": "plane",
+      "image": "images/sanctum-of-the-ghost-council.png"
+    },
+    {
+      "id": "sengir-s-castle",
+      "name": "Sengir's Castle",
+      "kind": "plane",
+      "image": "images/sengir-s-castle.png"
+    },
+    {
+      "id": "stratopol",
+      "name": "Stratopol",
+      "kind": "plane",
+      "image": "images/stratopol.png"
+    },
+    {
+      "id": "terisiare",
+      "name": "Terisiare",
+      "kind": "plane",
+      "image": "images/terisiare.png"
+    },
+    {
+      "id": "through-the-nexus",
+      "name": "Through the Nexus",
+      "kind": "phenomenon",
+      "image": "images/through-the-nexus.png"
+    },
+    {
+      "id": "titan-s-landing",
+      "name": "Titan's Landing",
+      "kind": "phenomenon",
+      "image": "images/titan-s-landing.png",
+      "behaviours": [
+        {
+          "type": "persistUntilPlaneswalk"
+        }
+      ]
+    },
+    {
+      "id": "valley-of-pyramids",
+      "name": "Valley of Pyramids",
+      "kind": "plane",
+      "image": "images/valley-of-pyramids.png"
+    },
+    {
+      "id": "westvale-ritual-chamber",
+      "name": "Westvale Ritual Chamber",
+      "kind": "plane",
+      "image": "images/westvale-ritual-chamber.png"
+    },
+    {
+      "id": "yixlid-atonement-halls",
+      "name": "Yixlid Atonement Halls",
+      "kind": "plane",
+      "image": "images/yixlid-atonement-halls.png"
+    }
+  ]
+}
