@@ -89,9 +89,9 @@ public static partial class ManifestReader
         RawIfWrongType(e, "status", path + ".status", w), Items(e, "behaviours", w, ReadBehaviour, path + "."),
         BehavioursMalformed(e), index);
 
-    /// <summary>Present but not a list whose every entry is an object.</summary>
+    /// <summary>Present (not null) but not a list whose every entry is an object.</summary>
     private static bool BehavioursMalformed(JsonElement card) =>
-        card.TryGetProperty("behaviours", out var b)
+        Present(card, "behaviours", out var b)
         && (b.ValueKind != JsonValueKind.Array || b.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.Object));
 
     private static BehaviourEntry ReadBehaviour(JsonElement e, string path, List<string> w)
@@ -110,7 +110,7 @@ public static partial class ManifestReader
     private static IReadOnlyList<T> Items<T>(JsonElement parent, string name, List<string> w,
         Func<JsonElement, string, int, List<string>, T> read, string prefix = "")
     {
-        if (!parent.TryGetProperty(name, out var arr)) return [];
+        if (!Present(parent, name, out var arr)) return [];
         if (arr.ValueKind != JsonValueKind.Array)
         {
             w.Add($"{prefix}{name}: expected a list");
@@ -135,18 +135,22 @@ public static partial class ManifestReader
     private static IReadOnlyList<T> Items<T>(JsonElement parent, string name, List<string> w, Func<JsonElement, string, T> read) =>
         Items(parent, name, w, (e, p, _, _) => read(e, p));
 
+    /// <summary>The property exists and is not JSON null (an explicit null means "absent").</summary>
+    private static bool Present(JsonElement e, string name, out JsonElement v) =>
+        e.TryGetProperty(name, out v) && v.ValueKind != JsonValueKind.Null;
+
     private static string? Str(JsonElement e, string name, string path, List<string> w)
     {
-        if (!e.TryGetProperty(name, out var v)) return null;
+        if (!Present(e, name, out var v)) return null;
         if (v.ValueKind == JsonValueKind.String) return v.GetString();
         w.Add(path + ": expected text");
         return null;
     }
 
-    /// <summary>Text as-is; any other JSON value comes back as its raw text so the loader rejects it visibly.</summary>
+    /// <summary>Text as-is; null is absent; any other JSON value comes back as its raw text so the loader rejects it visibly.</summary>
     private static string? RawIfWrongType(JsonElement e, string name, string path, List<string> w)
     {
-        if (!e.TryGetProperty(name, out var v)) return null;
+        if (!Present(e, name, out var v)) return null;
         if (v.ValueKind == JsonValueKind.String) return v.GetString();
         w.Add(path + ": expected text");
         return v.GetRawText();

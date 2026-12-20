@@ -214,13 +214,28 @@ public class ManifestReaderTests
     [Theory]
     [InlineData("5", "5")]
     [InlineData("true", "true")]
-    [InlineData("null", "null")]
     [InlineData("[\"o\"]", "[\"o\"]")]
+    [InlineData("{}", "{}")]
     public void Read_WrongTypedRequiresOption_KeepsRawMarker(string json, string marker)
     {
         var r = ManifestReader.Read(OneCard("\"kind\": \"plane\", \"image\": \"i.jpg\", \"requiresOption\": " + json));
         Assert.Equal(marker, r.Manifest!.Cards[0].RequiresOption);
         Assert.Contains("cards[0].requiresOption: expected text", r.Warnings);
+    }
+
+    [Fact]
+    public void Read_NullOptionalFields_AreAbsent_NoWarnings()
+    {
+        var r = ManifestReader.Read(OneCard("\"kind\": \"plane\", \"image\": \"i.jpg\", \"requiresOption\": null, \"status\": null, "
+            + "\"scryfallId\": null, \"counterName\": null, \"behaviours\": null"));
+        var c = r.Manifest!.Cards[0];
+        Assert.Null(c.RequiresOption);
+        Assert.Null(c.Status);
+        Assert.Null(c.ScryfallId);
+        Assert.Null(c.CounterName);
+        Assert.Empty(c.Behaviours);
+        Assert.False(c.BehavioursMalformed);
+        Assert.Empty(r.Warnings);
     }
 
     [Theory]
@@ -229,7 +244,7 @@ public class ManifestReaderTests
     [InlineData(", \"behaviours\": [ { \"type\": \"t\" } ]", false)]
     [InlineData(", \"behaviours\": { \"type\": \"t\" }", true)]
     [InlineData(", \"behaviours\": \"t\"", true)]
-    [InlineData(", \"behaviours\": null", true)]
+    [InlineData(", \"behaviours\": null", false)]
     [InlineData(", \"behaviours\": [ { \"type\": \"t\" }, 4 ]", true)]
     public void Read_Behaviours_MalformedFlag(string extra, bool malformed)
     {

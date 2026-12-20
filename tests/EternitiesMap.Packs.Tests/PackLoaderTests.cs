@@ -266,13 +266,26 @@ public class PackLoaderTests
     [Theory]
     [InlineData("5")]
     [InlineData("false")]
-    [InlineData("null")]
+    [InlineData("[\"o\"]")]
     public void Card_WrongTypedRequiresOption_SkippedNotUngated(string value)
     {
         var p = LoadOne(Pack(Card("x", ", \"requiresOption\": " + value),
             ", \"options\": [ { \"id\": \"o\", \"label\": \"O\", \"default\": true } ]"), "a.jpg");
         Assert.Empty(p.Cards);
         Assert.Equal($"p/x: requires unknown option \"{value}\"", Assert.Single(p.Warnings));
+    }
+
+    [Fact]
+    public void Card_NullRequiresOptionAndStatus_LoadUngated_NoWarning()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"requiresOption\": null, \"status\": null, \"counterName\": null, \"behaviours\": null")
+                + ", { \"id\": \"y\", \"name\": \"Y\", \"kind\": \"plane\", \"image\": null, \"scryfallId\": \"abc\" }",
+            ", \"description\": null, \"options\": [ { \"id\": \"o\", \"label\": \"O\", \"default\": false } ]"), "a.jpg");
+        Assert.Equal(["p:x", "p:y"], p.Cards.Select(c => c.Id));
+        Assert.Empty(p.RequiredOptionByCardId);
+        Assert.Empty(p.Warnings);
+        var game = new Game(p.Cards, new GameSettings(), new SystemRandom(1), Registry, new NoPackSettings());
+        Assert.True(game.Start().Ok);
     }
 
     [Theory]
