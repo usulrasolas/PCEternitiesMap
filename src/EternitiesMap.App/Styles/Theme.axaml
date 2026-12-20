@@ -9,9 +9,9 @@
   Gold.* edges and gold ink, Text.* text brushes, Button.* / Accent.* buttons, Card.* cells, Glow.* target and
   active highlights, Shadow.* drop shadows, Radius.*, Pad.*, Gap.*, Space.* spacing, Size.* sizes.
 
-  Contrast (WCAG, measured against the surface the text sits on; measured values are in the design guide): body text
-  Text.Primary on Glass.Panel is at least 12:1, Text.Secondary at least 8:1, Gold.Text at least 8.5:1,
-  Text.OnGold on the gold accent button at least 7.5:1; the void behind translucent glass never lowers these below 7:1.
+  Contrast (WCAG, glass composited over the brightest backdrop; docs/design-guide.md, checked by tools/contrast.py):
+  every body-text pair is at least 7:1 (AAA). Lowest: Text.Secondary on Glass.Card 7.4, Text.OnGold on the bottom of
+  Accent.Fill 7.6, Gold.Text on Glass.Card 8.1; Text.Primary on any glass at least 11.9. Change a colour, rerun the script.
   The size resources are defaults; BoardView overrides them from the window size (sizes proportional to
   height / 1080, card text proportional to the cell height) every time the layout changes.
 -->
