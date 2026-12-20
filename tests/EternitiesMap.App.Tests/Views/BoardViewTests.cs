@@ -44,6 +44,20 @@ public class BoardViewTests
         return (window, view);
     }
 
+    [AvaloniaFact]
+    public void ChaosButton_ShowsTheChaosSymbol_BesideItsLabel()
+    {
+        var (_, view) = Show(Board(Started()));
+        var chaos = Named<Button>(view, "ChaosButton");
+        var path = chaos.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        Assert.True(Application.Current!.TryFindResource("ChaosSymbol", out var symbol));
+        Assert.Same(symbol, path.Data);
+        Assert.True(path.Bounds.Width > 4 && path.Bounds.Height > 4, $"symbol bounds {path.Bounds}");
+        Assert.Contains(chaos.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Chaos");
+        Assert.True(path.Bounds.Right <= chaos.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Chaos").Bounds.Left + 0.1
+                    || path.TranslatePoint(default, chaos)!.Value.X < chaos.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Chaos").TranslatePoint(default, chaos)!.Value.X);
+    }
+
     private static Rect BoundsIn(Visual control, Visual root) =>
         new(control.TranslatePoint(default, root) ?? throw new InvalidOperationException("not in tree"), control.Bounds.Size);
 

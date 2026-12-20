@@ -64,7 +64,18 @@
           </Border>
           <Border Classes="explain">
             <Button Name="ChaosButton" Content="Chaos" Focusable="False" Command="{Binding ChaosCommand}"
-                    ToolTip.Tip="{Binding ChaosDisabledReason}" ToolTip.ShowOnDisabled="True" />
+                    ToolTip.Tip="{Binding ChaosDisabledReason}" ToolTip.ShowOnDisabled="True">
+              <Button.ContentTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Name="ChaosSymbolPath" Data="{DynamicResource ChaosSymbol}" Stretch="Uniform"
+                          Fill="{Binding $parent[Button].Foreground}" Height="{DynamicResource StatusFontSize}"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </Button.ContentTemplate>
+            </Button>
           </Border>
           <Border Classes="explain">
             <Button Name="UndoButton" Content="Undo" Focusable="False" Command="{Binding UndoCommand}"
