@@ -101,7 +101,7 @@ public class BoardViewTests
             }
 
         // One source of geometry: the cells are exactly where BoardLayout puts them.
-        var layout = BoardLayout.Compute(width, height, DiamondPanel.TopBarsHeight(height));
+        var layout = BoardLayout.Compute(width, height, DiamondPanel.TopBarsHeight(width, height));
         foreach (var card in cards)
         {
             var expected = layout.Cells.Single(c => c.Cell == ((CellViewModel)card.DataContext!).Coord);
@@ -137,7 +137,7 @@ public class BoardViewTests
         Assert.True(after.Width < before.Width && after.Height < before.Height, $"{before} -> {after}");
         var screen = new Rect(0, 0, 1280, 720);
         Assert.All(Cards(view), c => Assert.True(Inside(BoundsIn(c, window), screen)));
-        Assert.Equal(BoardLayout.Compute(1280, 720, DiamondPanel.TopBarsHeight(720)).CellWidth, after.Width, 0.5);
+        Assert.Equal(BoardLayout.Compute(1280, 720, DiamondPanel.TopBarsHeight(1280, 720)).CellWidth, after.Width, 0.5);
     }
 
     [AvaloniaFact]
@@ -159,7 +159,7 @@ public class BoardViewTests
         var (window, view) = Show(vm);
         var status = Named<TextBlock>(view, "StatusText");
         var cancel = Named<Button>(view, "StatusCancelButton");
-        Assert.Equal("Planeswalk or roll Chaos", status.Text);
+        Assert.Equal("Planeswalk or roll Chaos (tap a card to see it larger)", status.Text);
         Assert.False(cancel.IsEffectivelyVisible);
 
         vm.PlaneswalkCommand.Execute(null);
@@ -170,7 +170,26 @@ public class BoardViewTests
 
         Click(window, Centre(cancel, window));
         Assert.False(vm.IsChoosingWalkTarget);
-        Assert.Equal("Planeswalk or roll Chaos", status.Text);
+        Assert.Equal("Planeswalk or roll Chaos (tap a card to see it larger)", status.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1080, 1920, false)]
+    [InlineData(1080, 1920, true)]
+    [InlineData(1280, 720, true)]
+    public void Board_StatusLine_WrapsInsteadOfTrimming(double width, double height, bool tracker)
+    {
+        var vm = Board(Started(players: tracker ? ["Ann", "Bob"] : null));
+        var (window, view) = Show(vm, width, height);
+        var status = Named<TextBlock>(view, "StatusText");
+
+        var lines = status.TextLayout.TextLines;
+        Assert.All(lines, l => Assert.False(l.HasCollapsed, $"status trimmed: \"{status.Text}\" in {status.Bounds}, {lines.Count} lines, bar {BoundsIn((Visual)status.Parent!, window)}"));
+        Assert.True(lines.Sum(l => l.Length) >= vm.Status.Length, "text missing"); // the last line counts the end of paragraph
+        Assert.InRange(lines.Count, 1, 2);
+        Assert.True(status.Bounds.Height >= status.TextLayout.Height - Eps, $"{status.Bounds.Height} < {status.TextLayout.Height}: clipped");
+        var bar = BoundsIn(Named<TextBlock>(view, "StatusText").FindAncestorOfType<Border>()!, window);
+        Assert.True(Inside(BoundsIn(status, window), bar), $"status at {BoundsIn(status, window)} outside its bar {bar}");
     }
 
     [AvaloniaFact]

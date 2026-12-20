@@ -44,7 +44,7 @@ public class BoardViewModelTests
         Assert.Equal(["img:t:P0"], centre.Images);
         Assert.Single(board.Cells, c => c.IsActive);
         Assert.Equal(["P1", "P2", "P3", "P4"], Coord.Orthogonals.Select(c => Assert.Single(Cell(board, c).Cards).Name));
-        Assert.Equal("Planeswalk or roll Chaos", board.Status);
+        Assert.Equal("Planeswalk or roll Chaos (tap a card to see it larger)", board.Status);
         Assert.Null(board.Overlay);
         Assert.Null(board.Modal);
         Assert.Null(board.Tracker);
@@ -148,7 +148,7 @@ public class BoardViewModelTests
         Assert.Null(game.State.Pending);
         Assert.Equal(deck, game.State.Deck.Count);
         Assert.Contains("Undid: Chaos", ToastTexts(board));
-        Assert.Equal("Planeswalk or roll Chaos", board.Status);
+        Assert.Equal("Planeswalk or roll Chaos (tap a card to see it larger)", board.Status);
     }
 
     [Fact]
@@ -340,7 +340,7 @@ public class BoardViewModelTests
         tracker.NextTurnCommand.Execute(null);
         Assert.Equal("Bob", tracker.Players.Single(p => p.IsActive).Name);
         Assert.Contains("Bob's turn", ToastTexts(board));
-        Assert.Equal("Bob's turn — Planeswalk, roll Chaos, or Next turn", board.Status);
+        Assert.Equal("Bob's turn — Planeswalk, roll Chaos, or Next turn (tap a card to see it larger)", board.Status);
 
         tracker.ExtraTurnCommand.Execute("Bob");
         Assert.True(tracker.Players.Single(p => p.Name == "Bob").TakesNextTurn);

@@ -46,8 +46,13 @@ public sealed class DiamondPanel : Panel
     public static Coord GetCell(Control c) => c.GetValue(CellProperty);
     public static void SetCell(Control c, Coord value) => c.SetValue(CellProperty, value);
 
-    /// <summary>Height of the tracker strip + status line for a window this tall.</summary>
-    public static double TopBarsHeight(double windowHeight) => Math.Clamp(0.11 * windowHeight, 80, 200);
+    /// <summary>
+    /// Height of the tracker strip + status line for a window this size. In portrait the status line is narrow and
+    /// often wraps to its second line, so the bars get a little more (uncapped) height; the board is width-bound there.
+    /// </summary>
+    public static double TopBarsHeight(double windowWidth, double windowHeight) => windowWidth < windowHeight
+        ? Math.Max(80, 0.12 * windowHeight)
+        : Math.Clamp(0.11 * windowHeight, 80, 200);
 
     /// <summary>The geometry of the last layout pass; null before the first.</summary>
     public ScreenLayout? Layout { get; private set; }
@@ -84,7 +89,7 @@ public sealed class DiamondPanel : Panel
     {
         if (Layout is not null && size == _laidOutFor) return Layout;
         _laidOutFor = size;
-        Layout = BoardLayout.Compute(size.Width, size.Height, TopBarsHeight(size.Height));
+        Layout = BoardLayout.Compute(size.Width, size.Height, TopBarsHeight(size.Width, size.Height));
         LayoutChanged?.Invoke(Layout, size);
         return Layout;
     }

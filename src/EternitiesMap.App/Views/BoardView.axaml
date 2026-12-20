@@ -20,7 +20,7 @@
           <Button Name="StatusCancelButton" DockPanel.Dock="Right" Content="Cancel" Command="{Binding PlaneswalkCommand}"
                   IsVisible="{Binding IsChoosingWalkTarget}" VerticalAlignment="Center" />
           <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="{DynamicResource StatusFontSize}"
-                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                     VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
         </DockPanel>
       </Grid>
     </Border>

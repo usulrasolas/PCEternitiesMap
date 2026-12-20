@@ -23,14 +23,14 @@ public class StatusTextTests
     {
         var state = NewState(["Ann", "Bob"]);
         Assert.Null(state.Pending);
-        Assert.Equal("Ann's turn — Planeswalk, roll Chaos, or Next turn", StatusText.For(state));
+        Assert.Equal("Ann's turn — Planeswalk, roll Chaos, or Next turn (tap a card to see it larger)", StatusText.For(state));
     }
 
     [Fact]
     public void Idle_TrackerOff()
     {
         var state = NewState(null);
-        Assert.Equal("Planeswalk or roll Chaos", StatusText.For(state));
+        Assert.Equal("Planeswalk or roll Chaos (tap a card to see it larger)", StatusText.For(state));
     }
 
     [Fact]
