@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using EternitiesMap.App.Services;
 
 namespace EternitiesMap.App.Tests.Services;
@@ -19,6 +21,60 @@ public sealed class BitmapLoaderTests : IDisposable
         using var bitmap = new RenderTargetBitmap(new PixelSize(width, height));
         bitmap.Save(path, PngBitmapEncoderOptions.Default);
         return path;
+    }
+
+    private static readonly Color Marker = Color.FromRgb(255, 0, 0);
+
+    /// <summary>A white PNG with a red 10×10 marker in its top-left corner.</summary>
+    private string MarkedPng(int width, int height)
+    {
+        var path = Path.Combine(_dir, $"marked-{width}x{height}.png");
+        using var bitmap = new RenderTargetBitmap(new PixelSize(width, height));
+        using (var ctx = bitmap.CreateDrawingContext(true))
+        {
+            ctx.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
+            ctx.DrawRectangle(new SolidColorBrush(Marker), null, new Rect(0, 0, 10, 10));
+        }
+        bitmap.Save(path, PngBitmapEncoderOptions.Default);
+        return path;
+    }
+
+    private static Color PixelAt(Bitmap bitmap, int x, int y)
+    {
+        var size = bitmap.PixelSize;
+        var stride = size.Width * 4;
+        var bytes = new byte[stride * size.Height];
+        var handle = System.Runtime.InteropServices.GCHandle.Alloc(bytes, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try { bitmap.CopyPixels(new PixelRect(size), handle.AddrOfPinnedObject(), bytes.Length, stride); }
+        finally { handle.Free(); }
+        var i = y * stride + x * 4;
+        return Color.FromRgb(bytes[i + 2], bytes[i + 1], bytes[i]);
+    }
+
+    [AvaloniaFact]
+    public void BitmapLoader_PortraitImage_RotatedClockwiseToLandscape()
+    {
+        using var bitmap = BitmapLoader.Load(MarkedPng(60, 84), 1000);
+        Assert.Equal(new PixelSize(84, 60), bitmap.PixelSize);
+        Assert.Equal(Marker, PixelAt(bitmap, 84 - 5, 5));
+        Assert.Equal(Colors.White, PixelAt(bitmap, 5, 5));
+    }
+
+    [AvaloniaFact]
+    public void BitmapLoader_LandscapeImage_Unchanged()
+    {
+        using var bitmap = BitmapLoader.Load(MarkedPng(84, 60), 1000);
+        Assert.Equal(new PixelSize(84, 60), bitmap.PixelSize);
+        Assert.Equal(Marker, PixelAt(bitmap, 5, 5));
+        Assert.Equal(Colors.White, PixelAt(bitmap, 84 - 5, 5));
+    }
+
+    [AvaloniaFact]
+    public void BitmapLoader_LargePortraitImage_LongSideLimited()
+    {
+        using var bitmap = BitmapLoader.Load(Png(1080, 1490), 1000);
+        Assert.Equal(1000, bitmap.PixelSize.Width);
+        Assert.InRange(bitmap.PixelSize.Height, 724, 726);
     }
 
     [AvaloniaFact]

@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
@@ -11,14 +13,40 @@ public static class BitmapLoader
 
     private static readonly Uri CardBackUri = new("avares://EternitiesMap.App/Assets/card-back.jpg");
 
-    /// <summary>Decodes <paramref name="path"/>, scaled down to <paramref name="maxWidth"/> pixels wide when larger.</summary>
+    /// <summary>
+    /// Decodes <paramref name="path"/>, scaled down so its long side is at most <paramref name="maxWidth"/> pixels.
+    /// Portrait images (Scryfall stores Planechase cards rotated 90° counter-clockwise) are rotated 90° clockwise so
+    /// every caller gets an upright landscape bitmap; landscape images are returned as decoded.
+    /// </summary>
     public static Bitmap Load(string path, int maxWidth)
     {
-        var bitmap = new Bitmap(path);
-        if (bitmap.PixelSize.Width <= maxWidth) return bitmap;
-        bitmap.Dispose();
-        using var stream = File.OpenRead(path);
-        return Bitmap.DecodeToWidth(stream, maxWidth, BitmapInterpolationMode.HighQuality);
+        using var probe = new Bitmap(path);
+        var size = probe.PixelSize;
+        var portrait = size.Height > size.Width;
+        var longSide = Math.Max(size.Width, size.Height);
+        if (!portrait && longSide <= maxWidth) return new Bitmap(path);
+
+        Bitmap decoded;
+        if (longSide <= maxWidth) decoded = new Bitmap(path);
+        else
+        {
+            using var stream = File.OpenRead(path);
+            decoded = portrait
+                ? Bitmap.DecodeToHeight(stream, maxWidth, BitmapInterpolationMode.HighQuality)
+                : Bitmap.DecodeToWidth(stream, maxWidth, BitmapInterpolationMode.HighQuality);
+        }
+        if (!portrait) return decoded;
+        using (decoded) return RotateClockwise(decoded);
+    }
+
+    private static Bitmap RotateClockwise(Bitmap source)
+    {
+        var (w, h) = (source.PixelSize.Width, source.PixelSize.Height);
+        var target = new RenderTargetBitmap(new PixelSize(h, w));
+        using (var ctx = target.CreateDrawingContext(true))
+        using (ctx.PushTransform(new Matrix(0, 1, -1, 0, h, 0)))
+            ctx.DrawImage(source, new Rect(0, 0, w, h));
+        return target;
     }
 
     /// <summary>The card back shown (with the card's name drawn over it) for a card without a usable image.</summary>

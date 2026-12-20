@@ -17,6 +17,7 @@ using EternitiesMap.Core.Geometry;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Core.State;
 using EternitiesMap.Packs;
+using EternitiesMap.Packs.Images;
 
 namespace EternitiesMap.App.Tests.Screenshots;
 
@@ -48,13 +49,13 @@ public sealed class ScreenshotTests
         public MainWindow Window { get; }
         public StartMenuViewModel Menu { get; }
 
-        public Stack()
+        public Stack(Func<string, string>? remapImagePath = null)
         {
             Directory.CreateDirectory(_userDir);
             Services = AppServices.Load(Path.Combine(Root, "packs"), _userDir, new StartMenuFixture.FakeStore());
             var cardBack = BitmapLoader.CardBack();
             Main = new MainWindowViewModel(new FakeClock(), new StartMenuFixture.FakeLinks(),
-                (catalog, _) => new ImageCache(catalog, path => BitmapLoader.Load(path, BitmapLoader.MaxCardWidth), cardBack,
+                (catalog, _) => new ImageCache(catalog, path => BitmapLoader.Load(remapImagePath?.Invoke(path) ?? path, BitmapLoader.MaxCardWidth), cardBack,
                     message => Logger.TryGet(LogEventLevel.Warning, "Images")?.Log(null, message)));
             Window = new MainWindow { DataContext = Main };
             Menu = new StartMenuViewModel(Services, new StartMenuFixture.FakeLinks(), Main.ShowGame, _userDir, new SystemRandom(7));
@@ -210,5 +211,47 @@ public sealed class ScreenshotTests
         s.Board.CellCommand.Execute(target);
         Assert.NotNull(s.Board.Modal);
         Capture(s.Window, "board-modal", 1920, 1080);
+    }
+
+    /// <summary>
+    /// Scryfall stores Planechase cards portrait (rotated 90° counter-clockwise, title up the left edge). The centre
+    /// card's image is swapped for such a file; the loader must show it upright.
+    /// </summary>
+    [AvaloniaFact]
+    public void Board_ScryfallPortraitImage()
+    {
+        const string first = "pca:mount-keralia";
+        var dir = Path.Combine(Path.GetTempPath(), "emap-portrait-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var portrait = Path.Combine(dir, "scryfall-portrait.png");
+            WriteScryfallStylePortrait(portrait, 672, 936);
+            string? target = null;
+            using var s = new Stack(path => path == target ? portrait : path);
+            var card = DeckAssembler.Assemble(s.Services.Catalog, s.Services.Resolve()).Cards.Single(c => c.Id == first);
+            target = new LocalImageResolver(s.Services.Catalog).Resolve(card);
+            Assert.NotNull(target);
+            s.StartGame(first);
+            Capture(s.Window, "board-scryfall-rotated", 1920, 1080);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    /// <summary>A landscape card drawn the way Scryfall stores it: rotated 90° CCW, so "TITLE" runs up the left edge.</summary>
+    private static void WriteScryfallStylePortrait(string path, int w, int h)
+    {
+        using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(w, h));
+        using (var ctx = bitmap.CreateDrawingContext(true))
+        {
+            ctx.DrawRectangle(Avalonia.Media.Brushes.SteelBlue, null, new Rect(0, 0, w, h));
+            ctx.DrawRectangle(Avalonia.Media.Brushes.Gold, null, new Rect(0, 0, 90, h));
+            var text = new Avalonia.Media.FormattedText("TITLE  Mount Keralia", System.Globalization.CultureInfo.InvariantCulture,
+                Avalonia.Media.FlowDirection.LeftToRight, Avalonia.Media.Typeface.Default, 56, Avalonia.Media.Brushes.Black);
+            // Text reads bottom-to-top along the left edge (rotated 90° CCW).
+            using (ctx.PushTransform(new Matrix(0, -1, 1, 0, 15, h - 20)))
+                ctx.DrawText(text, new Point(0, 0));
+        }
+        bitmap.Save(path, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
     }
 }
