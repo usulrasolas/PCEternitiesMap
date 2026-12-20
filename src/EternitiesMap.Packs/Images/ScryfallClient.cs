@@ -10,7 +10,7 @@ public sealed record FetchResult(byte[]? Bytes, string? Error);
 /// <summary>Fetches a card image from Scryfall. Ids and URLs come from untrusted mods, so everything is validated.</summary>
 public sealed class ScryfallClient
 {
-    public const int MaxImageBytes = 5 * 1024 * 1024;
+    public const int MaxImageBytes = ImageBytes.MaxBytes;
     private const int MaxJsonBytes = 1024 * 1024;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
     private const string ImageHost = "cards.scryfall.io";
@@ -46,7 +46,7 @@ public sealed class ScryfallClient
 
             var img = await GetAsync(uri, ImageHost, "image/*", MaxImageBytes, ct);
             if (img.Error is not null) return Fail(img.Error);
-            return HasImageSignature(img.Bytes!) ? new FetchResult(img.Bytes, null) : Fail("not an image");
+            return ImageBytes.ExtensionFor(img.Bytes!) is not null ? new FetchResult(img.Bytes, null) : Fail("not an image");
         }
         // Caller cancellation propagates; our own 20 s timeout cancels a linked token and is reported as unreachable below.
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -119,8 +119,4 @@ public sealed class ScryfallClient
             && uris.TryGetProperty("large", out var large) && large.ValueKind == JsonValueKind.String
                 ? large.GetString() : null;
     }
-
-    private static bool HasImageSignature(byte[] b) =>
-        (b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF)
-        || (b.Length >= 4 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47);
 }

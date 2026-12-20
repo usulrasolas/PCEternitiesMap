@@ -4,4 +4,8 @@
     <ProjectReference Include="..\EternitiesMap.Core\EternitiesMap.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="EternitiesMap.Packs.Tests" />
+  </ItemGroup>
+
 </Project>
