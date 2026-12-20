@@ -21,7 +21,13 @@ public static partial class PackLoader
         var failures = new List<PackLoadFailure>();
         foreach (var folder in source.PackFolders())
         {
-            var json = source.ReadText(folder, "pack.json");
+            string? json;
+            try { json = source.ReadText(folder, "pack.json"); }
+            catch (IOException ex)
+            {
+                failures.Add(new PackLoadFailure(source.Name, folder, $"pack.json couldn't be read: {ex.Message}"));
+                continue;
+            }
             if (json is null)
             {
                 failures.Add(new PackLoadFailure(source.Name, folder, "pack.json not found"));
@@ -46,8 +52,10 @@ public static partial class PackLoader
         var options = new List<PackOption>();
         for (var i = 0; i < m.Options.Count; i++)
         {
-            if (m.Options[i].Id.Length == 0) warnings.Add($"{m.Id}: option #{i}: missing id");
-            else options.Add(m.Options[i]);
+            var o = m.Options[i];
+            if (o.Id.Length == 0) warnings.Add($"{m.Id}: option #{i}: missing id");
+            else if (options.Any(x => x.Id == o.Id)) warnings.Add($"{m.Id}: option \"{o.Id}\": duplicate id");
+            else options.Add(o);
         }
 
         var settings = new List<PackSettingDecl>();
@@ -55,6 +63,7 @@ public static partial class PackLoader
         {
             var s = m.Settings[i];
             if (s.Id.Length == 0) { warnings.Add($"{m.Id}: setting #{i}: missing id"); continue; }
+            if (settings.Any(x => x.Id == s.Id)) { warnings.Add($"{m.Id}: setting \"{s.Id}\": duplicate id"); continue; }
             var problem = SettingProblem(s);
             if (problem is not null) warnings.Add($"{m.Id}: setting \"{s.Id}\": {problem}");
             else settings.Add(s);

@@ -197,6 +197,22 @@ public class PackLoaderTests
     }
 
     [Fact]
+    public void Option_DuplicateId_SecondDropped()
+    {
+        var p = LoadOne(Pack(Card("x"), ", \"options\": [ { \"id\": \"o\", \"label\": \"A\" }, { \"id\": \"o\", \"label\": \"B\" } ]"), "a.jpg");
+        Assert.Contains("p: option \"o\": duplicate id", p.Warnings);
+        Assert.Equal("A", Assert.Single(p.Manifest.Options).Label);
+    }
+
+    [Fact]
+    public void Setting_DuplicateId_SecondDropped()
+    {
+        var p = LoadOne(Pack(Card("x"), ", \"settings\": [ { \"id\": \"s\", \"label\": \"A\", \"type\": \"bool\", \"default\": true }, { \"id\": \"s\", \"label\": \"B\", \"type\": \"bool\", \"default\": false } ]"), "a.jpg");
+        Assert.Contains("p: setting \"s\": duplicate id", p.Warnings);
+        Assert.Equal("A", Assert.Single(p.Manifest.Settings).Label);
+    }
+
+    [Fact]
     public void Load_ManifestWarnings_SurfacedWithPackPrefix()
     {
         var p = LoadOne(Pack(Card("x"), ", \"defaultEnabled\": \"yes\""), "a.jpg");

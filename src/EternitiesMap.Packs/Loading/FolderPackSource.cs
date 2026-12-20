@@ -21,24 +21,29 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
         catch (UnauthorizedAccessException) { return []; }
     }
 
+    /// <summary>Null when missing; throws <see cref="IOException"/> when the file exists but cannot be read.</summary>
     public string? ReadText(string folder, string relativePath)
     {
         var path = FullPath(folder, relativePath);
-        try { return path is not null && File.Exists(path) ? File.ReadAllText(path) : null; }
-        catch (IOException) { return null; }
-        catch (UnauthorizedAccessException) { return null; }
+        if (path is null || !File.Exists(path)) return null;
+        try { return File.ReadAllText(path); }
+        catch (UnauthorizedAccessException ex) { throw new IOException(ex.Message, ex); }
     }
 
     public bool FileExists(string folder, string relativePath)
     {
-        var path = FullPath(folder, relativePath);
-        if (path is null) return false;
+        if (FullPath(folder, relativePath) is null) return false;
+        var packDir = Path.Combine(root, folder);
         try
         {
-            var dir = Path.GetDirectoryName(path);
-            if (dir is null || !Directory.Exists(dir)) return false;
-            var file = Path.GetFileName(path);
-            return Directory.EnumerateFiles(dir).Any(f => string.Equals(Path.GetFileName(f), file, StringComparison.Ordinal));
+            return ExactPathWalker.FileExists(relativePath, rel =>
+            {
+                var dir = rel.Length == 0 ? packDir : Path.Combine(packDir, rel.Replace('/', Path.DirectorySeparatorChar));
+                if (!Directory.Exists(dir)) return [];
+                return Directory.EnumerateFileSystemEntries(dir)
+                    .Select(e => (Path.GetFileName(e), Directory.Exists(e)))
+                    .ToList();
+            });
         }
         catch (IOException) { return false; }
         catch (UnauthorizedAccessException) { return false; }
@@ -58,6 +63,12 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
         catch (UnauthorizedAccessException) { return []; }
     }
 
-    public string? FullPath(string folder, string relativePath) =>
-        Path.Combine(root, folder, relativePath.Replace('/', Path.DirectorySeparatorChar));
+    /// <summary>Null when the resolved path is not inside the pack folder.</summary>
+    public string? FullPath(string folder, string relativePath)
+    {
+        var packDir = Path.GetFullPath(Path.Combine(root, folder));
+        var full = Path.GetFullPath(Path.Combine(packDir, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        var prefix = packDir.EndsWith(Path.DirectorySeparatorChar) ? packDir : packDir + Path.DirectorySeparatorChar;
+        return full.StartsWith(prefix, StringComparison.Ordinal) ? full : null;
+    }
 }
