@@ -501,6 +501,19 @@ public class BoardViewModelTests
     }
 
     [Fact]
+    public void BoardVm_CardDetails_LaunchFails_ShowsWarningToast()
+    {
+        var board = Board(Started(Plane("Big Plane") with { ScryfallId = "abc" }));
+        board.CellCommand.Execute(Coord.Origin);
+        _links.Succeeds = false;
+
+        Assert.Single(Assert.IsType<ZoomOverlay>(board.Overlay).Items).CardDetailsCommand!.Execute(null);
+
+        Assert.Single(_links.Opened);
+        Assert.Equal(new PlayerMessage("Couldn't open Big Plane on Scryfall", MessageKind.Warning), board.Toasts.Visible.Last());
+    }
+
+    [Fact]
     public void BoardVm_UndoAfterChoice_RestoresPendingOverlay()
     {
         var game = Started(Plane("Pools", null, Reveal(2)));

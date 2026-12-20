@@ -225,18 +225,22 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         return true;
     }
 
+    /// <summary>Creates the mods folder if needed and opens it in the file manager; a failure shows in <see cref="Banner"/>.</summary>
     [RelayCommand]
-    private void OpenModsFolder()
+    private async Task OpenModsFolder()
     {
+        string path;
         try
         {
-            Directory.CreateDirectory(_userPacksDir);
-            _links.Open(new Uri(Path.GetFullPath(_userPacksDir)));
+            path = Path.GetFullPath(_userPacksDir);
+            Directory.CreateDirectory(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UriFormatException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             Banner = $"Couldn't open the mods folder: {ex.Message}";
+            return;
         }
+        if (!await _links.OpenFolderAsync(path)) Banner = "Couldn't open the mods folder";
     }
 
     [RelayCommand]

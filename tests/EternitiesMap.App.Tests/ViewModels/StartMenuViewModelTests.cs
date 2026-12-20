@@ -476,9 +476,21 @@ public sealed class StartMenuViewModelTests : IDisposable
         Assert.False(Directory.Exists(_f.User));
         vm.OpenModsFolderCommand.Execute(null);
         Assert.True(Directory.Exists(_f.User));
-        var uri = Assert.Single(_f.Links.Opened);
-        Assert.True(uri.IsFile);
-        Assert.Equal(Path.GetFullPath(_f.User), uri.LocalPath);
+        Assert.Equal(Path.GetFullPath(_f.User), Assert.Single(_f.Links.OpenedFolders));
+        Assert.Empty(_f.Links.Opened);
+        Assert.Null(vm.Banner);
+    }
+
+    [Fact]
+    public void StartMenu_OpenModsFolder_LaunchFails_ShowsBanner()
+    {
+        var vm = _f.Menu();
+        _f.Links.Succeeds = false;
+
+        vm.OpenModsFolderCommand.Execute(null);
+
+        Assert.Single(_f.Links.OpenedFolders);
+        Assert.Equal("Couldn't open the mods folder", vm.Banner);
     }
 
     [Fact]

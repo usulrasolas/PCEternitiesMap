@@ -68,7 +68,22 @@ public sealed class StartMenuFixture : IDisposable
     public sealed class FakeLinks : ILinkOpener
     {
         public List<Uri> Opened { get; } = [];
-        public void Open(Uri uri) => Opened.Add(uri);
+        public List<string> OpenedFolders { get; } = [];
+
+        /// <summary>What every launch reports (false: the system couldn't open it).</summary>
+        public bool Succeeds { get; set; } = true;
+
+        public Task<bool> OpenAsync(Uri uri)
+        {
+            Opened.Add(uri);
+            return Task.FromResult(Succeeds);
+        }
+
+        public Task<bool> OpenFolderAsync(string path)
+        {
+            OpenedFolders.Add(path);
+            return Task.FromResult(Succeeds);
+        }
     }
 }
 

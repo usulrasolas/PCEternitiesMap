@@ -302,10 +302,16 @@ public sealed partial class BoardViewModel : ViewModelBase
         var items = cards.Select(c =>
         {
             var image = _images.Get(c);
-            var details = c.ScryfallId is null ? null : new RelayCommand(() => { if (NoModal()) _links.Open(ScryfallSearch(c)); }, NoModal);
+            var details = c.ScryfallId is null ? null : new RelayCommand(() => { if (NoModal()) _ = OpenDetailsAsync(c); }, NoModal);
             return new ZoomCard(c, image, CounterItem(state, c), details) { IsPlaceholder = _images.IsPlaceholder(image) };
         }).ToList();
         return new ZoomOverlay(string.Join(" and ", cards.Select(c => c.Name)), items, [new("Close", _closeZoomCommand)]);
+    }
+
+    /// <summary>Opens the card on Scryfall; says so when the browser couldn't be launched.</summary>
+    private async Task OpenDetailsAsync(CardDef card)
+    {
+        if (!await _links.OpenAsync(ScryfallSearch(card))) ShowReason($"Couldn't open {card.Name} on Scryfall");
     }
 
     /// <summary>Scryfall's exact-name search for the card (issue #6).</summary>
