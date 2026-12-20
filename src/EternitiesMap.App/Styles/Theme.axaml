@@ -1,0 +1,99 @@
+<!--
+  Board look: dark, high contrast for a TV across the room. Every text/background pair here has a contrast
+  ratio of at least 7:1 (white on the darkest toast, #6B3E00, is about 9:1).
+  The size resources are defaults; BoardView overrides them from the window size (sizes ∝ height / 1080,
+  card text ∝ the cell height) every time the layout changes.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:EternitiesMap.App.Views"
+        xmlns:controls="using:EternitiesMap.App.Controls">
+  <Styles.Resources>
+    <SolidColorBrush x:Key="BoardBackground" Color="#0B0E13" />
+    <SolidColorBrush x:Key="PanelBackground" Color="#161B22" />
+    <SolidColorBrush x:Key="CellBackground" Color="#1E2530" />
+    <SolidColorBrush x:Key="TextPrimary" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Scrim" Color="#D9000000" />
+    <SolidColorBrush x:Key="NameBackdrop" Color="#CC000000" />
+    <SolidColorBrush x:Key="TargetGlow" Color="#FFD740" />
+    <SolidColorBrush x:Key="HellrideGlow" Color="#FF4FE8" />
+    <SolidColorBrush x:Key="ActiveGlow" Color="#4FC3F7" />
+    <SolidColorBrush x:Key="ToastInfo" Color="#263445" />
+    <SolidColorBrush x:Key="ToastWarning" Color="#6B3E00" />
+    <SolidColorBrush x:Key="ToastWarningBorder" Color="#FFB300" />
+    <x:Double x:Key="UiFontSize">20</x:Double>
+    <x:Double x:Key="StatusFontSize">24</x:Double>
+    <x:Double x:Key="CardFontSize">14</x:Double>
+    <x:Double x:Key="TouchTarget">48</x:Double>
+    <x:Double x:Key="SideItemWidth">200</x:Double>
+    <x:Double x:Key="DrawerWidth">400</x:Double>
+    <x:Double x:Key="ToastMaxWidth">500</x:Double>
+    <Thickness x:Key="GlowThickness">3</Thickness>
+  </Styles.Resources>
+
+  <Style Selector="views|BoardView">
+    <Setter Property="Background" Value="{DynamicResource BoardBackground}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    <Setter Property="FontSize" Value="{DynamicResource UiFontSize}" />
+  </Style>
+  <Style Selector="views|BoardView Button">
+    <Setter Property="MinHeight" Value="{DynamicResource TouchTarget}" />
+    <Setter Property="MinWidth" Value="{DynamicResource TouchTarget}" />
+    <Setter Property="FontSize" Value="{DynamicResource UiFontSize}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="views|BoardView Border.panel">
+    <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+  </Style>
+  <!-- Wraps a button whose disabled reason is shown on tap (touch screens). -->
+  <Style Selector="views|BoardView Border.explain">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <!-- Side panel items stack beside the board and wrap in rows in the portrait bottom bar (no local Orientation, or the style can't switch it). -->
+  <Style Selector="views|BoardView WrapPanel.side">
+    <Setter Property="Orientation" Value="Vertical" />
+  </Style>
+  <Style Selector="views|BoardView WrapPanel.side > :is(Control)">
+    <Setter Property="Width" Value="{DynamicResource SideItemWidth}" />
+    <Setter Property="Margin" Value="4" />
+  </Style>
+  <Style Selector="views|BoardView WrapPanel.side Button">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="views|BoardView.portrait WrapPanel.side">
+    <Setter Property="Orientation" Value="Horizontal" />
+  </Style>
+
+  <!-- Cells: a bright glow for walk targets (magenta for hellride), dimmed non-targets while choosing. -->
+  <Style Selector="controls|CardView Border#Glow">
+    <Setter Property="BorderThickness" Value="{DynamicResource GlowThickness}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="{DynamicResource CellBackground}" />
+  </Style>
+  <Style Selector="controls|CardView.active Border#Glow">
+    <Setter Property="BorderBrush" Value="{DynamicResource ActiveGlow}" />
+  </Style>
+  <Style Selector="controls|CardView.target Border#Glow">
+    <Setter Property="BorderBrush" Value="{DynamicResource TargetGlow}" />
+  </Style>
+  <Style Selector="controls|CardView.hellride Border#Glow">
+    <Setter Property="BorderBrush" Value="{DynamicResource HellrideGlow}" />
+  </Style>
+  <Style Selector="controls|CardView.dimmed">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <Style Selector="Border.toast">
+    <Setter Property="Background" Value="{DynamicResource ToastInfo}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ActiveGlow}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+  <Style Selector="Border.toast.warning">
+    <Setter Property="Background" Value="{DynamicResource ToastWarning}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ToastWarningBorder}" />
+  </Style>
+</Styles>

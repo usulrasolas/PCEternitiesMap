@@ -263,12 +263,23 @@ public sealed class StartMenuViewModelTests : IDisposable
     }
 
     [Fact]
+    public void StartMenu_NewGame_HandsOverStartEvents()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        vm.NewGameCommand.Execute(null);
+        var events = Assert.Single(_f.StartEvents);
+        Assert.NotEmpty(events);
+        Assert.Contains(events, e => e is Core.Events.PlaneRevealed);
+    }
+
+    [Fact]
     public void StartMenu_NewGameTwice_OneGame()
     {
         OnePlayablePack();
         StartMenuViewModel? vm = null;
         var calls = 0;
-        vm = _f.Menu(onStart: (_, _) =>
+        vm = _f.Menu(onStart: (_, _, _) =>
         {
             calls++;
             Assert.False(vm!.NewGameCommand.CanExecute(null));

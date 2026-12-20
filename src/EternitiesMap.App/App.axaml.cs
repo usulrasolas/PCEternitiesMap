@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Logging;
 using Avalonia.Markup.Xaml;
 using EternitiesMap.App.Services;
 using EternitiesMap.App.ViewModels;
@@ -18,8 +19,6 @@ public partial class App : Application
             .WithInterFont()
             .LogToTrace();
 
-    private static readonly object PendingPlaceholder = new();
-
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -30,9 +29,10 @@ public partial class App : Application
                 new JsonUserSettingsStore(AppPaths.SettingsFile()));
             MainWindow? window = null;
             var links = new LauncherLinkOpener(() => window);
-            // Task 7 supplies the Avalonia bitmap loader and the drawn card-back placeholder.
+            var cardBack = BitmapLoader.CardBack();
             var main = new MainWindowViewModel(new DispatcherClock(), links,
-                catalog => new ImageCache(catalog, _ => null, PendingPlaceholder));
+                catalog => new ImageCache(catalog, path => BitmapLoader.Load(path, BitmapLoader.MaxCardWidth), cardBack,
+                    message => Logger.TryGet(LogEventLevel.Warning, "Images")?.Log(null, message)));
             window = new MainWindow { DataContext = main };
             main.ShowMenu(new StartMenuViewModel(services, links, main.ShowGame, AppPaths.UserPacks(), new SystemRandom()));
             desktop.MainWindow = window;

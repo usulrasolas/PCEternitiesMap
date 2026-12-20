@@ -1,0 +1,121 @@
+using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using EternitiesMap.App.Controls;
+using EternitiesMap.App.Layout;
+using EternitiesMap.App.ViewModels;
+
+namespace EternitiesMap.App.Views;
+
+/// <summary>
+/// The board screen. Adds one <see cref="CardView"/> per cell, keeps the size resources in step with the
+/// window (UI ∝ height / 1080, card text ∝ cell height), maps the keyboard (TV/remote use) and shows the reason
+/// when a disabled button is tapped.
+/// </summary>
+public partial class BoardView : UserControl
+{
+    private const double ReferenceHeight = 1080;
+    private readonly List<CardView> _cells = [];
+    private TopLevel? _topLevel;
+
+    public BoardView()
+    {
+        InitializeComponent();
+        Diamond.LayoutChanged += ApplyScale;
+        AddHandler(PointerPressedEvent, ExplainDisabled, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    private BoardViewModel? Vm => DataContext as BoardViewModel;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        foreach (var cell in _cells) Diamond.Children.Remove(cell);
+        _cells.Clear();
+        if (Vm is not { } vm) return;
+        foreach (var cellVm in vm.Cells)
+        {
+            var card = new CardView { DataContext = cellVm, Command = vm.CellCommand };
+            DiamondPanel.SetRegion(card, DiamondRegion.Cell);
+            DiamondPanel.SetCell(card, cellVm.Coord);
+            _cells.Add(card);
+        }
+        Diamond.Children.InsertRange(0, _cells); // under the overlay, toasts and modal
+    }
+
+    private void ApplyScale(ScreenLayout layout, Size size)
+    {
+        var ui = size.Height / ReferenceHeight;
+        Resources["UiFontSize"] = Math.Max(12, 20 * ui);
+        Resources["StatusFontSize"] = Math.Max(13, 26 * ui);
+        Resources["CardFontSize"] = Math.Max(9, 16 * layout.FontScale);
+        Resources["TouchTarget"] = 48 * ui;
+        Resources["GlowThickness"] = new Thickness(3 * ui);
+        Resources["DrawerWidth"] = Math.Min(size.Width, Math.Max(320, 0.3 * size.Width));
+        Resources["ToastMaxWidth"] = Math.Min(size.Width - 32, Math.Max(300, 0.3 * size.Width));
+        Resources["SideItemWidth"] = SideItemWidth(layout, ui);
+        Classes.Set("portrait", layout.SidePanelsAtBottom);
+    }
+
+    /// <summary>Full panel width beside the board; three items per row in the portrait bottom bar.</summary>
+    private static double SideItemWidth(ScreenLayout layout, double ui)
+    {
+        const double chrome = 24; // panel padding, item margins and a scroll bar
+        if (!layout.SidePanelsAtBottom) return Math.Max(0, layout.RightPanel.Width - chrome);
+        return Math.Max(3 * 48 * ui, (layout.BottomBar.Width - 3 * chrome) / 3);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _topLevel = TopLevel.GetTopLevel(this);
+        _topLevel?.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _topLevel?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _topLevel = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>Space = Planeswalk/Cancel, C = Chaos, N = Next turn, Ctrl+Z = Undo, Esc = close zoom/cancel walk, F11 = full screen.</summary>
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        switch (e.Key)
+        {
+            case Key.Space: Invoke(vm, vm.PlaneswalkCommand, vm.PlaneswalkDisabledReason); break;
+            case Key.C when !ctrl: Invoke(vm, vm.ChaosCommand, vm.ChaosDisabledReason); break;
+            case Key.N when !ctrl && vm.Tracker is { } tracker: Invoke(vm, tracker.NextTurnCommand, tracker.TurnDisabledReason); break;
+            case Key.Z when ctrl: Invoke(vm, vm.UndoCommand, vm.UndoDisabledReason); break;
+            case Key.Escape: vm.EscapeCommand.Execute(null); break;
+            case Key.F11: ToggleFullScreen(); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private static void Invoke(BoardViewModel vm, ICommand command, string? disabledReason)
+    {
+        if (command.CanExecute(null)) command.Execute(null);
+        else if (disabledReason is not null) vm.ShowReason(disabledReason);
+    }
+
+    private void ToggleFullScreen()
+    {
+        if (_topLevel is Window window)
+            window.WindowState = window.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+    }
+
+    /// <summary>Disabled buttons take no input, so a tap lands on their "explain" wrapper: show the tooltip reason.</summary>
+    private void ExplainDisabled(object? sender, PointerPressedEventArgs e)
+    {
+        if (Vm is { } vm && e.Source is Border { Child: Button { IsEffectivelyEnabled: false } button } wrapper
+            && wrapper.Classes.Contains("explain") && ToolTip.GetTip(button) is string reason)
+            vm.ShowReason(reason);
+    }
+}

@@ -92,4 +92,14 @@ public sealed class ImageCacheTests : IDisposable
         Assert.Same(_placeholder, cache.Get(Card(c, "a")));
         Assert.Contains(Path.Combine(_root, "p1", "img", "a.jpg"), Assert.Single(log));
     }
+
+    [Fact]
+    public void ImageCache_IsPlaceholder_OnlyForThePlaceholder()
+    {
+        var c = Catalog();
+        var bmp = new object();
+        var cache = new ImageCache(c, _ => bmp, _placeholder);
+        Assert.True(cache.IsPlaceholder(cache.Get(Card(c, "n"))));
+        Assert.False(cache.IsPlaceholder(cache.Get(Card(c, "a"))));
+    }
 }

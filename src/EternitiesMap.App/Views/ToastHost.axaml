@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:p="using:EternitiesMap.App.Presentation"
+             x:Class="EternitiesMap.App.Views.ToastHost"
+             x:DataType="vm:ToastsViewModel"
+             HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16"
+             MaxWidth="{DynamicResource ToastMaxWidth}"
+             IsHitTestVisible="False">
+  <!-- Toasts stack in the bottom-right corner, newest at the bottom; they never take clicks. -->
+  <ItemsControl ItemsSource="{Binding Visible}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="p:PlayerMessage">
+        <Border Classes="toast" Classes.warning="{Binding IsWarning}">
+          <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

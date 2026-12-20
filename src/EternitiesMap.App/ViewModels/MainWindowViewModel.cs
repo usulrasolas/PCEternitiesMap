@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using EternitiesMap.App.Services;
 using EternitiesMap.Core;
+using EternitiesMap.Core.Events;
 using EternitiesMap.Packs;
 
 namespace EternitiesMap.App.ViewModels;
@@ -22,9 +23,9 @@ public sealed partial class MainWindowViewModel(IClock clock, ILinkOpener links,
         Current = menu;
     }
 
-    /// <summary>Switches to the board for a started game.</summary>
-    public void ShowGame(Game game, AppServices services) =>
-        Current = new BoardViewModel(game, imagesFor(services.Catalog), clock, links, BackToMenu);
+    /// <summary>Switches to the board for a started game; <paramref name="startEvents"/> are shown as its first toasts.</summary>
+    public void ShowGame(Game game, AppServices services, IReadOnlyList<GameEvent> startEvents) =>
+        Current = new BoardViewModel(game, imagesFor(services.Catalog), clock, links, BackToMenu, startEvents);
 
     private void BackToMenu()
     {

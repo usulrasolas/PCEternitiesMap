@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:views="using:EternitiesMap.App.Views"
+             xmlns:controls="using:EternitiesMap.App.Controls"
+             x:Class="EternitiesMap.App.Views.OverlayView"
+             x:DataType="vm:OverlayViewModel"
+             Background="{DynamicResource Scrim}">
+  <!-- A pending choice, a zoomed card or a confirmation, centred over the board (at most 90% of the window). -->
+  <UserControl.Styles>
+    <Style Selector="Button.card">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border#OverlayCardFrame">
+      <Setter Property="Width" Value="{Binding $parent[views:OverlayView].CardWidth}" />
+      <Setter Property="Height" Value="{Binding $parent[views:OverlayView].CardHeight}" />
+      <Setter Property="Background" Value="{DynamicResource CellBackground}" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Name="OverlayPanel" Classes="panel" CornerRadius="8" Padding="16"
+          HorizontalAlignment="Center" VerticalAlignment="Center"
+          MaxWidth="{Binding $parent[views:OverlayView].PanelMaxWidth}"
+          MaxHeight="{Binding $parent[views:OverlayView].PanelMaxHeight}">
+    <ScrollViewer HorizontalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12">
+        <TextBlock Name="OverlayTitle" Text="{Binding Title}" FontSize="{DynamicResource StatusFontSize}"
+                   FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
+
+        <ItemsControl ItemsSource="{Binding Cards}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="12" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:OverlayCard">
+              <Button Classes="card" Command="{Binding Command}" CommandParameter="{Binding Parameter}"
+                      IsHitTestVisible="{Binding IsPickable}">
+                <Border Name="OverlayCardFrame">
+                  <Panel>
+                    <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
+                    <Border Background="{DynamicResource NameBackdrop}" IsVisible="{Binding IsPlaceholder}"
+                            VerticalAlignment="Center" Padding="6">
+                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
+                    </Border>
+                  </Panel>
+                </Border>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding Items}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="12" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ZoomCard">
+              <StackPanel Spacing="8">
+                <Border Name="OverlayCardFrame">
+                  <Panel>
+                    <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
+                    <Border Background="{DynamicResource NameBackdrop}" IsVisible="{Binding IsPlaceholder}"
+                            VerticalAlignment="Center" Padding="6">
+                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
+                    </Border>
+                  </Panel>
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                  <Button Content="−" Command="{Binding Counter.Minus}" />
+                  <TextBlock VerticalAlignment="Center">
+                    <Run Text="{Binding Counter.Value}" />
+                    <Run Text="{Binding Counter.CounterName}" />
+                  </TextBlock>
+                  <Button Content="+" Command="{Binding Counter.Plus}" />
+                  <Button Content="Card details" Command="{Binding CardDetailsCommand}" IsVisible="{Binding HasCardDetails}" />
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding Buttons}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="12" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:OverlayButton">
+              <Button Content="{Binding Label}" Command="{Binding Command}" CommandParameter="{Binding Parameter}" MinWidth="120" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

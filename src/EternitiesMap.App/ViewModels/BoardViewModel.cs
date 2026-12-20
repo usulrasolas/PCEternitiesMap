@@ -15,10 +15,13 @@ namespace EternitiesMap.App.ViewModels;
 /// a refusal becomes a Warning toast, events become toasts (must-acknowledge ones queue as <see cref="Modal"/>),
 /// then everything shown is re-read from <c>Game.State</c> — never assume Pending is null after an action
 /// (merged planes queue their chaos abilities, so a Choose may set the next Pending at once).
+/// While a must-acknowledge message or the leave confirmation is open (<see cref="BlockReason"/>), every other
+/// command is disabled and refuses with that reason.
 /// </summary>
 public sealed partial class BoardViewModel : ViewModelBase
 {
     public const string AcknowledgeFirst = "Acknowledge the message first";
+    public const string AnswerFirst = "Choose Leave or Stay first";
     public const string LeaveQuestion = "Leave this game? It can't be resumed.";
 
     private readonly Game _game;
@@ -33,7 +36,9 @@ public sealed partial class BoardViewModel : ViewModelBase
     private IReadOnlyList<string>? _zoomed;
     private bool _confirmingLeave;
 
-    public BoardViewModel(Game game, IImageSource images, IClock clock, ILinkOpener links, Action backToMenu)
+    /// <param name="initialEvents">The events of <c>Game.Start()</c>, shown like an action's events.</param>
+    public BoardViewModel(Game game, IImageSource images, IClock clock, ILinkOpener links, Action backToMenu,
+        IReadOnlyList<GameEvent>? initialEvents = null)
     {
         _game = game;
         _images = images;
@@ -44,15 +49,18 @@ public sealed partial class BoardViewModel : ViewModelBase
         PlaneswalkCommand = new RelayCommand(Planeswalk, () => PlaneswalkDisabledReason is null);
         ChaosCommand = new RelayCommand(() => Run(game.RollChaos), () => ChaosDisabledReason is null);
         UndoCommand = new RelayCommand(() => Run(game.Undo), () => UndoDisabledReason is null);
-        MenuCommand = new RelayCommand(AskLeave, NoModal);
-        CellCommand = new RelayCommand<Coord>(TapCell, _ => NoModal());
-        ChooseCommand = new RelayCommand<string>(id => Run(() => game.Choose(id ?? "")), _ => NoModal());
+        MenuCommand = new RelayCommand(AskLeave, NotBlocked);
+        CellCommand = new RelayCommand<Coord>(TapCell, _ => NotBlocked());
+        ChooseCommand = new RelayCommand<string>(id => Run(() => game.Choose(id ?? "")), _ => NotBlocked());
         AcknowledgeModalCommand = new RelayCommand(Acknowledge, () => Modal is not null);
-        _leaveCommand = new RelayCommand(backToMenu);
-        _stayCommand = new RelayCommand(() => SetConfirming(false));
-        _closeZoomCommand = new RelayCommand(() => Zoom(null));
+        ToggleLogCommand = new RelayCommand(() => IsLogOpen = !IsLogOpen);
+        EscapeCommand = new RelayCommand(Escape);
+        _leaveCommand = new RelayCommand(() => { if (NoModal()) backToMenu(); }, NoModal);
+        _stayCommand = new RelayCommand(() => { if (NoModal()) SetConfirming(false); }, NoModal);
+        _closeZoomCommand = new RelayCommand(() => { if (NotBlocked()) Zoom(null); }, NotBlocked);
 
-        if (game.State.Turns is not null) Tracker = new TrackerViewModel(game, Run, () => ModalReason);
+        if (game.State.Turns is not null) Tracker = new TrackerViewModel(game, Run, () => BlockReason);
+        if (initialEvents is not null) Show(initialEvents);
         Refresh();
     }
 
@@ -92,22 +100,44 @@ public sealed partial class BoardViewModel : ViewModelBase
     public IRelayCommand<string> ChooseCommand { get; }
     public IRelayCommand AcknowledgeModalCommand { get; }
 
-    private string? ModalReason => Modal is null ? null : AcknowledgeFirst;
-    private bool NoModal() => Modal is null;
+    /// <summary>Opens/closes the log drawer (viewing the log is never blocked).</summary>
+    public IRelayCommand ToggleLogCommand { get; }
 
-    /// <summary>Runs a game action and shows its outcome; refused while a message waits to be acknowledged.</summary>
+    /// <summary>Esc: closes a zoom, cancels choosing a walk target, or answers "Stay"; otherwise nothing.</summary>
+    public IRelayCommand EscapeCommand { get; }
+
+    /// <summary>True while a planeswalk target is being chosen (status line shows Cancel; non-targets dim).</summary>
+    [ObservableProperty] private bool _isChoosingWalkTarget;
+
+    [ObservableProperty] private bool _isLogOpen;
+
+    /// <summary>Shows why a control is disabled (a tap on a disabled control on a touch screen).</summary>
+    public void ShowReason(string reason) => Toasts.Add(new PlayerMessage(reason, MessageKind.Warning));
+
+    /// <summary>Why every board action is disabled right now (a message to acknowledge, or the leave question); null when free.</summary>
+    private string? BlockReason => Modal is not null ? AcknowledgeFirst : _confirmingLeave ? AnswerFirst : null;
+    private bool NoModal() => Modal is null;
+    private bool NotBlocked() => BlockReason is null;
+
+    /// <summary>Runs a game action and shows its outcome; refused while <see cref="BlockReason"/> is set.</summary>
     private void Run(Func<ActionResult> action)
     {
-        if (Modal is not null)
+        if (BlockReason is { } blocked)
         {
-            Toasts.Add(new PlayerMessage(AcknowledgeFirst, MessageKind.Warning));
+            ShowReason(blocked);
             return;
         }
         var result = action();
-        if (!result.Ok) Toasts.Add(new PlayerMessage(result.Reason ?? "That can't be done right now", MessageKind.Warning));
+        if (!result.Ok) ShowReason(result.Reason ?? "That can't be done right now");
+        Show(result.Events);
+        Refresh();
+    }
 
+    /// <summary>Turns events into toasts and queued modals; zooms cards whose chaos the players must resolve.</summary>
+    private void Show(IEnumerable<GameEvent> events)
+    {
         var toRead = new List<string>();
-        foreach (var e in result.Events)
+        foreach (var e in events)
         {
             // A chaos ability the engine can't automate: zoom the card so the players can read it.
             if (e is ChaosRolled { Automated: false } chaos) toRead.Add(chaos.Card.Id);
@@ -116,7 +146,6 @@ public sealed partial class BoardViewModel : ViewModelBase
             if (message.Kind == MessageKind.MustAcknowledge) _modals.Enqueue(message);
         }
         if (toRead.Count > 0) _zoomed = toRead;
-        Refresh();
     }
 
     private void Planeswalk() =>
@@ -125,7 +154,7 @@ public sealed partial class BoardViewModel : ViewModelBase
     /// <summary>Choosing a walk target: walk (a non-target shows the refusal). Idle: zoom. Otherwise ignored.</summary>
     private void TapCell(Coord at)
     {
-        if (Modal is not null || _confirmingLeave) return;
+        if (!NotBlocked()) return;
         switch (_game.State.Pending)
         {
             case ChoosingWalkTarget:
@@ -145,7 +174,15 @@ public sealed partial class BoardViewModel : ViewModelBase
 
     private void AskLeave()
     {
-        if (Modal is null) SetConfirming(true);
+        if (NotBlocked()) SetConfirming(true);
+    }
+
+    private void Escape()
+    {
+        if (Modal is not null) return;
+        if (_confirmingLeave) SetConfirming(false);
+        else if (Overlay is ZoomOverlay) Zoom(null);
+        else if (_game.State.Pending is ChoosingWalkTarget) Run(_game.CancelWalk);
     }
 
     private void SetConfirming(bool value)
@@ -173,9 +210,11 @@ public sealed partial class BoardViewModel : ViewModelBase
             var cards = map.TryGetValue(cell.Coord, out var onCell) ? onCell : [];
             cell.Cards = cards;
             cell.Images = cards.Select(_images.Get).ToList();
+            cell.Tiles = cards.Select((c, i) => new CardTile(c, cell.Images[i], _images.IsPlaceholder(cell.Images[i]))).ToList();
             cell.IsActive = cell.Coord == Coord.Origin && cards.Count > 0;
             cell.IsTarget = walk?.Targets.Contains(cell.Coord) ?? false;
             cell.IsHellrideTarget = walk?.HellrideTargets.Contains(cell.Coord) ?? false;
+            cell.IsDimmed = walk is not null && !cell.IsTarget && !cell.IsHellrideTarget;
             cell.IsPhenomenon = cards.Any(c => c.Kind == CardKind.Phenomenon);
             cell.Badge = Badge(state, cards);
         }
@@ -184,16 +223,18 @@ public sealed partial class BoardViewModel : ViewModelBase
         PersistentPhenomena = state.PersistentPhenomena.ToList();
         ActiveCounters = state.Active.Select(c => CounterItem(state, c)).ToList();
 
+        IsChoosingWalkTarget = walk is not null;
         PlaneswalkLabel = walk is null ? "Planeswalk" : "Cancel";
-        PlaneswalkDisabledReason = ModalReason ?? (walk is null ? _game.WalkBlockedReason : null);
-        ChaosDisabledReason = ModalReason ?? _game.ChaosBlockedReason;
-        UndoDisabledReason = ModalReason ?? _game.UndoBlockedReason;
+        PlaneswalkDisabledReason = BlockReason ?? (walk is null ? _game.WalkBlockedReason : null);
+        ChaosDisabledReason = BlockReason ?? _game.ChaosBlockedReason;
+        UndoDisabledReason = BlockReason ?? _game.UndoBlockedReason;
 
         Overlay = BuildOverlay(state);
         Tracker?.Refresh(state);
 
         foreach (var command in new IRelayCommand[]
-                 { PlaneswalkCommand, ChaosCommand, UndoCommand, MenuCommand, CellCommand, ChooseCommand, AcknowledgeModalCommand })
+                 { PlaneswalkCommand, ChaosCommand, UndoCommand, MenuCommand, CellCommand, ChooseCommand, AcknowledgeModalCommand,
+                   _leaveCommand, _stayCommand, _closeZoomCommand })
             command.NotifyCanExecuteChanged();
     }
 
@@ -209,7 +250,7 @@ public sealed partial class BoardViewModel : ViewModelBase
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, 1)), CanAdjust),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, -1)), CanAdjust));
 
-    private bool CanAdjust() => Modal is null && _game.State.Pending is null;
+    private bool CanAdjust() => NotBlocked() && _game.State.Pending is null;
 
     /// <summary>The leave confirmation first, then the pending choice, then a zoom (only when nothing is pending).</summary>
     private OverlayViewModel? BuildOverlay(GameState state)
@@ -223,14 +264,20 @@ public sealed partial class BoardViewModel : ViewModelBase
             null => ZoomOverlay(state),
             ChoosingWalkTarget => null,
             AcknowledgePhenomenon a => new AcknowledgeOverlay(Status, Shown([a.Phenomenon, .. a.Revealed]), [Choice("Continue", "continue")]),
-            PickOne p => new PickOverlay(Status, p.Options.Select(c => new OverlayCard(c, _images.Get(c), ChooseCommand, c.Id)).ToList()),
+            PickOne p => new PickOverlay(Status, p.Options.Select(c => Shown(c) with { Command = ChooseCommand, Parameter = c.Id }).ToList()),
             RevealResolve r => new RevealOverlay(Status, Shown(r.Cards), [Choice("Done", "done")]),
             ScryTop s => new ScryOverlay(Status, Shown([s.Card]), [Choice("Keep on top", "top"), Choice("Put on bottom", "bottom")]),
             _ => throw new ArgumentOutOfRangeException(nameof(state), state.Pending, "Unmapped Pending type"),
         };
     }
 
-    private List<OverlayCard> Shown(IEnumerable<CardDef> cards) => cards.Select(c => new OverlayCard(c, _images.Get(c))).ToList();
+    private List<OverlayCard> Shown(IEnumerable<CardDef> cards) => cards.Select(Shown).ToList();
+
+    private OverlayCard Shown(CardDef card)
+    {
+        var image = _images.Get(card);
+        return new OverlayCard(card, image) { IsPlaceholder = _images.IsPlaceholder(image) };
+    }
 
     private OverlayButton Choice(string label, string id) => new(label, ChooseCommand, id);
 
@@ -244,8 +291,12 @@ public sealed partial class BoardViewModel : ViewModelBase
             _zoomed = null;
             return null;
         }
-        var items = cards.Select(c => new ZoomCard(c, _images.Get(c), CounterItem(state, c),
-            c.ScryfallId is null ? null : new RelayCommand(() => _links.Open(ScryfallSearch(c))))).ToList();
+        var items = cards.Select(c =>
+        {
+            var image = _images.Get(c);
+            var details = c.ScryfallId is null ? null : new RelayCommand(() => { if (NoModal()) _links.Open(ScryfallSearch(c)); }, NoModal);
+            return new ZoomCard(c, image, CounterItem(state, c), details) { IsPlaceholder = _images.IsPlaceholder(image) };
+        }).ToList();
         return new ZoomOverlay(string.Join(" and ", cards.Select(c => c.Name)), items, [new("Close", _closeZoomCommand)]);
     }
 

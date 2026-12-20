@@ -76,6 +76,8 @@ public sealed class StartMenuViewTests : IDisposable
 
         Assert.IsType<BoardViewModel>(main.Current);
         Assert.Empty(window.GetVisualDescendants().OfType<StartMenuView>());
+        Assert.Single(window.GetVisualDescendants().OfType<BoardView>());
+        Assert.Equal((640, 480), (window.MinWidth, window.MinHeight));
     }
 
     [AvaloniaFact]

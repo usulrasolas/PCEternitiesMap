@@ -4,5 +4,6 @@
              RequestedThemeVariant="Dark">
   <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="avares://EternitiesMap.App/Styles/Theme.axaml" />
   </Application.Styles>
 </Application>

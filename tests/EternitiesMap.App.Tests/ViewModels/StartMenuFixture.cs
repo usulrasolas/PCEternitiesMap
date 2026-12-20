@@ -1,6 +1,7 @@
 using EternitiesMap.App.Services;
 using EternitiesMap.App.ViewModels;
 using EternitiesMap.Core;
+using EternitiesMap.Core.Events;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Packs.Settings;
 
@@ -15,6 +16,9 @@ public sealed class StartMenuFixture : IDisposable
     public FakeStore Store { get; set; } = new();
     public FakeLinks Links { get; } = new();
     public List<Game> Started { get; } = [];
+
+    /// <summary>The Start events handed over with each started game.</summary>
+    public List<IReadOnlyList<GameEvent>> StartEvents { get; } = [];
 
     public void Dispose()
     {
@@ -36,8 +40,12 @@ public sealed class StartMenuFixture : IDisposable
     public AppServices Services() => AppServices.Load(BuiltIn, User, Store);
 
     public StartMenuViewModel Menu(AppServices? services = null, IRandom? random = null,
-        Action<Game, AppServices>? onStart = null) =>
-        new(services ?? Services(), Links, onStart ?? ((g, _) => Started.Add(g)), User, random ?? new SystemRandom(1));
+        Action<Game, AppServices, IReadOnlyList<GameEvent>>? onStart = null) =>
+        new(services ?? Services(), Links, onStart ?? ((g, _, e) =>
+        {
+            Started.Add(g);
+            StartEvents.Add(e);
+        }), User, random ?? new SystemRandom(1));
 
     public sealed class FakeStore(UserSettings? settings = null, Exception? saveError = null) : IUserSettingsStore
     {

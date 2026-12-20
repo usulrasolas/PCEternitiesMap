@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using EternitiesMap.App.Services;
 using EternitiesMap.Core;
 using EternitiesMap.Core.Behaviours;
+using EternitiesMap.Core.Events;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Packs;
 using EternitiesMap.Packs.Settings;
@@ -25,7 +26,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
 
     private readonly AppServices _services;
     private readonly ILinkOpener _links;
-    private readonly Action<Game, AppServices> _startGame;
+    private readonly Action<Game, AppServices, IReadOnlyList<GameEvent>> _startGame;
     private readonly string _userPacksDir;
     private bool _loading;
     private bool _creating;
@@ -35,7 +36,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
 
     /// <param name="userPacksDir">The mods folder (normally <see cref="AppPaths.UserPacks"/>), opened by "Open mods folder".</param>
     /// <param name="random">Used for "random first player".</param>
-    public StartMenuViewModel(AppServices services, ILinkOpener links, Action<Game, AppServices> startGame,
+    public StartMenuViewModel(AppServices services, ILinkOpener links, Action<Game, AppServices, IReadOnlyList<GameEvent>> startGame,
         string userPacksDir, IRandom random)
     {
         _services = services;
@@ -218,7 +219,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
             Banner = start.Reason ?? "Couldn't start the game";
             return false;
         }
-        _startGame(game, _services);
+        _startGame(game, _services, start.Events);
         return true;
     }
 

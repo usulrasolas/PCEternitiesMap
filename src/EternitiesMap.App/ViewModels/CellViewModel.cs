@@ -15,4 +15,10 @@ public sealed partial class CellViewModel(Coord coord) : ObservableObject
     [ObservableProperty] private bool _isHellrideTarget;
     [ObservableProperty] private bool _isPhenomenon;
     [ObservableProperty] private string? _badge;
+
+    /// <summary>The cards with their images, for the view (two side by side when merged).</summary>
+    [ObservableProperty] private IReadOnlyList<CardTile> _tiles = [];
+
+    /// <summary>True for every non-target cell while a planeswalk target is being chosen.</summary>
+    [ObservableProperty] private bool _isDimmed;
 }

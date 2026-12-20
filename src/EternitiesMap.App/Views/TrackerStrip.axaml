@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EternitiesMap.App.ViewModels"
+             x:Class="EternitiesMap.App.Views.TrackerStrip"
+             x:DataType="vm:TrackerViewModel">
+  <!-- Player strip (spec §13): tap a name to make them active; right-click / long-press for extra turn or remove (code-behind). -->
+  <DockPanel Margin="8,4">
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+      <Border Classes="explain">
+        <Button Name="NextTurnButton" Content="Next turn" Command="{Binding NextTurnCommand}"
+                ToolTip.Tip="{Binding TurnDisabledReason}" ToolTip.ShowOnDisabled="True" />
+      </Border>
+      <Border Classes="explain">
+        <Button Name="ExtraTurnButton" Content="Extra turn" Command="{Binding ExtraTurnCommand}"
+                ToolTip.Tip="{Binding TurnDisabledReason}" ToolTip.ShowOnDisabled="True" />
+      </Border>
+    </StackPanel>
+    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+      <ItemsControl Name="PlayerList" ItemsSource="{Binding Players}" ContextRequested="OnPlayerMenu">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="6" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TrackerPlayer">
+            <Button Command="{Binding $parent[ItemsControl].((vm:TrackerViewModel)DataContext).SetActiveCommand}"
+                    CommandParameter="{Binding Name}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="▶" IsVisible="{Binding IsActive}" Foreground="{DynamicResource TargetGlow}" />
+                <TextBlock Text="{Binding Name}" />
+                <TextBlock Text="(next)" IsVisible="{Binding TakesNextTurn}" Foreground="{DynamicResource TargetGlow}" />
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

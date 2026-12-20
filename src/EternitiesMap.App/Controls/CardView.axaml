@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:controls="using:EternitiesMap.App.Controls"
+             x:Class="EternitiesMap.App.Controls.CardView"
+             x:DataType="vm:CellViewModel"
+             Classes.active="{Binding IsActive}"
+             Classes.target="{Binding IsTarget}"
+             Classes.hellride="{Binding IsHellrideTarget}"
+             Classes.dimmed="{Binding IsDimmed}"
+             UseLayoutRounding="False">
+  <!-- One board cell: the card image(s) (merged planes split side by side), the glow border and the counter badge.
+       No layout rounding: the cell sits exactly where BoardLayout puts it (rounding could push an edge cell 1 px out). -->
+  <Border Name="Glow" CornerRadius="4" ClipToBounds="True">
+    <Panel>
+      <ItemsControl ItemsSource="{Binding Tiles}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Rows="1" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CardTile">
+            <Border Name="Tile" ClipToBounds="True">
+              <Panel>
+                <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
+                <Border Name="NameBackdrop" Background="{DynamicResource NameBackdrop}" IsVisible="{Binding IsPlaceholder}"
+                        VerticalAlignment="Center" Padding="4,2">
+                  <TextBlock Name="PlaceholderName" Text="{Binding Name}" FontSize="{DynamicResource CardFontSize}"
+                             TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
+                </Border>
+              </Panel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Background="{DynamicResource NameBackdrop}" CornerRadius="4" Padding="6,1" Margin="0,0,0,3"
+              HorizontalAlignment="Center" VerticalAlignment="Bottom"
+              IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Name="Badge" Text="{Binding Badge}" FontSize="{DynamicResource CardFontSize}" FontWeight="Bold" />
+      </Border>
+    </Panel>
+  </Border>
+</UserControl>

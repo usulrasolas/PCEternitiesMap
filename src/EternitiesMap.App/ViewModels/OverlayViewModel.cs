@@ -12,6 +12,9 @@ public sealed record OverlayCard(CardDef Card, object Image, ICommand? Command =
 {
     public string Name => Card.Name;
     public bool IsPickable => Command is not null;
+
+    /// <summary>True when <see cref="Image"/> is the placeholder; the view draws the name over it.</summary>
+    public bool IsPlaceholder { get; init; }
 }
 
 /// <summary>Full-screen layer over the board: a pending choice, a zoomed card or a confirmation.</summary>
@@ -21,6 +24,9 @@ public abstract class OverlayViewModel(string title, IReadOnlyList<OverlayCard> 
     public string Title { get; } = title;
     public IReadOnlyList<OverlayCard> Cards { get; } = cards;
     public IReadOnlyList<OverlayButton> Buttons { get; } = buttons;
+
+    /// <summary>Zoomed cards with their counters; empty except on <see cref="ZoomOverlay"/>.</summary>
+    public virtual IReadOnlyList<ZoomCard> Items => [];
 }
 
 /// <summary>PickOne: tap one of the cards.</summary>
@@ -46,11 +52,14 @@ public sealed record ZoomCard(CardDef Card, object Image, CounterPanelItem Count
 {
     public string Name => Card.Name;
     public bool HasCardDetails => CardDetailsCommand is not null;
+
+    /// <summary>True when <see cref="Image"/> is the placeholder; the view draws the name over it.</summary>
+    public bool IsPlaceholder { get; init; }
 }
 
 /// <summary>The card(s) of a tapped cell shown large; merged cells show both.</summary>
 public sealed class ZoomOverlay(string title, IReadOnlyList<ZoomCard> items, IReadOnlyList<OverlayButton> buttons)
     : OverlayViewModel(title, [], buttons)
 {
-    public IReadOnlyList<ZoomCard> Items { get; } = items;
+    public override IReadOnlyList<ZoomCard> Items { get; } = items;
 }

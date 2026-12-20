@@ -23,6 +23,8 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
         return image;
     }
 
+    public bool IsPlaceholder(object image) => ReferenceEquals(image, placeholder);
+
     private object Load(CardDef card)
     {
         var path = _resolver.Resolve(card);

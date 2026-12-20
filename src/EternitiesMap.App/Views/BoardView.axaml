@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:views="using:EternitiesMap.App.Views"
+             xmlns:controls="using:EternitiesMap.App.Controls"
+             xmlns:cards="using:EternitiesMap.Core.Cards"
+             x:Class="EternitiesMap.App.Views.BoardView"
+             x:DataType="vm:BoardViewModel">
+  <!--
+    Spec §12. DiamondPanel places every region from one BoardLayout.Compute call; BoardView adds the 25 cells
+    (code-behind) underneath the layers below. Z-order: board and panels, log drawer, overlay, toasts, modal.
+  -->
+  <controls:DiamondPanel Name="Diamond">
+    <Border controls:DiamondPanel.Region="TopBars" Classes="panel" BorderBrush="#2E3846" BorderThickness="0,0,0,1">
+      <Grid RowDefinitions="Auto,*">
+        <Panel Grid.Row="0" IsVisible="{Binding Tracker, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <views:TrackerStrip DataContext="{Binding Tracker}" />
+        </Panel>
+        <DockPanel Grid.Row="1" Margin="12,0">
+          <Button Name="StatusCancelButton" DockPanel.Dock="Right" Content="Cancel" Command="{Binding PlaneswalkCommand}"
+                  IsVisible="{Binding IsChoosingWalkTarget}" VerticalAlignment="Center" />
+          <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="{DynamicResource StatusFontSize}"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+      </Grid>
+    </Border>
+
+    <Border controls:DiamondPanel.Region="LeftPanel" Classes="panel" Padding="8"
+            IsVisible="{Binding PersistentPhenomena.Count, Converter={x:Static controls:Converters.IsPositive}}">
+      <ScrollViewer>
+        <StackPanel Spacing="6">
+          <TextBlock Text="Persistent phenomena" FontWeight="Bold" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding PersistentPhenomena}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="cards:CardDef">
+                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="0,4" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <Border controls:DiamondPanel.Region="RightPanel" Classes="panel" Padding="4">
+      <ScrollViewer>
+        <WrapPanel Classes="side">
+          <Border Classes="explain">
+            <Button Name="PlaneswalkButton" Content="{Binding PlaneswalkLabel}" Command="{Binding PlaneswalkCommand}"
+                    ToolTip.Tip="{Binding PlaneswalkDisabledReason}" ToolTip.ShowOnDisabled="True" />
+          </Border>
+          <Border Classes="explain">
+            <Button Name="ChaosButton" Content="Chaos" Command="{Binding ChaosCommand}"
+                    ToolTip.Tip="{Binding ChaosDisabledReason}" ToolTip.ShowOnDisabled="True" />
+          </Border>
+          <Border Classes="explain">
+            <Button Name="UndoButton" Content="Undo" Command="{Binding UndoCommand}"
+                    ToolTip.Tip="{Binding UndoDisabledReason}" ToolTip.ShowOnDisabled="True" />
+          </Border>
+          <Button Name="LogButton" Content="Log" Command="{Binding ToggleLogCommand}" />
+          <Button Name="MenuButton" Content="Menu" Command="{Binding MenuCommand}" />
+          <ItemsControl ItemsSource="{Binding ActiveCounters}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CounterPanelItem">
+                <StackPanel Spacing="4" Margin="0,8,0,0">
+                  <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button Grid.Column="0" Content="−" Command="{Binding Minus}" />
+                    <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap">
+                      <Run Text="{Binding CounterName}" /><Run Text=": " /><Run Text="{Binding Value}" FontWeight="Bold" />
+                    </TextBlock>
+                    <Button Grid.Column="2" Content="+" Command="{Binding Plus}" />
+                  </Grid>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </WrapPanel>
+      </ScrollViewer>
+    </Border>
+
+    <views:LogDrawer IsVisible="{Binding IsLogOpen}" />
+
+    <views:OverlayView DataContext="{Binding Overlay}"
+                       IsVisible="{Binding $parent[views:BoardView].((vm:BoardViewModel)DataContext).Overlay, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <views:ToastHost DataContext="{Binding Toasts}" />
+
+    <Border Name="ModalLayer" Background="{DynamicResource Scrim}"
+            IsVisible="{Binding Modal, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Classes="panel" BorderBrush="{DynamicResource ToastWarningBorder}" BorderThickness="2" CornerRadius="8"
+              Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="{DynamicResource DrawerWidth}">
+        <StackPanel Spacing="16">
+          <TextBlock Name="ModalText" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}" />
+          <Button Name="ModalOkButton" Content="OK" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="120" />
+        </StackPanel>
+      </Border>
+    </Border>
+  </controls:DiamondPanel>
+</UserControl>

@@ -30,6 +30,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         menu.NewGameCommand.Execute(null);
         var board = Assert.IsType<BoardViewModel>(main.Current);
         Assert.Same(services.Catalog, Assert.Single(catalogs));
+        Assert.NotEmpty(board.Toasts.Log); // the Start events reached the board
 
         board.MenuCommand.Execute(null);
         board.Overlay!.Buttons.Single(b => b.Label == "Leave").Command.Execute(null);

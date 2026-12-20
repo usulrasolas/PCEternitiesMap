@@ -281,10 +281,11 @@ public class BoardViewModelTests
     {
         BehaviourDef Leave(string text) =>
             B("onLeaveReminder", ("message", text), ("onlyIfCounters", "false"), ("resetAfter", "false"));
-        var game = Started(Plane("Mount", null, Leave("First"), Leave("Second")));
+        var game = Started(Plane("Mount", null, Leave("First"), Leave("Second")), players: ["Ann", "Bob"]);
         var board = Board(game);
         board.PlaneswalkCommand.Execute(null);
         board.CellCommand.Execute(East);
+        var tracker = board.Tracker!;
 
         Assert.Equal(new PlayerMessage("First", MessageKind.MustAcknowledge), board.Modal);
         Assert.DoesNotContain("First", ToastTexts(board));
@@ -298,6 +299,16 @@ public class BoardViewModelTests
         Assert.Equal(BoardViewModel.AcknowledgeFirst, board.ChaosDisabledReason);
         Assert.Equal(BoardViewModel.AcknowledgeFirst, board.UndoDisabledReason);
         Assert.True(board.AcknowledgeModalCommand.CanExecute(null));
+        var counter = Assert.Single(board.ActiveCounters);
+        Assert.False(counter.Plus.CanExecute(null));
+        Assert.False(counter.Minus.CanExecute(null));
+        Assert.Equal(BoardViewModel.AcknowledgeFirst, tracker.TurnDisabledReason);
+        Assert.False(tracker.NextTurnCommand.CanExecute(null));
+        Assert.False(tracker.ExtraTurnCommand.CanExecute(null));
+        Assert.False(tracker.SetActiveCommand.CanExecute("Bob"));
+        Assert.False(tracker.RemoveCommand.CanExecute("Bob"));
+        counter.Plus.Execute(null);
+        Assert.Equal(0, Assert.Single(board.ActiveCounters).Value);
 
         var deck = game.State.Deck.Count;
         board.ChaosCommand.Execute(null);
@@ -313,6 +324,8 @@ public class BoardViewModelTests
         Assert.True(board.ChaosCommand.CanExecute(null));
         Assert.True(board.UndoCommand.CanExecute(null));
         Assert.Null(board.ChaosDisabledReason);
+        Assert.True(Assert.Single(board.ActiveCounters).Plus.CanExecute(null));
+        Assert.True(tracker.NextTurnCommand.CanExecute(null));
     }
 
     [Fact]
@@ -449,5 +462,176 @@ public class BoardViewModelTests
         board.ChooseCommand.Execute("continue");
 
         Assert.Equal("Fog", Assert.Single(board.PersistentPhenomena).Name);
+    }
+
+    [Fact]
+    public void BoardVm_UndoAfterChoice_RestoresPendingOverlay()
+    {
+        var game = Started(Plane("Pools", null, Reveal(2)));
+        var board = Board(game);
+        board.ChaosCommand.Execute(null);
+        board.ChooseCommand.Execute("done");
+        Assert.Null(board.Overlay);
+
+        board.UndoCommand.Execute(null);
+
+        Assert.IsType<RevealResolve>(game.State.Pending);
+        var overlay = Assert.IsType<RevealOverlay>(board.Overlay);
+        Assert.Equal(["P5", "P6"], overlay.Cards.Select(c => c.Name));
+        Assert.Equal(board.Status, overlay.Title);
+        Assert.Contains("Undid: Choice", ToastTexts(board));
+    }
+
+    [Fact]
+    public void BoardVm_InitialEvents_ShownLikeActionEvents()
+    {
+        var game = TestGames.Create([Plane("Scrolls", "scroll", B("counterOnEnter", ("amount", "3"))), .. Planes(8, from: 1)]);
+        var start = game.Start();
+        var mustRead = new Core.Events.Reminder(Plane("Scrolls"), "Read this first", true);
+
+        var board = new BoardViewModel(game, new FakeImages(), _clock, _links, () => _backToMenu++, [.. start.Events, mustRead]);
+
+        Assert.Contains("Scrolls: 3 scroll", board.Toasts.Log.Select(m => m.Text));
+        Assert.Contains("P4 revealed", ToastTexts(board)); // the newest Start events are on screen
+        Assert.Equal(new PlayerMessage("Read this first", MessageKind.MustAcknowledge), board.Modal);
+        Assert.False(board.ChaosCommand.CanExecute(null));
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Null(board.Modal);
+        Assert.True(board.ChaosCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void BoardVm_ModalGatesZoomCommands()
+    {
+        var game = TestGames.Create([Plane("Big") with { ScryfallId = "abc" }, .. Planes(8, from: 1)]);
+        var start = game.Start();
+        var origin = game.State.Map[Coord.Origin][0];
+        var board = new BoardViewModel(game, new FakeImages(), _clock, _links, () => _backToMenu++,
+            [.. start.Events, new Core.Events.ChaosRolled(origin, false), new Core.Events.Reminder(origin, "Wait", true)]);
+
+        var zoom = Assert.IsType<ZoomOverlay>(board.Overlay);
+        var close = Assert.Single(zoom.Buttons);
+        var item = Assert.Single(zoom.Items);
+        Assert.False(close.Command.CanExecute(close.Parameter));
+        Assert.False(item.CardDetailsCommand!.CanExecute(null));
+        close.Command.Execute(close.Parameter);
+        item.CardDetailsCommand.Execute(null);
+        Assert.IsType<ZoomOverlay>(board.Overlay);
+        Assert.Empty(_links.Opened);
+
+        board.AcknowledgeModalCommand.Execute(null);
+        zoom = Assert.IsType<ZoomOverlay>(board.Overlay);
+        Assert.True(zoom.Buttons[0].Command.CanExecute(null));
+        Assert.True(zoom.Items[0].CardDetailsCommand!.CanExecute(null));
+    }
+
+    [Fact]
+    public void BoardVm_LeaveConfirmation_DisablesEverythingButLeaveAndStay()
+    {
+        var game = Started(Plane("P0", "scroll"), players: ["Ann", "Bob"]);
+        var board = Board(game);
+        board.ChaosCommand.Execute(null); // something to undo; zooms P0
+        board.Overlay!.Buttons[0].Command.Execute(null);
+        var deck = game.State.Deck.Count;
+
+        board.MenuCommand.Execute(null);
+
+        var confirm = Assert.IsType<ConfirmOverlay>(board.Overlay);
+        foreach (var command in new[] { board.PlaneswalkCommand, board.ChaosCommand, board.UndoCommand, board.MenuCommand })
+            Assert.False(command.CanExecute(null));
+        Assert.False(board.CellCommand.CanExecute(East));
+        Assert.False(board.ChooseCommand.CanExecute("done"));
+        Assert.Equal(BoardViewModel.AnswerFirst, board.PlaneswalkDisabledReason);
+        Assert.Equal(BoardViewModel.AnswerFirst, board.ChaosDisabledReason);
+        Assert.Equal(BoardViewModel.AnswerFirst, board.UndoDisabledReason);
+        Assert.False(board.ActiveCounters[0].Plus.CanExecute(null));
+        Assert.Equal(BoardViewModel.AnswerFirst, board.Tracker!.TurnDisabledReason);
+        Assert.False(board.Tracker.NextTurnCommand.CanExecute(null));
+        Assert.All(confirm.Buttons, b => Assert.True(b.Command.CanExecute(b.Parameter)));
+
+        board.ChaosCommand.Execute(null);
+        board.ActiveCounters[0].Plus.Execute(null);
+        Assert.Equal(deck, game.State.Deck.Count);
+        Assert.Equal(0, game.State.GetCounters(Cell(board, Coord.Origin).Cards[0]));
+        Assert.Equal(new PlayerMessage(BoardViewModel.AnswerFirst, MessageKind.Warning), board.Toasts.Visible.Last());
+        Assert.Same(confirm, board.Overlay);
+
+        confirm.Buttons[1].Command.Execute(null);
+        Assert.Null(board.Overlay);
+        Assert.True(board.ChaosCommand.CanExecute(null));
+        Assert.True(board.UndoCommand.CanExecute(null));
+        Assert.True(board.Tracker.NextTurnCommand.CanExecute(null));
+        Assert.Null(board.PlaneswalkDisabledReason);
+    }
+
+    [Fact]
+    public void BoardVm_Escape_ClosesZoom_CancelsWalk_Stays()
+    {
+        var game = Started();
+        var board = Board(game);
+
+        board.CellCommand.Execute(East);
+        Assert.IsType<ZoomOverlay>(board.Overlay);
+        board.EscapeCommand.Execute(null);
+        Assert.Null(board.Overlay);
+
+        board.PlaneswalkCommand.Execute(null);
+        Assert.True(board.IsChoosingWalkTarget);
+        board.EscapeCommand.Execute(null);
+        Assert.Null(game.State.Pending);
+        Assert.False(board.IsChoosingWalkTarget);
+
+        board.MenuCommand.Execute(null);
+        board.EscapeCommand.Execute(null);
+        Assert.Null(board.Overlay);
+        Assert.Equal(0, _backToMenu);
+
+        board.EscapeCommand.Execute(null); // nothing open: no-op
+        Assert.Null(board.Overlay);
+    }
+
+    [Fact]
+    public void BoardVm_ChoosingWalk_DimsNonTargets()
+    {
+        var board = Board(Started());
+        Assert.DoesNotContain(board.Cells, c => c.IsDimmed);
+
+        board.PlaneswalkCommand.Execute(null);
+
+        Assert.All(board.Cells, c => Assert.Equal(!(c.IsTarget || c.IsHellrideTarget), c.IsDimmed));
+        Assert.True(Cell(board, Coord.Origin).IsDimmed);
+
+        board.PlaneswalkCommand.Execute(null);
+        Assert.DoesNotContain(board.Cells, c => c.IsDimmed);
+    }
+
+    [Fact]
+    public void BoardVm_Tiles_CarryNameAndPlaceholderFlag()
+    {
+        var game = Started(Plane("Pools", null, Reveal(1)));
+        var board = new BoardViewModel(game, new FakeImages("t:P3"), _clock, _links, () => _backToMenu++);
+
+        var east = Assert.Single(Cell(board, East).Tiles);
+        Assert.Equal(("P3", "img:t:P3", true), (east.Name, east.Image, east.IsPlaceholder));
+        var centre = Assert.Single(Cell(board, Coord.Origin).Tiles);
+        Assert.False(centre.IsPlaceholder);
+        Assert.Empty(Cell(board, new Coord(3, 0)).Tiles);
+
+        board.CellCommand.Execute(East);
+        Assert.True(Assert.Single(Assert.IsType<ZoomOverlay>(board.Overlay).Items).IsPlaceholder);
+    }
+
+    [Fact]
+    public void BoardVm_ToggleLog_AndShowReason()
+    {
+        var board = Board(Started());
+        Assert.False(board.IsLogOpen);
+        board.ToggleLogCommand.Execute(null);
+        Assert.True(board.IsLogOpen);
+        board.ToggleLogCommand.Execute(null);
+        Assert.False(board.IsLogOpen);
+
+        board.ShowReason("Nothing to undo");
+        Assert.Equal(new PlayerMessage("Nothing to undo", MessageKind.Warning), board.Toasts.Visible.Last());
     }
 }
