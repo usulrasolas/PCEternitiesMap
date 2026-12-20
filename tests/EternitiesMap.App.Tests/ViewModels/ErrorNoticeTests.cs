@@ -52,4 +52,44 @@ public sealed class ErrorNoticeTests : IDisposable
         Assert.Equal(menu.Banner, main.Notice!.Details); // the reason is on the card's notice too
         Assert.Empty(_f.Started);
     }
+
+    [Fact]
+    public async Task CopyReport_CopiesTheLogFile_ReportOnGitHub_OpensANewIssue()
+    {
+        var log = Path.Combine(Path.GetTempPath(), $"emap-crash-test-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(log, "the report");
+        var main = Main();
+        string? copied = null;
+        main.CopyText = t => { copied = t; return Task.CompletedTask; };
+        main.ShowNotice(ErrorCards.Get(ErrorCards.Unhandled), "ui boom", log);
+
+        await main.Notice!.CopyReportCommand.ExecuteAsync(null);
+        Assert.Equal("the report", copied);
+        Assert.Equal("Report copied — paste it into your bug report", main.Notice.CopyStatus);
+
+        main.Notice.ReportOnGitHubCommand.Execute(null);
+        var uri = Assert.Single(_f.Links.Opened);
+        Assert.StartsWith("https://github.com/usulrasolas/PCEternitiesMap/issues/new", uri.ToString());
+        Assert.Contains("ui%20boom", uri.AbsoluteUri);
+        File.Delete(log);
+    }
+
+    [Fact]
+    public void DescribeState_Board_ListsGameAndRecentMessages()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one", cards: string.Join(", ", Enumerable.Range(1, 9).Select(i =>
+            $$"""{ "id": "p{{i}}", "name": "Plane {{i}}", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-00000000000{{i}}" }"""))));
+        var main = Main();
+        var menu = _f.Menu();
+        main.ShowMenu(menu);
+        menu.NewGameCommand.Execute(null);
+        main.ShowGame(_f.Started[0], _f.Services(), []);
+
+        var text = main.DescribeState();
+        Assert.Contains("Screen: board", text);
+        Assert.Contains("Deck: 4 cards", text);
+        Assert.Contains("Active: Plane", text);
+        Assert.Contains("\"PhenomenonMode\"", text); // the settings, as saved
+        Assert.Contains("Enabled card sets: one", text);
+    }
 }

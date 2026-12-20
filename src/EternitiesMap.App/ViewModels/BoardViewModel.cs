@@ -104,6 +104,25 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] private IReadOnlyList<CardDef> _persistentPhenomena = [];
 
+    /// <summary>The game's state for a crash report: planes, map, deck, pending step, players and the latest messages.</summary>
+    public string Describe()
+    {
+        var state = _game.State;
+        static string Names(IEnumerable<CardDef> cards) => string.Join(", ", cards.Select(c => $"{c.Name} [{c.Id}]"));
+        var lines = new List<string>
+        {
+            $"Active: {Names(state.Active)}",
+            $"Map: {state.Map.Count} cells: " + string.Join("; ", state.Map.OrderBy(kv => kv.Key.Y).ThenBy(kv => kv.Key.X)
+                .Select(kv => $"({kv.Key.X},{kv.Key.Y}) {string.Join(" + ", kv.Value.Select(c => c.Id))}")),
+            $"Deck: {state.Deck.Count} cards; phenomenon pool: {state.PhenomenonPool.Count}; persistent phenomena: {Names(state.PersistentPhenomena)}",
+            $"Pending: {state.Pending?.GetType().Name ?? "none"}; overlay: {Overlay?.GetType().Name ?? "none"}; undo: {_game.UndoBlockedReason ?? "available"}",
+        };
+        if (state.Turns is { } turns) lines.Add($"Players: {string.Join(", ", turns.Players)}; active: {turns.Active}");
+        lines.Add("Recent messages (newest first):");
+        lines.AddRange(Toasts.Log.Take(30).Select(m => $"  {(m.IsWarning ? "! " : "")}{m.Text}"));
+        return string.Join(Environment.NewLine, lines);
+    }
+
     /// <summary>Cards still in the planar deck ("Deck: 12 cards" / "Deck: empty").</summary>
     [ObservableProperty] private string _cardsLeft = "";
 

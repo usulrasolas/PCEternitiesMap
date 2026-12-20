@@ -36,11 +36,15 @@
         </Border>
         <SelectableTextBlock Name="ErrorLogPath" Classes="secondary" Text="{Binding LogText}" TextWrapping="Wrap"
                              IsVisible="{Binding HasLog}" HorizontalAlignment="Center" />
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.L}" HorizontalAlignment="Center">
-          <Button Name="ErrorOkButton" HorizontalContentAlignment="Center" Content="OK" Command="{Binding DismissCommand}" MinWidth="120" />
-          <Button Name="ErrorLogButton" HorizontalContentAlignment="Center" Content="Open log folder" Command="{Binding OpenLogFolderCommand}" IsVisible="{Binding HasLog}" />
-          <Button Name="ErrorQuitButton" HorizontalContentAlignment="Center" Content="Quit" Command="{Binding QuitCommand}" IsVisible="{Binding CanQuit}" MinWidth="120" />
-        </StackPanel>
+        <TextBlock Name="ErrorCopyStatus" Classes="gold" Text="{Binding CopyStatus}" HorizontalAlignment="Center"
+                   IsVisible="{Binding CopyStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorOkButton" HorizontalContentAlignment="Center" Content="OK" Command="{Binding DismissCommand}" MinWidth="120" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorCopyButton" HorizontalContentAlignment="Center" Content="Copy report" Command="{Binding CopyReportCommand}" IsVisible="{Binding HasLog}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorGitHubButton" HorizontalContentAlignment="Center" Content="Report on GitHub" Command="{Binding ReportOnGitHubCommand}" IsVisible="{Binding HasLog}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorLogButton" HorizontalContentAlignment="Center" Content="Open log folder" Command="{Binding OpenLogFolderCommand}" IsVisible="{Binding HasLog}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorQuitButton" HorizontalContentAlignment="Center" Content="Quit" Command="{Binding QuitCommand}" IsVisible="{Binding CanQuit}" MinWidth="120" />
+        </WrapPanel>
       </StackPanel>
     </ScrollViewer>
   </Border>

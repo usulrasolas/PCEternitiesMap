@@ -211,6 +211,9 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         public void Report(DownloadProgress value) => dispatcher.Post(() => apply(value));
     }
 
+    /// <summary>The services this menu uses (for crash reports).</summary>
+    internal AppServices Services => _services;
+
     /// <summary>Shows an error card over the window (set by the main window); null: the banner alone.</summary>
     public Action<ErrorCard, string?>? ShowError { get; set; }
 

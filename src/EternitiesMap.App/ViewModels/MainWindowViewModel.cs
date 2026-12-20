@@ -73,7 +73,34 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     /// <summary>Shows an error card (replacing any shown); "OK" closes it, "Quit" (when given) runs <paramref name="quit"/>.</summary>
     public void ShowNotice(ErrorCard card, string? details, string? logPath = null, Action? quit = null) =>
-        Notice = new ErrorNoticeViewModel(card, details, logPath, () => Notice = null, quit, path => _ = _links.OpenFolderAsync(path));
+        Notice = new ErrorNoticeViewModel(card, details, logPath, () => Notice = null, quit,
+            path => _ = _links.OpenFolderAsync(path), CopyText, uri => _ = _links.OpenAsync(uri));
+
+    /// <summary>Puts text on the clipboard (set by the app once the window exists); null: "Copy report" is unavailable.</summary>
+    public Func<string, Task>? CopyText { get; set; }
+
+    private AppServices? _services;
+
+    /// <summary>
+    /// The app's state for a crash report: the screen, the saved settings, the enabled card sets and, during a game, the
+    /// game itself and its recent messages. Never mentions anything outside the app.
+    /// </summary>
+    public string DescribeState()
+    {
+        var services = _services ?? _menu?.Services;
+        var lines = new List<string> { $"Screen: {(Current is BoardViewModel ? "board" : Current is StartMenuViewModel ? "start menu" : "other")}" };
+        if (services is not null)
+        {
+            lines.Add("Enabled card sets: " + string.Join(", ", services.Catalog.Packs
+                .Where(p => services.Resolve().IsPackEnabled(p.Pack.Manifest.Id))
+                .Select(p => p.Pack.Manifest.Id + (p.OverridesBuiltIn ? " (user override)" : ""))));
+            if (services.Catalog.Failures.Count > 0)
+                lines.Add("Card sets that failed to load: " + string.Join("; ", services.Catalog.Failures.Select(f => $"{f.Folder}: {f.Error}")));
+            lines.Add("Settings: " + System.Text.Json.JsonSerializer.Serialize(services.Settings));
+        }
+        if (Current is BoardViewModel board) lines.Add(board.Describe());
+        return string.Join(Environment.NewLine, lines);
+    }
 
     /// <summary>
     /// Switches to the board for a started game; <paramref name="startEvents"/> are shown as its first toasts.
@@ -81,6 +108,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// </summary>
     public void ShowGame(Game game, AppServices services, IReadOnlyList<GameEvent> startEvents)
     {
+        _services = services;
         var useScryfall = services.Settings.UseScryfallImages;
         CancelDownload();
         (Current as BoardViewModel)?.Dispose();

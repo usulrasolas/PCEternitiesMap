@@ -7,33 +7,54 @@ namespace EternitiesMap.App.Services;
 /// <summary>
 /// Writes crash reports to a folder (normally AppPaths.Logs) and finds the one left by a crash that ended the previous
 /// session. File names: crash-yyyyMMdd-HHmmss-fff[-fatal].txt; a fatal report is renamed to *-seen.txt once reported.
+/// Only the newest <see cref="KeepReports"/> reports are kept.
 /// </summary>
 public sealed class CrashLog(string folder)
 {
+    public const int KeepReports = 20;
+
     public string Folder { get; } = folder;
 
+    /// <summary>"2.0.0-preview+abc1234" (the SDK adds the git commit), or the assembly version.</summary>
+    public static string AppVersion { get; } =
+        typeof(CrashLog).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? typeof(CrashLog).Assembly.GetName().Version?.ToString() ?? "unknown";
+
+    private static readonly DateTime Started = DateTime.UtcNow;
+
     /// <summary>The path written, or null when it couldn't be written (a crash report must never throw).</summary>
-    public string? Write(Exception exception, bool fatal)
+    public string? Write(Exception exception, bool fatal, string context = "")
     {
         try
         {
             Directory.CreateDirectory(Folder);
-            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+            var now = DateTime.Now;
+            var stamp = now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+            // Several crashes in one millisecond (a crash loop) each get their own file: -2, -3, ... never overwrite.
             var path = Path.Combine(Folder, $"crash-{stamp}{(fatal ? "-fatal" : "")}.txt");
-            var version = Assembly.GetExecutingAssembly().GetName().Version;
+            for (var n = 2; File.Exists(path); n++)
+                path = Path.Combine(Folder, $"crash-{stamp}-{n}{(fatal ? "-fatal" : "")}.txt");
             File.WriteAllText(path,
                 $"""
-                Eternities Map {version} crash report
-                Time: {DateTime.Now:O}
-                Fatal: {fatal}
+                Eternities Map crash report
+                Version: {AppVersion}
+                Time: {now:O} (UTC {now.ToUniversalTime():O}), {(DateTime.UtcNow - Started).TotalMinutes:0} min after start
+                Fatal: {(fatal ? "yes, the app closed" : "no, the app kept running")}
                 OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})
-                Runtime: {RuntimeInformation.FrameworkDescription}
+                Runtime: {RuntimeInformation.FrameworkDescription}, culture {CultureInfo.CurrentCulture.Name}
 
-                What were you doing just before this happened? (add it here before sending)
+                Please review this report before sending it: file paths in it can include your user name.
+
+                What were you doing just before this happened? (add it here)
 
 
+                ===== State =====
+                {(string.IsNullOrWhiteSpace(context) ? "(not available)" : context)}
+
+                ===== Exception =====
                 {exception}
                 """);
+            Prune();
             return path;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
@@ -57,6 +78,16 @@ public sealed class CrashLog(string folder)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
+        }
+    }
+
+    private void Prune()
+    {
+        // Names start with the timestamp, so ordinal order is age order.
+        foreach (var old in Directory.GetFiles(Folder, "crash-*.txt").OrderDescending(StringComparer.Ordinal).Skip(KeepReports))
+        {
+            try { File.Delete(old); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 }
