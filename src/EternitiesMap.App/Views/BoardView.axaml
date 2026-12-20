@@ -53,9 +53,10 @@
               <Button.ContentTemplate>
                 <DataTemplate x:DataType="x:String">
                   <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Name="PlaneswalkSymbol" Text="&quot;" FontFamily="{DynamicResource SymbolFont}" FontSize="{DynamicResource StatusFontSize}"
-                               VerticalAlignment="Center"
-                               IsVisible="{Binding, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=Cancel}" />
+                    <Path Name="PlaneswalkSymbolPath" Data="{DynamicResource PlaneswalkerSymbol}" Stretch="Uniform"
+                          Fill="{Binding $parent[Button].Foreground}" Height="{DynamicResource StatusFontSize}"
+                          VerticalAlignment="Center"
+                          IsVisible="{Binding, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=Cancel}" />
                     <TextBlock Text="{Binding}" VerticalAlignment="Center" />
                   </StackPanel>
                 </DataTemplate>

@@ -13,7 +13,9 @@ embedding in software. They are **not** covered by this project's GPLv3.
 Written permission from the author to include the fonts in this repository and in release downloads has been
 requested.
 
-## Chaos symbol
+## Planeswalker and chaos symbols
 
-The Planechase chaos symbol (`ChaosSymbol` in `Styles/Theme.axaml`) is a vector path traced from an image on the
-Magic: The Gathering fan wiki that is marked free to use. No image file is shipped.
+The planeswalker and chaos symbols are trademarks of Wizards of the Coast LLC, traced from fan-wiki images and used under the Wizards of the Coast Fan Content Policy.
+
+They are vector paths (`PlaneswalkerSymbol` and `ChaosSymbol` in `Styles/Theme.axaml`); no image file is shipped.
+The Planewalker Dings font stays packaged (`SymbolFont`) but the Planeswalk button now uses the vector symbol.

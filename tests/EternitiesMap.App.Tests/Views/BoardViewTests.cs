@@ -58,6 +58,27 @@ public class BoardViewTests
                     || path.TranslatePoint(default, chaos)!.Value.X < chaos.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Chaos").TranslatePoint(default, chaos)!.Value.X);
     }
 
+    [AvaloniaFact]
+    public void PlaneswalkButton_ShowsThePlaneswalkerSymbol_BesideItsLabel_HiddenOnCancel_SameHeightAsChaos()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        var button = Named<Button>(view, "PlaneswalkButton");
+        var path = button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        Assert.True(Application.Current!.TryFindResource("PlaneswalkerSymbol", out var symbol));
+        Assert.Same(symbol, path.Data);
+        Assert.True(path.Bounds.Width > 4 && path.Bounds.Height > 4, $"symbol bounds {path.Bounds}");
+        var label = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Planeswalk");
+        Assert.True(path.TranslatePoint(default, button)!.Value.X < label.TranslatePoint(default, button)!.Value.X);
+        var chaosPath = Named<Button>(view, "ChaosButton").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        Assert.Equal(chaosPath.Bounds.Height, path.Bounds.Height, 0.5);
+
+        vm.PlaneswalkCommand.Execute(null);
+        window.UpdateLayout();
+        Assert.Equal("Cancel", button.Content);
+        Assert.False(button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().IsVisible);
+    }
+
     private static Rect BoundsIn(Visual control, Visual root) =>
         new(control.TranslatePoint(default, root) ?? throw new InvalidOperationException("not in tree"), control.Bounds.Size);
 
