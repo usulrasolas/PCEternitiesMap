@@ -277,6 +277,55 @@ public class BoardViewTests
     }
 
     [AvaloniaFact]
+    public void Board_PickOverlay_TapACard_ChosenOnTopAndWalkResumes()
+    {
+        var pick = Phen("Interplanar Tunnel", B("phenomenonPickToTop", ("reveal", "3")));
+        var settings = new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100, PhenomenonHellrideChance = 0 };
+        var game = TestGames.Create([.. Planes(12), pick], settings, start: true);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        Click(window, Centre(Named<Button>(view, "PlaneswalkButton"), window));
+        Click(window, Centre(CardAt(view, East), window));
+
+        var pending = Assert.IsType<PickOne>(game.State.Pending);
+        var overlay = Assert.IsType<PickOverlay>(vm.Overlay);
+        Assert.Equal(pending.Options.Select(c => c.Name), overlay.Cards.Select(c => c.Name));
+        Assert.All(overlay.Cards, c => Assert.True(c.IsPickable));
+        Assert.Equal(["Undo"], overlay.Buttons.Select(b => b.Label));
+        Assert.Equal("Interplanar Tunnel: Choose the plane to put on top of the planar deck", overlay.Title);
+        var frames = view.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "OverlayCardFrame").ToList();
+        Assert.Equal(3, frames.Count);
+
+        var chosen = pending.Options[1];
+        Click(window, Centre(frames[1], window));
+
+        Assert.Null(game.State.Pending);
+        Assert.Null(vm.Overlay);
+        Assert.Equal("P3", Assert.Single(game.State.Map[Coord.Origin]).Name); // the walk resumed
+        Assert.Contains($"{chosen.Name} put on top of the planar deck", vm.Toasts.Log.Select(m => m.Text));
+        // On top, so it is the first plane drawn when the walk fills in the new neighbours.
+        Assert.Contains(game.State.Map.Values.SelectMany(c => c), c => c.Name == chosen.Name);
+    }
+
+    [AvaloniaFact]
+    public void Board_NextTurn_UpkeepCounter_ToastAndBadge()
+    {
+        var game = Started(Plane("Clock Tower", "time", B("counterOnUpkeep", ("amount", "1"))), players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        Assert.Null(((CellViewModel)CardAt(view, Coord.Origin).DataContext!).Badge);
+
+        Click(window, Centre(Named<Button>(view, "NextTurnButton"), window));
+
+        Assert.Equal("Bob", game.State.Turns!.Active);
+        Assert.Contains("Clock Tower: 1 time", vm.Toasts.Visible.Select(m => m.Text));
+        Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Clock Tower: 1 time" && t.FindAncestorOfType<ToastHost>() is not null);
+        var cell = CardAt(view, Coord.Origin);
+        Assert.Equal("1 time", ((CellViewModel)cell.DataContext!).Badge);
+        Assert.Contains(cell.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "1 time" && t.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
     public void Board_ModalBlocksBoard()
     {
         var game = Started();
