@@ -23,8 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" Exclude="Assets\credits.txt" />
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\credits.txt;Assets\error-cards.json" />
     <EmbeddedResource Include="Assets\credits.txt" LogicalName="EternitiesMap.App.credits.txt" />
+    <EmbeddedResource Include="Assets\error-cards.json" LogicalName="EternitiesMap.App.error-cards.json" />
   </ItemGroup>
 
 </Project>

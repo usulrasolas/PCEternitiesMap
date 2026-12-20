@@ -14,4 +14,6 @@ public static class AppPaths
     public static string SettingsFile() => Path.Combine(UserData(), "settings.json");
 
     public static string ScryfallCache() => Path.Combine(UserData(), "cache", "scryfall");
+
+    public static string Logs() => Path.Combine(UserData(), "logs");
 }

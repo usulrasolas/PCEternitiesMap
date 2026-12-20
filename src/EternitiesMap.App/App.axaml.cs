@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Logging;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using EternitiesMap.App.Presentation;
 using EternitiesMap.App.Services;
 using EternitiesMap.App.ViewModels;
 using EternitiesMap.App.Views;
@@ -50,9 +52,40 @@ public partial class App : Application
                 http.Dispose();
             };
             main.ShowMenu(menu);
+            WatchForCrashes(new CrashLog(AppPaths.Logs()), main, desktop);
             desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Crash handling. An exception on the UI thread is logged and shown as "Something Has Gone Wrong" (keep going or quit);
+    /// one that ends the process is logged as fatal and shown as "The End of Everything" on the next start. A task's
+    /// unobserved exception is only logged.
+    /// </summary>
+    private static void WatchForCrashes(CrashLog log, MainWindowViewModel main, IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        if (log.TakeUnseenFatal() is { } last)
+            main.ShowNotice(ErrorCards.Get(ErrorCards.CriticalLogic), "Eternities Map closed unexpectedly last time.", last);
+
+        // Errors that keep coming while the card is up (e.g. one thrown while drawing it) must not trap the app in a loop:
+        // the third in a row is left unhandled and ends the process (logged as fatal by the handler below).
+        var repeats = 0;
+        Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            var path = log.Write(e.Exception, fatal: false);
+            repeats = main.Notice?.Card.Id == ErrorCards.Unhandled ? repeats + 1 : 0;
+            if (repeats >= 2) return;
+            e.Handled = true;
+            main.ShowNotice(ErrorCards.Get(ErrorCards.Unhandled), e.Exception.Message, path, () => desktop.Shutdown());
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            log.Write(e.ExceptionObject as Exception ?? new InvalidOperationException(e.ExceptionObject?.ToString()), fatal: true);
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            log.Write(e.Exception, fatal: false);
+            e.SetObserved();
+        };
     }
 }

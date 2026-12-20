@@ -211,6 +211,9 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         public void Report(DownloadProgress value) => dispatcher.Post(() => apply(value));
     }
 
+    /// <summary>Shows an error card over the window (set by the main window); null: the banner alone.</summary>
+    public Action<ErrorCard, string?>? ShowError { get; set; }
+
     /// <summary>How many cards a new game would deal with the current card sets, options and phenomenon mode.</summary>
     [ObservableProperty]
     private string _deckSummary = "";
@@ -321,6 +324,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         if (deck.Reason is not null)
         {
             Banner = deck.Reason;
+            ShowError?.Invoke(ErrorCards.Get(ErrorCards.NoPlanes), deck.Reason);
             return false;
         }
         if (Players.Validation is { } invalid)

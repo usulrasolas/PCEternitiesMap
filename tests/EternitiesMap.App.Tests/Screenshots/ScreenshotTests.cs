@@ -120,6 +120,37 @@ public sealed class ScreenshotTests
         Assert.True(new FileInfo(path).Length > 10 * 1024, $"{path} is only {new FileInfo(path).Length} bytes");
     }
 
+    /// <summary>All error cards in a grid on the void backdrop (design preview).</summary>
+    [AvaloniaFact]
+    public void ErrorCards_Gallery()
+    {
+        var grid = new Avalonia.Controls.Primitives.UniformGrid { Columns = 4, Margin = new Avalonia.Thickness(24) };
+        foreach (var card in EternitiesMap.App.Presentation.ErrorCards.All)
+            grid.Children.Add(new EternitiesMap.App.Controls.ErrorCardView { DataContext = card, Margin = new Avalonia.Thickness(14) });
+        var window = new Window { Content = new Panel { Children = { new EternitiesMap.App.Controls.VoidBackdrop(), grid } } };
+        Capture(window, "error-cards", 2400, 1300);
+    }
+
+    [AvaloniaFact]
+    public void ErrorCard_Single()
+    {
+        var card = new EternitiesMap.App.Controls.ErrorCardView
+        {
+            DataContext = EternitiesMap.App.Presentation.ErrorCards.Get("invalid-plane"), Margin = new Avalonia.Thickness(60),
+        };
+        var window = new Window { Content = new Panel { Children = { new EternitiesMap.App.Controls.VoidBackdrop(), card } } };
+        Capture(window, "error-card-single", 1280, 960);
+    }
+
+    [AvaloniaFact]
+    public void ErrorCard_OverStartMenu()
+    {
+        using var s = new Stack();
+        s.Main.ShowNotice(EternitiesMap.App.Presentation.ErrorCards.Get("no-planes"),
+            "No cards are enabled — turn on at least one card set");
+        Capture(s.Window, "error-empty-world", 1920, 1080);
+    }
+
     [AvaloniaFact]
     public void StartMenu_CardSets()
     {

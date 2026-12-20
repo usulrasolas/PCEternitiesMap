@@ -139,6 +139,21 @@
     <!-- Cards shown large in the overlay: drop shadow plus a faint gold halo. -->
     <BoxShadows x:Key="Shadow.OverlayCard">0 10 30 0 #C0000000, 0 0 22 0 #40E3C27A</BoxShadows>
 
+    <!-- ===== Error cards: crimson means "something went wrong" (one meaning, like the glows) ===== -->
+    <SolidColorBrush x:Key="Error.Edge" Color="#D9485F" />
+    <SolidColorBrush x:Key="Error.EdgeFaint" Color="#66D9485F" />
+    <SolidColorBrush x:Key="Error.TagFill" Color="#4A1426" />
+    <SolidColorBrush x:Key="Error.Symbol" Color="#38D9485F" />
+    <LinearGradientBrush x:Key="Error.Frame" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#1E1230" />
+      <GradientStop Offset="1" Color="#0D1024" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="Error.Art" Center="50%,45%" GradientOrigin="50%,45%" RadiusX="70%" RadiusY="90%">
+      <GradientStop Offset="0" Color="#4A1430" />
+      <GradientStop Offset="0.6" Color="#1A1036" />
+      <GradientStop Offset="1" Color="#070914" />
+    </RadialGradientBrush>
+    <BoxShadows x:Key="Glow.Error">0 0 0 1 #66D9485F, 0 0 36 4 #59D9485F, 0 12 32 0 #C0000000</BoxShadows>
     <!-- ===== Toasts ===== -->
     <SolidColorBrush x:Key="Toast.Bar" Color="#E3C27A" />
     <SolidColorBrush x:Key="Toast.WarningBar" Color="#F0B44A" />
@@ -425,6 +440,109 @@
   </Style>
 
   <!-- ============ Toasts and the log: glass with a gold accent bar on the left ============ -->
+  <!-- ===== Error cards (Controls/ErrorCardView; sizes are in the card's own 880 x 630 space, scaled by its Viewbox) ===== -->
+  <Style Selector="Border.errorcard">
+    <Setter Property="Background" Value="{DynamicResource Error.Frame}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Error.Edge}" />
+    <Setter Property="BorderThickness" Value="3" />
+    <Setter Property="CornerRadius" Value="22" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Glow.Error}" />
+  </Style>
+  <Style Selector="Border.errorplate">
+    <Setter Property="Background" Value="{DynamicResource Glass.Badge}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Error.EdgeFaint}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="16,6" />
+  </Style>
+  <Style Selector="TextBlock.errorname">
+    <Setter Property="FontFamily" Value="{DynamicResource TitleFont}" />
+    <Setter Property="FontSize" Value="40" />
+    <Setter Property="Foreground" Value="{DynamicResource Gold.Text}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.errorart">
+    <Setter Property="Background" Value="{DynamicResource Error.Art}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.EdgeFaint}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="MinHeight" Value="150" />
+  </Style>
+  <Style Selector="Path.errorartsymbol">
+    <Setter Property="Fill" Value="{DynamicResource Error.Symbol}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Margin" Value="24" />
+  </Style>
+  <Style Selector="TextBlock.errorcode">
+    <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Margin" Value="12,8" />
+  </Style>
+  <Style Selector="Border.errortype">
+    <Setter Property="Background" Value="{DynamicResource Glass.Badge}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="14,6" />
+  </Style>
+  <Style Selector="Border.errortype TextBlock">
+    <Setter Property="FontSize" Value="24" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+  </Style>
+  <Style Selector="Border.pill.errortag">
+    <Setter Property="Background" Value="{DynamicResource Error.TagFill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Error.Edge}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Border.pill.errortag TextBlock">
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Border.errortext">
+    <Setter Property="Background" Value="{DynamicResource Glass.Strong}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="18,12" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+  <Style Selector="Border.errortext TextBlock">
+    <Setter Property="FontSize" Value="22" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+  </Style>
+  <Style Selector="Border.errortext TextBlock.errorflavor">
+    <Setter Property="FontSize" Value="19" />
+    <Setter Property="FontStyle" Value="Italic" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+  </Style>
+  <Style Selector="TextBlock.errorfooter">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Margin" Value="0,6,4,0" />
+  </Style>
+  <Style Selector="Path.inlinesymbol">
+    <Setter Property="Fill" Value="{DynamicResource Gold.Text}" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Margin" Value="2,0" />
+  </Style>
+  <Style Selector="Border.manapip">
+    <Setter Property="Background" Value="{DynamicResource Text.Secondary}" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Margin" Value="2,0" />
+  </Style>
+  <Style Selector="Border.manapip > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Text.OnGold}" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="Border.toast">
     <Setter Property="Background" Value="{DynamicResource Glass.Toast}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Toast.Bar}" />

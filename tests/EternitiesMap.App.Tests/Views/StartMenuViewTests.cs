@@ -162,4 +162,29 @@ public sealed class StartMenuViewTests : IDisposable
         window.UpdateLayout();
         Assert.All(sliders, s => Assert.False(s.IsEffectivelyVisible));
     }
+
+    [AvaloniaFact]
+    public void MainWindow_ErrorCard_CoversTheMenu_OkCloses()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        main.ShowMenu(_f.Menu());
+        var window = new MainWindow { DataContext = main, Width = 1280, Height = 800 };
+        window.Show();
+        main.ShowNotice(EternitiesMap.App.Presentation.ErrorCards.Get("no-planes"), "No cards are enabled");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var layer = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ErrorLayer");
+        Assert.True(layer.IsEffectivelyVisible);
+        Assert.Equal(new Rect(window.ClientSize), layer.Bounds); // covers the whole window: the menu can't be clicked
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "ErrorName" && t.Text == "An Empty World");
+        Assert.Contains(window.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.Text == "No cards are enabled");
+        var quit = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ErrorQuitButton");
+        Assert.False(quit.IsVisible);
+
+        window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ErrorOkButton").Command!.Execute(null);
+        window.UpdateLayout();
+        Assert.Null(main.Notice);
+        Assert.False(layer.IsVisible);
+    }
 }

@@ -61,6 +61,8 @@ If you need a new value, add a token first.
 | | `Glow.Edge`, `Opacity.Dim`, `Opacity.DisabledSymbol` | 1.5 px, 0.4, 0.45 | card edge, dimmed non-targets, disabled symbol |
 | Toast | `Toast.Bar` / `Toast.WarningBar` | `#E3C27A` / `#F0B44A` | 4 px left accent bar |
 
+**Error crimson.** `Error.Edge` `#D9485F` and its family mean "something went wrong" and appear only on error cards. Contrast: Text.Primary on `Error.TagFill` is 12.8:1, and the rules text sits on `Glass.Strong` (14.5:1).
+
 **Glow semantics.** Each glow colour has exactly one meaning: gold for walk, violet for hellride, cyan for active,
 and the gold ring for focus. Do not reuse them for decoration. A new state that needs highlighting gets its own
 `Glow.<State>.*` tokens.
@@ -156,6 +158,7 @@ already applied. On top of that the board scales to the *window*:
 | `CardView` | board cell: `Frame` (shadow and glow, unclipped) wrapping `Glow` (clips to the rounded corners); classes `filled`, `active`, `target`, `hellride`, `dimmed` |
 | `TextBlock.title` / `.gold` / `.secondary` | title font in gold / gold ink / secondary text |
 | `Path.symbol` | a planeswalker or chaos symbol on a button |
+| `ErrorCardView` | an error card drawn by the app (`Presentation/ErrorCards`, `Assets/error-cards.json`): crimson `Error.*` frame and glow, name plate, art box, type line with the error's meaning, rules text with `{chaos}`/`{planeswalk}`/`{N}` symbols; shown over the window by `MainWindow`'s `ErrorLayer` |
 | `VoidBackdrop` | the starfield backdrop: first child of the board and start menu, not hit-testable |
 
 ### Board, choosing where to planeswalk

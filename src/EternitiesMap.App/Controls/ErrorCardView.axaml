@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:EternitiesMap.App.Presentation"
+             x:Class="EternitiesMap.App.Controls.ErrorCardView"
+             x:DataType="p:ErrorCard"
+             ClipToBounds="False">
+  <!-- An error card drawn by the app (landscape, plane proportions 88:63): name plate, "art" box, type line, rules
+       text and flavour. All colours are Error.* / theme tokens; the art box shows the chaos symbol until real
+       artwork is bundled. Scales as a whole through the Viewbox. -->
+  <Viewbox Stretch="Uniform">
+    <Border Classes="errorcard" Width="880" Height="630">
+      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto" Margin="18">
+        <Border Grid.Row="0" Classes="errorplate">
+          <TextBlock Name="ErrorName" Classes="errorname" Text="{Binding Name}" />
+        </Border>
+        <Border Grid.Row="1" Classes="errorart" Margin="0,10">
+          <Panel>
+            <Path Classes="errorartsymbol" Data="{DynamicResource ChaosSymbol}" />
+            <TextBlock Classes="errorcode" Text="{Binding Id, StringFormat='ERR · {0}'}" />
+          </Panel>
+        </Border>
+        <Border Grid.Row="2" Classes="errortype">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Name="ErrorType" Text="{Binding TypeLine}" VerticalAlignment="Center" />
+            <Border Grid.Column="1" Classes="pill errortag">
+              <TextBlock Text="{Binding Meaning}" />
+            </Border>
+          </Grid>
+        </Border>
+        <Border Grid.Row="3" Classes="errortext">
+          <StackPanel Spacing="{DynamicResource Space.M}">
+            <TextBlock Name="ErrorRules" TextWrapping="Wrap" />
+            <TextBlock Name="ErrorFlavor" Classes="errorflavor" Text="{Binding Flavor}" TextWrapping="Wrap"
+                       IsVisible="{Binding Flavor, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </Border>
+        <TextBlock Grid.Row="4" Classes="errorfooter" Text="Blind Eternities Map · error card" />
+      </Grid>
+    </Border>
+  </Viewbox>
+</UserControl>

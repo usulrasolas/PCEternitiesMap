@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using EternitiesMap.App.Presentation;
 using EternitiesMap.App.Services;
 using EternitiesMap.Core;
 using EternitiesMap.Core.Events;
@@ -62,8 +63,17 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     public void ShowMenu(StartMenuViewModel menu)
     {
         _menu = menu;
+        menu.ShowError = (card, details) => ShowNotice(card, details);
         Current = menu;
     }
+
+    /// <summary>The error card shown over everything; null when there is none.</summary>
+    [ObservableProperty]
+    private ErrorNoticeViewModel? _notice;
+
+    /// <summary>Shows an error card (replacing any shown); "OK" closes it, "Quit" (when given) runs <paramref name="quit"/>.</summary>
+    public void ShowNotice(ErrorCard card, string? details, string? logPath = null, Action? quit = null) =>
+        Notice = new ErrorNoticeViewModel(card, details, logPath, () => Notice = null, quit, path => _ = _links.OpenFolderAsync(path));
 
     /// <summary>
     /// Switches to the board for a started game; <paramref name="startEvents"/> are shown as its first toasts.
