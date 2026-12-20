@@ -239,4 +239,46 @@ public sealed class ScryfallDownloaderTests : IDisposable
         Assert.Null(_cache.PathFor(b));
         Assert.DoesNotContain(_handler.Requests, r => r.Uri.ToString().Contains(b));
     }
+    [Fact]
+    public async Task Download_TwoConcurrentRuns_FetchEachIdOnce()
+    {
+        var ids = Enumerable.Range(0, 6).Select(_ => NewId()).ToArray();
+        foreach (var id in ids) Serve(id);
+        var stored = 0;
+        _dl.ImageStored += _ => Interlocked.Increment(ref stored);
+        var cards = ids.Select(Card).ToList();
+
+        var both = Task.WhenAll(_dl.DownloadMissingAsync(cards, null, CancellationToken.None),
+            _dl.DownloadMissingAsync(cards, null, CancellationToken.None));
+        var r = await ScryfallClientTests.Pump(both, _time);
+
+        Assert.Equal(6, _handler.Requests.Count(q => q.Uri.Host == "api.scryfall.com"));
+        Assert.Equal(6, _handler.Requests.Count(q => q.Uri.Host == "cards.scryfall.io"));
+        Assert.Equal(6, stored);
+        Assert.All(r, s =>
+        {
+            Assert.Equal(0, s.Failed);
+            Assert.False(s.Cancelled);
+            Assert.Equal(6, s.Downloaded + s.AlreadyCached);
+        });
+    }
+
+    [Fact]
+    public async Task Download_CancelledWhileWaitingForAnotherRun_ReturnsCancelled()
+    {
+        var ids = Enumerable.Range(0, 3).Select(_ => NewId()).ToArray();
+        foreach (var id in ids) Serve(id);
+        var cards = ids.Select(Card).ToList();
+        using var cts = new CancellationTokenSource();
+
+        var first = _dl.DownloadMissingAsync(cards, null, CancellationToken.None);
+        var second = _dl.DownloadMissingAsync(cards, null, cts.Token);
+        cts.Cancel();
+        var s2 = await ScryfallClientTests.Pump(second, _time);
+        var s1 = await ScryfallClientTests.Pump(first, _time);
+
+        Assert.True(s2.Cancelled);
+        Assert.Equal(0, s2.Downloaded);
+        Assert.Equal(new DownloadSummary(3, 0, 0, false, null), s1);
+    }
 }

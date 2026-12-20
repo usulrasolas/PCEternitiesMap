@@ -6,11 +6,17 @@ public sealed record DownloadProgress(int Done, int Total, int Failed, string? L
 
 public sealed record DownloadSummary(int Downloaded, int AlreadyCached, int Failed, bool Cancelled, string? Message);
 
-/// <summary>Fetches missing Scryfall images one at a time (the client's gate spaces them). Never throws.</summary>
+/// <summary>
+/// Fetches missing Scryfall images one at a time (the client's gate spaces them). Concurrent runs on one instance take
+/// turns per id, so an id another run just saved counts as already cached instead of being fetched again. Never throws.
+/// </summary>
 public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache cache)
 {
     private const string Unreachable = "Scryfall couldn't be reached";
     private const int MaxConsecutiveUnreachable = 5;
+
+    /// <summary>Held around each id's check-fetch-store step.</summary>
+    private readonly SemaphoreSlim _step = new(1, 1);
 
     /// <summary>Raised after a successful store, on the downloading thread.</summary>
     public event Action<string>? ImageStored;
@@ -33,25 +39,36 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
         {
             var id = ids[i];
             if (ct.IsCancellationRequested) return new DownloadSummary(downloaded, cached, failed, true, message);
-            if (cache.PathFor(id) is not null) { cached++; done++; Report(); continue; }
-
-            FetchResult result;
-            try { result = await client.FetchImageAsync(id, ct).ConfigureAwait(false); }
+            try { await _step.WaitAsync(ct).ConfigureAwait(false); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 return new DownloadSummary(downloaded, cached, failed, true, message);
             }
 
-            string? error = result.Error;
-            if (error is null)
+            string? error;
+            try
             {
-                if (cache.Store(id, result.Bytes!) is null) error = "couldn't save image";
-                else
+                if (cache.PathFor(id) is not null) { cached++; done++; Report(); continue; }
+
+                FetchResult result;
+                try { result = await client.FetchImageAsync(id, ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
-                    downloaded++;
-                    try { ImageStored?.Invoke(id); } catch (Exception) { /* a faulty subscriber must not stop the download */ }
+                    return new DownloadSummary(downloaded, cached, failed, true, message);
+                }
+
+                error = result.Error;
+                if (error is null)
+                {
+                    if (cache.Store(id, result.Bytes!) is null) error = "couldn't save image";
+                    else
+                    {
+                        downloaded++;
+                        try { ImageStored?.Invoke(id); } catch (Exception) { /* a faulty subscriber must not stop the download */ }
+                    }
                 }
             }
+            finally { _step.Release(); }
 
             done++;
             if (error is null) streak = 0;
