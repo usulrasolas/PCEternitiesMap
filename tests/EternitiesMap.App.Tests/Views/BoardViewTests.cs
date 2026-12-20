@@ -498,6 +498,26 @@ public class BoardViewTests
         Assert.True(Named<Button>(view, "ModalOkButton").Focusable);
     }
 
+    [AvaloniaTheory]
+    [InlineData(1080, 1920)]
+    [InlineData(1920, 1080)]
+    public void Board_CounterValue_OneLineBetweenButtons(double width, double height)
+    {
+        var vm = Board(Started(Plane("P0", "scroll")));
+        var (_, view) = Show(vm, width, height);
+        var label = Named<TextBlock>(view, "CounterLabel");
+        var value = Named<TextBlock>(view, "CounterValue");
+        Assert.Equal("P0 · scroll", label.Inlines!.Text);
+        Assert.Equal("0", value.Text);
+        Assert.Single(value.TextLayout.TextLines);
+        var minus = BoundsIn(view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "−"), view);
+        var plus = BoundsIn(view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "+"), view);
+        var shown = BoundsIn(value, view);
+        Assert.True(shown.Left >= minus.Right - Eps && shown.Right <= plus.Left + Eps, $"{shown} not between {minus} and {plus}");
+        Assert.Equal(minus.Center.Y, shown.Center.Y, 1.0);
+        Assert.True(BoundsIn(label, view).Bottom <= minus.Top + Eps, "the label sits above the value row");
+    }
+
     [AvaloniaFact]
     public void Board_DisabledButton_TooltipAndTapShowReason()
     {
