@@ -40,12 +40,11 @@ public sealed class ScryfallDiskCache
             Directory.CreateDirectory(_directory);
             _writeTemp(temp, bytes);
             File.Move(temp, final, overwrite: true);
-            // Keep one file per id: drop a stale copy with the other extension.
-            var other = Path.Combine(_directory, guid.ToString("D") + (ext == ".jpg" ? ".png" : ".jpg"));
-            if (File.Exists(other)) File.Delete(other);
+            // Keep one file per id: drop a stale copy with the other extension (best effort; never fails the store).
+            TryDelete(Path.Combine(_directory, guid.ToString("D") + (ext == ".jpg" ? ".png" : ".jpg")));
             return final;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception)
         {
             TryDelete(temp);
             return null;
@@ -54,6 +53,6 @@ public sealed class ScryfallDiskCache
 
     private static void TryDelete(string path)
     {
-        try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try { File.Delete(path); } catch (Exception) { }
     }
 }

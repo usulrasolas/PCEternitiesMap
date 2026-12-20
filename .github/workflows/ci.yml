@@ -22,7 +22,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Test
-        run: dotnet test EternitiesMap2.sln --configuration Release
+        run: dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Network"
 
       - name: Screenshots
         if: always()

@@ -1,0 +1,76 @@
+using EternitiesMap.Core.Cards;
+
+namespace EternitiesMap.Packs.Images;
+
+public sealed record DownloadProgress(int Done, int Total, int Failed, string? LastError);
+
+public sealed record DownloadSummary(int Downloaded, int AlreadyCached, int Failed, bool Cancelled, string? Message);
+
+/// <summary>Fetches missing Scryfall images one at a time (the client's gate spaces them). Never throws.</summary>
+public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache cache)
+{
+    private const string Unreachable = "Scryfall couldn't be reached";
+    private const int MaxConsecutiveUnreachable = 5;
+
+    /// <summary>Raised after a successful store, on the downloading thread.</summary>
+    public event Action<string>? ImageStored;
+
+    public async Task<DownloadSummary> DownloadMissingAsync(IEnumerable<CardDef> cards, IProgress<DownloadProgress>? progress, CancellationToken ct)
+    {
+        var ids = cards.Select(c => c.ScryfallId)
+            .Where(id => id is not null && Guid.TryParse(id, out _))
+            .Select(id => Guid.Parse(id!).ToString("D"))
+            .Distinct()
+            .ToList();
+
+        int done = 0, downloaded = 0, cached = 0, failed = 0, streak = 0;
+        string? lastError = null, message = null;
+        var total = ids.Count;
+
+        void Report() => progress?.Report(new DownloadProgress(done, total, failed, lastError));
+
+        foreach (var id in ids)
+        {
+            if (ct.IsCancellationRequested) return new DownloadSummary(downloaded, cached, failed, true, message);
+            if (cache.PathFor(id) is not null) { cached++; done++; Report(); continue; }
+
+            FetchResult result;
+            try { result = await client.FetchImageAsync(id, ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return new DownloadSummary(downloaded, cached, failed, true, message);
+            }
+
+            string? error = result.Error;
+            if (error is null)
+            {
+                if (cache.Store(id, result.Bytes!) is null) error = "couldn't save image";
+                else
+                {
+                    downloaded++;
+                    try { ImageStored?.Invoke(id); } catch (Exception) { /* a faulty subscriber must not stop the download */ }
+                }
+            }
+
+            done++;
+            if (error is null) streak = 0;
+            else
+            {
+                failed++;
+                lastError = error;
+                streak = error == Unreachable ? streak + 1 : 0;
+            }
+            Report();
+
+            if (streak >= MaxConsecutiveUnreachable)
+            {
+                failed += total - done;
+                done = total;
+                message = "Scryfall couldn't be reached — using bundled images";
+                Report();
+                break;
+            }
+        }
+        return new DownloadSummary(downloaded, cached, failed, false, message);
+    }
+}

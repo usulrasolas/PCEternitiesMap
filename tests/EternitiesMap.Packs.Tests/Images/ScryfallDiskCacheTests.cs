@@ -89,4 +89,28 @@ public sealed class ScryfallDiskCacheTests : IDisposable
         Assert.Equal(a, b);
         Assert.Single(Files());
     }
+
+    [Fact]
+    public void Cache_NonIoWriterException_ReturnsNull_NoTempLeft()
+    {
+        var cache = new ScryfallDiskCache(_dir, (temp, bytes) =>
+        {
+            File.WriteAllBytes(temp, bytes[..2]);
+            throw new InvalidOperationException("boom");
+        });
+        Assert.Null(cache.Store(Id, Jpeg));
+        Assert.Empty(Files());
+    }
+
+    [Fact]
+    public void Cache_JpgThenPng_LeavesOnlyPng()
+    {
+        var cache = new ScryfallDiskCache(_dir);
+        cache.Store(Id, Jpeg);
+        var path = cache.Store(Id, Png);
+        Assert.EndsWith(".png", path);
+        var files = Files();
+        Assert.Single(files);
+        Assert.EndsWith(".png", files[0]);
+    }
 }
