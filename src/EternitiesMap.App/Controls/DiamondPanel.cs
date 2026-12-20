@@ -52,7 +52,13 @@ public sealed class DiamondPanel : Panel
     /// <summary>The geometry of the last layout pass; null before the first.</summary>
     public ScreenLayout? Layout { get; private set; }
 
-    /// <summary>Raised during measure when the size (and so the geometry) changes; handlers may update sizes of children.</summary>
+    /// <summary>
+    /// Raised during measure when the size (and so the geometry) changes; handlers may update sizes of children.
+    /// It fires before any child is measured, so a handler that changes resources or properties of children
+    /// (BoardView sets font/touch/glow sizes) only invalidates children that are about to be measured in this
+    /// same pass; anything still invalid is picked up by the layout manager's next pass. The layout is cached
+    /// per size, so the event fires once per size change and cannot loop.
+    /// </summary>
     public event Action<ScreenLayout, Size>? LayoutChanged;
 
     private Size _laidOutFor;

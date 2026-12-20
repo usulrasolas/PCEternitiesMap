@@ -45,4 +45,58 @@ public sealed class MainWindowViewModelTests : IDisposable
         Assert.Same(services.Catalog, catalogs[1]);
         Assert.NotSame(catalogs[0], catalogs[1]);
     }
+
+    private sealed class FakeBitmap : IDisposable
+    {
+        public bool Disposed { get; private set; }
+        public void Dispose() => Disposed = true;
+    }
+
+    [Fact]
+    public void MainWindow_ImageCache_ReusedPerCatalog_DisposedWhenReplacedAndOnClose()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one", cards:
+            """{ "id": "a", "name": "A", "kind": "plane", "image": "a.jpg" }, { "id": "b", "name": "B", "kind": "plane", "image": "b.jpg" }"""));
+        File.WriteAllText(Path.Combine(_f.BuiltIn, "one", "a.jpg"), "x");
+        File.WriteAllText(Path.Combine(_f.BuiltIn, "one", "b.jpg"), "x");
+        var placeholder = new FakeBitmap();
+        var loaded = new List<FakeBitmap>();
+        var caches = 0;
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, catalog =>
+        {
+            caches++;
+            return new ImageCache(catalog, _ =>
+            {
+                var bitmap = new FakeBitmap();
+                loaded.Add(bitmap);
+                return bitmap;
+            }, placeholder);
+        });
+        var menu = new StartMenuViewModel(_f.Services(), _f.Links, main.ShowGame, _f.User, new SystemRandom(1));
+        main.ShowMenu(menu);
+
+        menu.NewGameCommand.Execute(null);
+        ((BoardViewModel)main.Current).MenuCommand.Execute(null);
+        ((BoardViewModel)main.Current).Overlay!.Buttons[0].Command.Execute(null);
+        menu.NewGameCommand.Execute(null);
+
+        Assert.Equal(1, caches); // same catalog: same cache
+        Assert.Equal(2, loaded.Count); // each card's image decoded once across both games
+        var firstGame = loaded.ToList();
+
+        ((BoardViewModel)main.Current).MenuCommand.Execute(null);
+        ((BoardViewModel)main.Current).Overlay!.Buttons[0].Command.Execute(null);
+        menu.ReloadPacksCommand.Execute(null);
+        menu.NewGameCommand.Execute(null);
+
+        Assert.Equal(2, caches); // new catalog: new cache
+        Assert.All(firstGame, b => Assert.True(b.Disposed));
+        var secondGame = loaded.Except(firstGame).ToList();
+        Assert.NotEmpty(secondGame);
+        Assert.All(secondGame, b => Assert.False(b.Disposed));
+
+        main.Dispose(); // the main window closed
+        Assert.All(secondGame, b => Assert.True(b.Disposed));
+        Assert.False(placeholder.Disposed);
+    }
 }

@@ -248,9 +248,14 @@ public sealed partial class BoardViewModel : ViewModelBase
     private CounterPanelItem CounterItem(GameState state, CardDef card) => new(
         card.Name, card.CounterName ?? "counters", state.GetCounters(card),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, 1)), CanAdjust),
-        new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, -1)), CanAdjust));
+        new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, -1)), CanAdjust),
+        AdjustBlockedReason);
 
-    private bool CanAdjust() => NotBlocked() && _game.State.Pending is null;
+    /// <summary>Same wording as the engine's refusal of a counter change during a pending step.</summary>
+    private const string FinishStepFirst = "Finish the current step first";
+
+    private string? AdjustBlockedReason => BlockReason ?? (_game.State.Pending is null ? null : FinishStepFirst);
+    private bool CanAdjust() => AdjustBlockedReason is null;
 
     /// <summary>The leave confirmation first, then the pending choice, then a zoom (only when nothing is pending).</summary>
     private OverlayViewModel? BuildOverlay(GameState state)

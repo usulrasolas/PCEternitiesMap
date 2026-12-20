@@ -241,7 +241,8 @@ public class BoardViewTests
             Assert.False(Named<Button>(view, name).IsEffectivelyEnabled, name);
 
         Click(window, Centre(CardAt(view, East), window)); // under the modal
-        Key(window, Avalonia.Input.Key.Space);
+        Key(window, Avalonia.Input.Key.C); // board shortcuts are refused (Space/Enter would acknowledge)
+        Assert.Equal("Read this first", vm.Modal?.Text);
         Assert.Null(vm.Overlay);
         Assert.Null(game.State.Pending);
 
@@ -435,14 +436,81 @@ public class BoardViewTests
         Click(window, Centre(Ann(), window));
         Assert.Equal("Ann", game.State.Turns!.Active);
         var ann = Ann(); // the strip re-reads the players after every action
-        window.MouseDown(Centre(ann, window), MouseButton.Right);
-        window.MouseUp(Centre(ann, window), MouseButton.Right);
-        var menu = ann.ContextMenu!;
-        Assert.True(menu.IsOpen);
-        var items = menu.Items.Cast<MenuItem>().ToList();
+        List<MenuItem> MenuFor(Button player)
+        {
+            window.MouseDown(Centre(player, window), MouseButton.Right);
+            window.MouseUp(Centre(player, window), MouseButton.Right);
+            var menu = strip.PlayerMenu!;
+            Assert.True(menu.IsOpen);
+            Assert.Null(player.ContextMenu); // built fresh on every request, never left on the button
+            return menu.Items.Cast<MenuItem>().ToList();
+        }
+        var bobItems = MenuFor(strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == "Bob"));
+        Assert.All(bobItems, i => Assert.Equal("Bob", i.CommandParameter));
+        strip.PlayerMenu!.Close();
+
+        var items = MenuFor(ann);
         Assert.Equal(["Takes the next turn", "Remove from the game"], items.Select(i => i.Header as string));
+        Assert.All(items, i => Assert.Equal("Ann", i.CommandParameter));
         items[1].Command!.Execute(items[1].CommandParameter);
-        menu.Close();
+        strip.PlayerMenu!.Close();
         Assert.Equal(["Bob"], game.State.Turns!.Players);
+    }
+
+    [AvaloniaFact]
+    public void Board_Modal_OkFocused_SpaceAndEnterAcknowledge()
+    {
+        var game = Started();
+        var vm = Board(game, initial: [new Reminder(Plane("P0"), "First", true), new Reminder(Plane("P0"), "Second", true)]);
+        var (window, view) = Show(vm);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Named<Button>(view, "ModalOkButton").IsFocused);
+
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Equal("Second", vm.Modal?.Text);
+        Assert.Null(game.State.Pending); // Space acknowledged instead of planeswalking
+
+        Key(window, Avalonia.Input.Key.Enter);
+        Assert.Null(vm.Modal);
+        Assert.Null(game.State.Pending);
+        Assert.Single(vm.Toasts.Log, m => m.Text == "First");
+
+        // A modal opened later by an action also takes the focus.
+        BehaviourDef leave = B("onLeaveReminder", ("message", "Bye"), ("onlyIfCounters", "false"), ("resetAfter", "false"));
+        var game2 = Started(Plane("Mount", null, leave));
+        var vm2 = Board(game2);
+        var (window2, view2) = Show(vm2);
+        Key(window2, Avalonia.Input.Key.Space);
+        Click(window2, Centre(CardAt(view2, East), window2));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Bye", vm2.Modal?.Text);
+        Assert.True(Named<Button>(view2, "ModalOkButton").IsFocused);
+    }
+
+    [AvaloniaFact]
+    public void Board_DisabledCounterButtons_TooltipAndTapShowReason()
+    {
+        var vm = Board(Started(Plane("P0", "scroll")));
+        var (window, view) = Show(vm);
+        Button Plus() => view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "+");
+        Assert.Null(ToolTip.GetTip(Plus()));
+
+        vm.PlaneswalkCommand.Execute(null); // pending: counters can't change
+        window.UpdateLayout();
+
+        Assert.False(Plus().IsEffectivelyEnabled);
+        Assert.Equal("Finish the current step first", ToolTip.GetTip(Plus()));
+        Click(window, Centre(Plus(), window));
+        Assert.Equal(new PlayerMessage("Finish the current step first", MessageKind.Warning), vm.Toasts.Visible.Last());
+        Assert.Equal(0, vm.ActiveCounters[0].Value);
+
+        // The zoom overlay's counter buttons get the same treatment.
+        vm.PlaneswalkCommand.Execute(null);
+        vm.CellCommand.Execute(Coord.Origin);
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var zoomButtons = overlay.GetVisualDescendants().OfType<Button>().Where(b => b.Content as string is "+" or "−").ToList();
+        Assert.Equal(2, zoomButtons.Count);
+        Assert.All(zoomButtons, b => Assert.Contains("explain", ((Border)b.Parent!).Classes));
     }
 }

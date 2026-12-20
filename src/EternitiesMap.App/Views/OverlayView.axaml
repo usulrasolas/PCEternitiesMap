@@ -73,12 +73,18 @@
                   </Panel>
                 </Border>
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                  <Button Content="−" Command="{Binding Counter.Minus}" />
+                  <Border Classes="explain">
+                    <Button Content="−" Command="{Binding Counter.Minus}"
+                            ToolTip.Tip="{Binding Counter.DisabledReason}" ToolTip.ShowOnDisabled="True" />
+                  </Border>
                   <TextBlock VerticalAlignment="Center">
                     <Run Text="{Binding Counter.Value}" />
                     <Run Text="{Binding Counter.CounterName}" />
                   </TextBlock>
-                  <Button Content="+" Command="{Binding Counter.Plus}" />
+                  <Border Classes="explain">
+                    <Button Content="+" Command="{Binding Counter.Plus}"
+                            ToolTip.Tip="{Binding Counter.DisabledReason}" ToolTip.ShowOnDisabled="True" />
+                  </Border>
                   <Button Content="Card details" Command="{Binding CardDetailsCommand}" IsVisible="{Binding HasCardDetails}" />
                 </StackPanel>
               </StackPanel>

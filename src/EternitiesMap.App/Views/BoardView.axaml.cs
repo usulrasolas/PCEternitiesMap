@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using EternitiesMap.App.Controls;
 using EternitiesMap.App.Layout;
 using EternitiesMap.App.ViewModels;
@@ -24,6 +25,11 @@ public partial class BoardView : UserControl
     {
         InitializeComponent();
         Diamond.LayoutChanged += ApplyScale;
+        // The OK button takes the focus whenever the message dialog appears (remote/keyboard use).
+        ModalLayer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && ModalLayer.IsVisible) FocusModal();
+        };
         AddHandler(PointerPressedEvent, ExplainDisabled, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
@@ -67,6 +73,15 @@ public partial class BoardView : UserControl
         return Math.Max(3 * 48 * ui, (layout.BottomBar.Width - 3 * chrome) / 3);
     }
 
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        if (ModalLayer.IsVisible) FocusModal(); // a message from the game's start
+    }
+
+    /// <summary>Posted: the layer may become visible before its button is laid out and focusable.</summary>
+    private void FocusModal() => Dispatcher.UIThread.Post(() => ModalOkButton.Focus());
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -81,11 +96,17 @@ public partial class BoardView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>Space = Planeswalk/Cancel, C = Chaos, N = Next turn, Ctrl+Z = Undo, Esc = close zoom/cancel walk, F11 = full screen.</summary>
+    /// <summary>While a message is open, Space/Enter = OK. Otherwise: Space = Planeswalk/Cancel, C = Chaos, N = Next turn, Ctrl+Z = Undo, Esc = close zoom/cancel walk, F11 = full screen.</summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (Vm is not { } vm) return;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        if (vm.Modal is not null && e.Key is Key.Space or Key.Enter)
+        {
+            vm.AcknowledgeModalCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
             case Key.Space: Invoke(vm, vm.PlaneswalkCommand, vm.PlaneswalkDisabledReason); break;

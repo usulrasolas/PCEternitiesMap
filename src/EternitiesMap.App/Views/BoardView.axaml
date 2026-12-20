@@ -64,11 +64,17 @@
                 <StackPanel Spacing="4" Margin="0,8,0,0">
                   <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" />
                   <Grid ColumnDefinitions="Auto,*,Auto">
-                    <Button Grid.Column="0" Content="−" Command="{Binding Minus}" />
+                    <Border Grid.Column="0" Classes="explain">
+                      <Button Content="−" Command="{Binding Minus}"
+                              ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
+                    </Border>
                     <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap">
                       <Run Text="{Binding CounterName}" /><Run Text=": " /><Run Text="{Binding Value}" FontWeight="Bold" />
                     </TextBlock>
-                    <Button Grid.Column="2" Content="+" Command="{Binding Plus}" />
+                    <Border Grid.Column="2" Classes="explain">
+                      <Button Content="+" Command="{Binding Plus}"
+                              ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
+                    </Border>
                   </Grid>
                 </StackPanel>
               </DataTemplate>

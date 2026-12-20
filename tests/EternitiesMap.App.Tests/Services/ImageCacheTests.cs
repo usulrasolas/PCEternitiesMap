@@ -102,4 +102,26 @@ public sealed class ImageCacheTests : IDisposable
         Assert.True(cache.IsPlaceholder(cache.Get(Card(c, "n"))));
         Assert.False(cache.IsPlaceholder(cache.Get(Card(c, "a"))));
     }
+
+    private sealed class FakeBitmap : IDisposable
+    {
+        public bool Disposed { get; private set; }
+        public void Dispose() => Disposed = true;
+    }
+
+    [Fact]
+    public void ImageCache_Dispose_DisposesLoadedImages_NotThePlaceholder()
+    {
+        var c = Catalog();
+        var placeholder = new FakeBitmap();
+        var bmp = new FakeBitmap();
+        var cache = new ImageCache(c, _ => bmp, placeholder);
+        Assert.Same(bmp, cache.Get(Card(c, "a")));
+        Assert.Same(placeholder, cache.Get(Card(c, "n")));
+
+        cache.Dispose();
+
+        Assert.True(bmp.Disposed);
+        Assert.False(placeholder.Disposed);
+    }
 }

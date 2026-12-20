@@ -34,6 +34,7 @@ public partial class App : Application
                 catalog => new ImageCache(catalog, path => BitmapLoader.Load(path, BitmapLoader.MaxCardWidth), cardBack,
                     message => Logger.TryGet(LogEventLevel.Warning, "Images")?.Log(null, message)));
             window = new MainWindow { DataContext = main };
+            window.Closed += (_, _) => main.Dispose();
             main.ShowMenu(new StartMenuViewModel(services, links, main.ShowGame, AppPaths.UserPacks(), new SystemRandom()));
             desktop.MainWindow = window;
         }
