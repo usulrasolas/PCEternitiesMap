@@ -1,0 +1,274 @@
+using EternitiesMap.Core.Behaviours;
+using EternitiesMap.Core.Cards;
+using EternitiesMap.Packs.Loading;
+using EternitiesMap.Packs.Tests.TestSupport;
+
+namespace EternitiesMap.Packs.Tests;
+
+public class PackLoaderTests
+{
+    private static readonly BehaviourRegistry Registry = BehaviourRegistry.CreateDefault();
+
+    private static string Pack(string cards, string extra = "") =>
+        "{ \"formatVersion\": 1, \"id\": \"p\", \"name\": \"P\"" + extra + ", \"cards\": [" + cards + "] }";
+
+    private static string Card(string id, string extra = "", string kind = "plane", string image = "\"image\": \"a.jpg\"") =>
+        "{ \"id\": \"" + id + "\", \"name\": \"N " + id + "\", \"kind\": \"" + kind + "\"" + (image == "" ? "" : ", " + image) + extra + " }";
+
+    private static LoadedPack LoadOne(string json, params string[] files)
+    {
+        var (packs, failures) = PackLoader.LoadAll(new InMemoryPackSource().Add("f", json, files), Registry);
+        Assert.Empty(failures);
+        return Assert.Single(packs);
+    }
+
+    private static void AssertSkipped(string cardJson, string warning, string extraManifest = "")
+    {
+        var p = LoadOne(Pack(cardJson, extraManifest), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Contains(warning, p.Warnings);
+    }
+
+    [Fact]
+    public void Load_ValidPack_BuildsCardDefs()
+    {
+        var json = Pack("""
+            { "id": "x", "name": "X", "kind": "phenomenon", "image": "img/x.jpg", "scryfallId": "abc", "counterName": "scroll",
+              "behaviours": [ { "type": "chaosReminder", "message": "hi" } ] }
+            """);
+        var p = LoadOne(json, "img/x.jpg");
+        var c = Assert.Single(p.Cards);
+        Assert.Equal("p:x", c.Id);
+        Assert.Equal("X", c.Name);
+        Assert.Equal(CardKind.Phenomenon, c.Kind);
+        Assert.Equal("scroll", c.CounterName);
+        Assert.Equal("img/x.jpg", c.ImagePath);
+        Assert.Equal("abc", c.ScryfallId);
+        var b = Assert.Single(c.Behaviours);
+        Assert.Equal("chaosReminder", b.Type);
+        Assert.Equal("hi", b.Params["message"]);
+        Assert.Empty(p.Warnings);
+        Assert.Equal("user", p.SourceName);
+        Assert.Equal("f", p.Folder);
+    }
+
+    [Fact]
+    public void Load_ScryfallIdOnly_IsValid()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"scryfallId\": \"abc\"", image: "")));
+        Assert.Single(p.Cards);
+        Assert.Empty(p.Warnings);
+    }
+
+    [Fact]
+    public void Card_BadId_Skipped() =>
+        AssertSkipped(Card("Bad Id"), "p/Bad Id: card id may only use lowercase letters, digits and dashes");
+
+    [Fact]
+    public void Card_MissingId_Skipped()
+    {
+        var p = LoadOne(Pack("{ \"name\": \"N\", \"kind\": \"plane\", \"image\": \"a.jpg\" }"), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Contains("p/(card #0): missing id", p.Warnings);
+    }
+
+    [Fact]
+    public void Card_MissingName_Skipped() =>
+        AssertSkipped("{ \"id\": \"x\", \"kind\": \"plane\", \"image\": \"a.jpg\" }", "p/x: missing name");
+
+    [Fact]
+    public void Card_DuplicateId_SecondSkipped()
+    {
+        var p = LoadOne(Pack(Card("x") + "," + Card("x")), "a.jpg");
+        Assert.Single(p.Cards);
+        Assert.Contains("p/x: duplicate card id", p.Warnings);
+    }
+
+    [Theory]
+    [InlineData("Plane")]
+    [InlineData("")]
+    [InlineData("scheme")]
+    public void Card_BadKind_Skipped(string kind) =>
+        AssertSkipped(Card("x", kind: kind), "p/x: kind must be \"plane\" or \"phenomenon\"");
+
+    [Fact]
+    public void Card_NoImageNoScryfall_Skipped() =>
+        AssertSkipped(Card("x", image: ""), "p/x: needs an image or a scryfallId");
+
+    [Theory]
+    [InlineData("../a.jpg")]
+    [InlineData("/a.jpg")]
+    [InlineData("C:/a.jpg")]
+    [InlineData("a\\\\b.jpg")]
+    public void Image_PathEscapingPack_Rejected(string path) =>
+        AssertSkipped(Card("x", image: "\"image\": \"" + path + "\""), "p/x: image path must stay inside the pack folder");
+
+    [Fact]
+    public void Image_Missing_Skipped()
+    {
+        var p = LoadOne(Pack(Card("x", image: "\"image\": \"nope.jpg\"")), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Contains("p/x: image \"nope.jpg\" not found", p.Warnings);
+    }
+
+    [Fact]
+    public void Image_CaseMismatch_WarnsOnAllPlatforms()
+    {
+        var p = LoadOne(Pack(Card("x", image: "\"image\": \"A.JPG\"")), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Contains("p/x: image \"A.JPG\" not found (check upper/lower case)", p.Warnings);
+    }
+
+    [Fact]
+    public void Card_UnknownOption_Skipped() =>
+        AssertSkipped(Card("x", ", \"requiresOption\": \"zz\""), "p/x: requires unknown option \"zz\"");
+
+    [Fact]
+    public void Card_RequiredOption_RecordedOnSide()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"requiresOption\": \"o\""), ", \"options\": [ { \"id\": \"o\", \"label\": \"O\", \"default\": false } ]"), "a.jpg");
+        Assert.Single(p.Cards);
+        Assert.Equal("o", p.RequiredOptionByCardId["x"]);
+    }
+
+    [Fact]
+    public void Behaviour_Unknown_RegistryErrorVerbatim() =>
+        AssertSkipped(Card("x", ", \"behaviours\": [ { \"type\": \"nope\" } ]"), "p/x: Unknown behaviour \"nope\"");
+
+    [Fact]
+    public void Behaviour_MissingParam_RegistryErrorVerbatim()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"behaviours\": [ { \"type\": \"chaosReminder\" } ]")), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Matches(@"^p/x: .*message", Assert.Single(p.Warnings));
+    }
+
+    [Fact]
+    public void Behaviour_UndeclaredSetting_Skipped() =>
+        AssertSkipped(Card("x", ", \"behaviours\": [ { \"type\": \"thresholdPlaneswalk\", \"count\": \"setting:zz\" } ]"),
+            "p/x: behaviour \"thresholdPlaneswalk\" refers to unknown setting \"zz\"");
+
+    [Fact]
+    public void Behaviour_DeclaredSetting_Loads()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"behaviours\": [ { \"type\": \"thresholdPlaneswalk\", \"count\": \"setting:s\" } ]"),
+            ", \"settings\": [ { \"id\": \"s\", \"label\": \"S\", \"type\": \"int\", \"default\": 2, \"min\": 1, \"max\": 5 } ]"), "a.jpg");
+        Assert.Single(p.Cards);
+        Assert.Empty(p.Warnings);
+    }
+
+    [Fact]
+    public void Card_UnknownStatus_Skipped() =>
+        AssertSkipped(Card("x", ", \"status\": \"broken\""), "p/x: unknown status \"broken\"");
+
+    [Fact]
+    public void Load_UnsupportedCard_SkippedSilently()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"status\": \"unsupported\"", image: "")), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Empty(p.Warnings);
+    }
+
+    [Theory]
+    [InlineData("\"type\": \"float\", \"default\": 1", "setting \"s\": type must be \"bool\" or \"int\"")]
+    [InlineData("\"type\": \"int\", \"default\": \"abc\", \"min\": 1, \"max\": 5", "setting \"s\": default must be a whole number")]
+    [InlineData("\"type\": \"int\", \"default\": 9, \"min\": 1, \"max\": 5", "setting \"s\": default must be between 1 and 5")]
+    [InlineData("\"type\": \"int\", \"default\": 3, \"min\": 5, \"max\": 1", "setting \"s\": min must not be greater than max")]
+    [InlineData("\"type\": \"bool\", \"default\": \"maybe\"", "setting \"s\": default must be true or false")]
+    public void Setting_Invalid_DroppedWithPackWarning(string body, string warning)
+    {
+        var p = LoadOne(Pack(Card("x", ", \"behaviours\": [ { \"type\": \"thresholdPlaneswalk\", \"count\": \"setting:s\" } ]"),
+            ", \"settings\": [ { \"id\": \"s\", \"label\": \"S\", " + body + " } ]"), "a.jpg");
+        Assert.Contains("p: " + warning, p.Warnings);
+        Assert.Empty(p.Manifest.Settings);
+        Assert.Empty(p.Cards);
+        Assert.Contains("p/x: behaviour \"thresholdPlaneswalk\" refers to unknown setting \"s\"", p.Warnings);
+    }
+
+    [Fact]
+    public void SettingAndOption_MissingId_DroppedWithWarning()
+    {
+        var p = LoadOne(Pack(Card("x"),
+            ", \"options\": [ { \"label\": \"O\" } ], \"settings\": [ { \"label\": \"S\", \"type\": \"bool\", \"default\": true } ]"), "a.jpg");
+        Assert.Contains("p: option #0: missing id", p.Warnings);
+        Assert.Contains("p: setting #0: missing id", p.Warnings);
+        Assert.Empty(p.Manifest.Options);
+        Assert.Empty(p.Manifest.Settings);
+    }
+
+    [Fact]
+    public void Load_ManifestWarnings_SurfacedWithPackPrefix()
+    {
+        var p = LoadOne(Pack(Card("x"), ", \"defaultEnabled\": \"yes\""), "a.jpg");
+        Assert.Contains(p.Warnings, w => w.StartsWith("p: defaultEnabled"));
+    }
+
+    [Fact]
+    public void Load_MixedGoodAndBadCards_GoodOnesLoad_OneWarningEach()
+    {
+        var cards = string.Join(",",
+            Card("good1"),
+            Card("badbehaviour", ", \"behaviours\": [ { \"type\": \"nope\" } ]"),
+            Card("badkind", kind: "scheme"),
+            Card("noimage", image: "\"image\": \"missing.jpg\""),
+            Card("good2"),
+            Card("badsetting", ", \"behaviours\": [ { \"type\": \"thresholdPlaneswalk\", \"count\": \"setting:q\" } ]"),
+            Card("good1"));
+        var p = LoadOne(Pack(cards), "a.jpg");
+        Assert.Equal(["p:good1", "p:good2"], p.Cards.Select(c => c.Id));
+        Assert.Equal(5, p.Warnings.Count);
+        Assert.Contains("p/badbehaviour: Unknown behaviour \"nope\"", p.Warnings);
+        Assert.Contains("p/badkind: kind must be \"plane\" or \"phenomenon\"", p.Warnings);
+        Assert.Contains("p/noimage: image \"missing.jpg\" not found", p.Warnings);
+        Assert.Contains("p/badsetting: behaviour \"thresholdPlaneswalk\" refers to unknown setting \"q\"", p.Warnings);
+        Assert.Contains("p/good1: duplicate card id", p.Warnings);
+    }
+
+    [Fact]
+    public void Load_MalformedManifest_IsFailureNotThrow()
+    {
+        var src = new InMemoryPackSource().Add("bad", "{ not json").Add("good", Pack(Card("x")), "a.jpg");
+        var (packs, failures) = PackLoader.LoadAll(src, Registry);
+        Assert.Single(packs);
+        var f = Assert.Single(failures);
+        Assert.Equal("bad", f.Folder);
+        Assert.Equal("user", f.SourceName);
+        Assert.StartsWith("pack.json is not valid JSON", f.Error);
+    }
+
+    [Fact]
+    public void Load_NewerFormat_IsFailure()
+    {
+        var src = new InMemoryPackSource().Add("f", "{ \"formatVersion\": 2, \"id\": \"p\", \"name\": \"P\" }");
+        var (packs, failures) = PackLoader.LoadAll(src, Registry);
+        Assert.Empty(packs);
+        Assert.Equal("Pack \"p\" needs a newer version of Eternities Map (format 2)", Assert.Single(failures).Error);
+    }
+
+    [Fact]
+    public void FolderPackSource_ReadsRealFolder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "emap-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var dir = Path.Combine(root, "mypack");
+            Directory.CreateDirectory(Path.Combine(dir, "img"));
+            File.WriteAllText(Path.Combine(dir, "pack.json"), Pack(Card("x", image: "\"image\": \"img/Ä ★ card.jpg\"")));
+            File.WriteAllText(Path.Combine(dir, "img", "Ä ★ card.jpg"), "x");
+            Directory.CreateDirectory(Path.Combine(root, "notapack"));
+
+            var src = new FolderPackSource(root, "user");
+            Assert.Equal(["mypack"], src.PackFolders());
+            Assert.True(src.FileExists("mypack", "img/Ä ★ card.jpg"));
+            Assert.False(src.FileExists("mypack", "img/ä ★ card.jpg"));
+            Assert.False(src.FileExists("mypack", "img/missing.jpg"));
+            Assert.NotNull(src.FullPath("mypack", "img/Ä ★ card.jpg"));
+
+            var (packs, failures) = PackLoader.LoadAll(src, Registry);
+            Assert.Empty(failures);
+            var c = Assert.Single(Assert.Single(packs).Cards);
+            Assert.Equal("img/Ä ★ card.jpg", c.ImagePath);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+}
