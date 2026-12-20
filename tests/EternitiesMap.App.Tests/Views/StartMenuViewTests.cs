@@ -36,11 +36,12 @@ public sealed class StartMenuViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void StartMenuView_SharesBoardBackground()
+    public void StartMenuView_SharesTheBoardBackdrop()
     {
         var (_, view) = Show(_f.Menu());
-        Assert.True(view.TryFindResource("BoardBackground", view.ActualThemeVariant, out var board));
-        Assert.Same(board, view.Background);
+        var backdrop = Assert.Single(view.GetVisualDescendants().OfType<EternitiesMap.App.Controls.VoidBackdrop>());
+        Assert.True(backdrop.IsVisible && !backdrop.IsHitTestVisible);
+        Assert.Contains(view.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("panel")); // the tabs sit on glass
     }
 
     [AvaloniaFact]

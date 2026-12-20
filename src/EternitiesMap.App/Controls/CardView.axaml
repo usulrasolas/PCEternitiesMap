@@ -8,10 +8,12 @@
              Classes.target="{Binding IsTarget}"
              Classes.hellride="{Binding IsHellrideTarget}"
              Classes.dimmed="{Binding IsDimmed}"
-             UseLayoutRounding="False">
+             Classes.filled="{Binding Tiles.Count, Converter={x:Static controls:Converters.IsPositive}}"
+             UseLayoutRounding="False" ClipToBounds="False">
   <!-- One board cell: the card image(s) (merged planes split side by side), the glow border and the counter badge.
        No layout rounding: the cell sits exactly where BoardLayout puts it (rounding could push an edge cell 1 px out). -->
-  <Border Name="Glow" CornerRadius="4" ClipToBounds="True">
+  <Border Name="Frame">
+  <Border Name="Glow" ClipToBounds="True">
     <Panel>
       <ItemsControl ItemsSource="{Binding Tiles}">
         <ItemsControl.ItemsPanel>
@@ -24,7 +26,7 @@
             <Border Name="Tile" ClipToBounds="True">
               <Panel>
                 <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
-                <Border Name="NameBackdrop" Background="{DynamicResource NameBackdrop}" IsVisible="{Binding IsPlaceholder}"
+                <Border Name="NameBackdrop" Classes="nameplate" IsVisible="{Binding IsPlaceholder}"
                         VerticalAlignment="Center" Padding="4,2">
                   <TextBlock Name="PlaceholderName" Text="{Binding Name}" FontSize="{DynamicResource CardFontSize}"
                              TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
@@ -34,11 +36,12 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <Border Background="{DynamicResource NameBackdrop}" CornerRadius="4" Padding="6,1" Margin="0,0,0,3"
+      <Border Classes="pill badge" Margin="0,0,0,4"
               HorizontalAlignment="Center" VerticalAlignment="Bottom"
               IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <TextBlock Name="Badge" Text="{Binding Badge}" FontSize="{DynamicResource CardFontSize}" FontWeight="Bold" />
+        <TextBlock Name="Badge" Text="{Binding Badge}" FontSize="{DynamicResource CardFontSize}" />
       </Border>
     </Panel>
+  </Border>
   </Border>
 </UserControl>

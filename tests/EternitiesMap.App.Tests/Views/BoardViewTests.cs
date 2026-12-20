@@ -84,6 +84,15 @@ public class BoardViewTests
 
     private static Point Centre(Visual control, Visual root) => BoundsIn(control, root).Center;
 
+    /// <summary>The geometry DiamondPanel uses: BoardLayout for the window, inside the theme's outer margin (Space.Outer).</summary>
+    private static ScreenLayout ExpectedLayout(double width, double height) =>
+        BoardLayout.Compute(width, height, DiamondPanel.TopBarsHeight(width, height),
+            DiamondPanel.ScaledInset(Token<double>("Space.Outer"), height));
+
+    private static T Token<T>(string key) =>
+        Application.Current!.TryGetResource(key, Application.Current.ActualThemeVariant, out var v) && v is T t
+            ? t : throw new InvalidOperationException($"Theme token {key} missing");
+
     private static List<CardView> Cards(Visual view) => view.GetVisualDescendants().OfType<CardView>().ToList();
 
     private static CardView CardAt(Visual view, Coord at) =>
@@ -136,7 +145,7 @@ public class BoardViewTests
             }
 
         // One source of geometry: the cells are exactly where BoardLayout puts them.
-        var layout = BoardLayout.Compute(width, height, DiamondPanel.TopBarsHeight(width, height));
+        var layout = ExpectedLayout(width, height);
         foreach (var card in cards)
         {
             var expected = layout.Cells.Single(c => c.Cell == ((CellViewModel)card.DataContext!).Coord);
@@ -172,7 +181,7 @@ public class BoardViewTests
         Assert.True(after.Width < before.Width && after.Height < before.Height, $"{before} -> {after}");
         var screen = new Rect(0, 0, 1280, 720);
         Assert.All(Cards(view), c => Assert.True(Inside(BoundsIn(c, window), screen)));
-        Assert.Equal(BoardLayout.Compute(1280, 720, DiamondPanel.TopBarsHeight(1280, 720)).CellWidth, after.Width, 0.5);
+        Assert.Equal(ExpectedLayout(1280, 720).CellWidth, after.Width, 0.5);
     }
 
     [AvaloniaFact]
@@ -410,6 +419,7 @@ public class BoardViewTests
         Assert.Contains("portrait", view.Classes);
     }
 
+    /// <summary>The visual contract of choosing a walk target, stated in theme tokens (Theme.axaml), not numbers.</summary>
     [AvaloniaFact]
     public void Board_ChoosingWalk_TargetsGlow_OthersDim()
     {
@@ -423,19 +433,72 @@ public class BoardViewTests
         var target = CardAt(view, East);
         var hellride = CardAt(view, new Coord(1, 1));
         var other = CardAt(view, new Coord(2, 0));
+        var dim = Token<double>("Opacity.Dim");
         Assert.Equal(1.0, target.Opacity);
         Assert.Equal(1.0, hellride.Opacity);
-        Assert.Equal(0.45, other.Opacity, 3);
-        Assert.Equal(0.45, CardAt(view, Coord.Origin).Opacity, 3);
-        var glow = Named<Border>(target, "Glow");
-        Assert.Equal(3.0, glow.BorderThickness.Left, 2);
-        Assert.NotEqual(Named<Border>(other, "Glow").BorderBrush, glow.BorderBrush);
-        Assert.NotEqual(Named<Border>(hellride, "Glow").BorderBrush, glow.BorderBrush);
+        Assert.Equal(dim, other.Opacity, 3);
+        Assert.Equal(dim, CardAt(view, Coord.Origin).Opacity, 3);
 
-        // Glow scales with the window: 6 px at 2160p.
+        // Walk targets glow gold, hellride targets violet, everything else has neither.
+        var walk = Named<Border>(target, "Frame").BoxShadow;
+        var hell = Named<Border>(hellride, "Frame").BoxShadow;
+        Assert.Equal(Token<Avalonia.Media.Color>("Glow.Walk.Color"), walk[0].Color);
+        Assert.Equal(Token<Avalonia.Media.Color>("Glow.Hellride.Color"), hell[0].Color);
+        Assert.NotEqual(walk[0].Color, hell[0].Color);
+        Assert.Equal(Resource<Avalonia.Media.BoxShadows>(view, "Glow.Walk"), walk);
+        Assert.Equal(Resource<Avalonia.Media.BoxShadows>(view, "Glow.Hellride"), hell);
+        Assert.True(walk[0].Blur > 0 && walk[0].Spread > 0);
+        var otherFrame = Named<Border>(other, "Frame").BoxShadow;
+        Assert.DoesNotContain(Enumerable.Range(0, otherFrame.Count).Select(i => otherFrame[i].Color), c => c == walk[0].Color || c == hell[0].Color);
+
+        // The thin edge repeats the glow colour (an opaque, bright line even where the halo is hidden by a neighbour).
+        Assert.Same(Token<object>("Glow.Walk.Edge"), Named<Border>(target, "Glow").BorderBrush);
+        Assert.Same(Token<object>("Glow.Hellride.Edge"), Named<Border>(hellride, "Glow").BorderBrush);
+        Assert.NotEqual(Named<Border>(other, "Glow").BorderBrush, Named<Border>(target, "Glow").BorderBrush);
+
+        // Glow size follows the window: twice the blur at 2160p.
         var big = Show(vm, 3840, 2160).View;
-        Assert.Equal(6.0, Named<Border>(CardAt(big, East), "Glow").BorderThickness.Left, 2);
+        Assert.Equal(2 * walk[0].Blur, Named<Border>(CardAt(big, East), "Frame").BoxShadow[0].Blur, 2);
     }
+
+    /// <summary>Keyboard focus on an overlay / modal button is visible: the gold focus glow (touch/mouse focus is not).</summary>
+    [AvaloniaFact]
+    public void Board_ModalOkButton_FocusShowsGoldGlow()
+    {
+        var vm = Board(Started(), initial: [new Reminder(Plane("P0"), "Read this first", true)]);
+        var (window, view) = Show(vm);
+        var ok = Named<Button>(view, "ModalOkButton");
+        ok.Focus(Avalonia.Input.NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var presenter = ok.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+        Assert.Equal(Token<Avalonia.Media.BoxShadows>("Glow.Focus"), presenter.BoxShadow);
+        Assert.Same(Token<Avalonia.Media.IBrush>("Gold.Bright"), presenter.BorderBrush);
+    }
+
+    /// <summary>Cards float inside the window: nothing (cells, panels) touches the window edge, and the margins are even.</summary>
+    [AvaloniaTheory]
+    [InlineData(1920, 1080)]
+    [InlineData(1080, 1920)]
+    [InlineData(3840, 2160)]
+    public void Board_KeepsAnOuterMarginToTheWindowEdge(double width, double height)
+    {
+        var (window, view) = Show(Board(Started()), width, height);
+        var inset = DiamondPanel.ScaledInset(Token<double>("Space.Outer"), height);
+        Assert.True(inset >= 8, $"inset {inset}");
+        var cells = Cards(view).Select(c => BoundsIn(c, window)).ToList();
+        var panels = new[] { "PlaneswalkButton", "StatusText" }.Select(n => BoundsIn(Named<Control>(view, n), window));
+        foreach (var r in cells.Concat(panels))
+            Assert.True(r.Left >= inset - Eps && r.Top >= inset - Eps && r.Right <= width - inset + Eps && r.Bottom <= height - inset + Eps,
+                $"{r} is closer than {inset} px to the window edge");
+        // The board's outer extent is the same distance from the top and bottom (landscape) / left and right (portrait) edge.
+        if (width < height)
+            Assert.Equal(cells.Min(r => r.Left), width - cells.Max(r => r.Right), 1);
+    }
+
+    private static T Resource<T>(Control view, string key) =>
+        view.TryFindResource(key, view.ActualThemeVariant, out var v) && v is T t
+            ? t : throw new InvalidOperationException($"{key} missing");
 
     [AvaloniaFact]
     public void Board_Keyboard_Shortcuts()
@@ -612,7 +675,7 @@ public class BoardViewTests
         Assert.Contains(buttons, b => b.Name == "PlaneswalkButton");
         Assert.Contains(buttons, b => b.Content as string == "+");
         var newest = BoundsIn(toasts[^1], window);
-        var area = BoardLayout.Compute(width, height, DiamondPanel.TopBarsHeight(width, height)).Board;
+        var area = ExpectedLayout(width, height).Board;
         Assert.True(newest.Bottom >= area.Bottom - 40, $"newest toast {newest} not at the bottom of {area}");
         foreach (var toast in toasts)
         {

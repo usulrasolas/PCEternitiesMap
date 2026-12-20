@@ -38,10 +38,21 @@ public sealed class DiamondPanel : Panel
     /// <summary>Share of the portrait bottom bar given to a visible left panel.</summary>
     private const double PortraitLeftShare = 0.35;
 
+    /// <summary>Margin between the window edge and the board and panels, in px at the 1080p reference height (Space.Outer).</summary>
+    public static readonly StyledProperty<double> InsetProperty =
+        AvaloniaProperty.Register<DiamondPanel, double>(nameof(Inset));
+
     static DiamondPanel()
     {
         AffectsParentMeasure<DiamondPanel>(RegionProperty, CellProperty);
+        AffectsMeasure<DiamondPanel>(InsetProperty);
     }
+
+    /// <inheritdoc cref="InsetProperty"/>
+    public double Inset { get => GetValue(InsetProperty); set => SetValue(InsetProperty, value); }
+
+    /// <summary>The <see cref="Inset"/> for a window this tall: proportional to height / 1080, like the rest of the UI.</summary>
+    public static double ScaledInset(double inset, double windowHeight) => Math.Round(inset * windowHeight / 1080.0);
 
     public static DiamondRegion GetRegion(Control c) => c.GetValue(RegionProperty);
     public static void SetRegion(Control c, DiamondRegion value) => c.SetValue(RegionProperty, value);
@@ -69,6 +80,7 @@ public sealed class DiamondPanel : Panel
     public event Action<ScreenLayout, Size>? LayoutChanged;
 
     private Size _laidOutFor;
+    private double _insetFor = double.NaN;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -89,16 +101,17 @@ public sealed class DiamondPanel : Panel
 
     private ScreenLayout LayoutFor(Size size)
     {
-        if (Layout is not null && size == _laidOutFor) return Layout;
+        if (Layout is not null && size == _laidOutFor && Inset == _insetFor) return Layout;
         _laidOutFor = size;
-        Layout = BoardLayout.Compute(size.Width, size.Height, TopBarsHeight(size.Width, size.Height));
+        _insetFor = Inset;
+        Layout = BoardLayout.Compute(size.Width, size.Height, TopBarsHeight(size.Width, size.Height), ScaledInset(Inset, size.Height));
         LayoutChanged?.Invoke(Layout, size);
         return Layout;
     }
 
     private Rect RectFor(Control child, ScreenLayout layout, Size size) => GetRegion(child) switch
     {
-        DiamondRegion.TopBars => new Rect(0, 0, size.Width, layout.Board.Y),
+        DiamondRegion.TopBars => layout.TopBars,
         DiamondRegion.LeftPanel when layout.SidePanelsAtBottom => BottomLeft(layout),
         DiamondRegion.LeftPanel => layout.LeftPanel,
         DiamondRegion.RightPanel when layout.SidePanelsAtBottom => BottomRight(layout),

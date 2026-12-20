@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using EternitiesMap.App.Controls;
 using EternitiesMap.App.Layout;
@@ -33,6 +34,35 @@ public partial class BoardView : UserControl
         AddHandler(PointerPressedEvent, ExplainDisabled, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
+    /// <summary>
+    /// Rebuilds the scaled shadows from the Theme.axaml tokens (a BoxShadow can't be scaled by a binding):
+    /// Radius.Card, Shadow.Card and the Glow.Walk / Glow.Hellride / Glow.Active glows (each glow keeps the card's drop shadow).
+    /// </summary>
+    private void ApplyGlowTokens(double ui)
+    {
+        var drop = new BoxShadow
+        {
+            OffsetY = Token<double>("Shadow.Card.OffsetY") * ui, Blur = Token<double>("Shadow.Card.Blur") * ui,
+            Color = Token<Color>("Shadow.Card.Color"),
+        };
+        Resources["Radius.Card"] = new CornerRadius(Token<CornerRadius>("Radius.Card").TopLeft * ui);
+        Resources["Shadow.Card"] = new BoxShadows(drop);
+        foreach (var name in new[] { "Walk", "Hellride", "Active" })
+        {
+            var glow = new BoxShadow
+            {
+                Blur = Token<double>($"Glow.{name}.Blur") * ui, Spread = Token<double>($"Glow.{name}.Spread") * ui,
+                Color = Token<Color>($"Glow.{name}.Color"),
+            };
+            Resources[$"Glow.{name}"] = new BoxShadows(glow, [drop]);
+        }
+    }
+
+    /// <summary>A theme token at its 1080p value (the theme's, never one this view overrides).</summary>
+    private static T Token<T>(string key) =>
+        Application.Current!.TryGetResource(key, Application.Current.ActualThemeVariant, out var value) && value is T t
+            ? t : throw new InvalidOperationException($"Theme token {key} ({typeof(T).Name}) is missing");
+
     private BoardViewModel? Vm => DataContext as BoardViewModel;
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -58,7 +88,8 @@ public partial class BoardView : UserControl
         Resources["StatusFontSize"] = Math.Max(13, 26 * ui);
         Resources["CardFontSize"] = Math.Max(9, 16 * layout.FontScale);
         Resources["TouchTarget"] = 48 * ui;
-        Resources["GlowThickness"] = new Thickness(3 * ui);
+        Resources["Size.Symbol"] = Math.Max(16, 30 * ui);
+        ApplyGlowTokens(ui);
         Resources["DrawerWidth"] = Math.Min(size.Width, Math.Max(320, 0.3 * size.Width));
         // Toasts live in the board area (DiamondRegion.Board); 30% of the long side, so portrait toasts aren't a narrow column.
         Resources["ToastMaxWidth"] = Math.Max(0, Math.Min(layout.Board.Width - 32, Math.Max(300, 0.3 * Math.Max(size.Width, size.Height))));
@@ -81,7 +112,7 @@ public partial class BoardView : UserControl
     }
 
     /// <summary>Posted: the layer may become visible before its button is laid out and focusable.</summary>
-    private void FocusModal() => Dispatcher.UIThread.Post(() => ModalOkButton.Focus());
+    private void FocusModal() => Dispatcher.UIThread.Post(() => ModalOkButton.Focus(NavigationMethod.Tab)); // Tab: shows the keyboard focus glow
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

@@ -5,18 +5,20 @@
              x:Class="EternitiesMap.App.Views.LogDrawer"
              x:DataType="vm:BoardViewModel"
              HorizontalAlignment="Right" Width="{DynamicResource DrawerWidth}">
-  <!-- Every message of this game, newest first. -->
-  <Border Classes="panel" BorderBrush="{DynamicResource ActiveGlow}" BorderThickness="1,0,0,0" Padding="12">
+  <!-- Every message of this game, newest first: the toasts' glass and gold bar, amber for warnings. -->
+  <Border Classes="panel" Padding="{DynamicResource Pad.Drawer}">
     <DockPanel>
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
         <Button Name="CloseLogButton" DockPanel.Dock="Right" Content="Close" Command="{Binding ToggleLogCommand}" />
-        <TextBlock Text="Log" FontWeight="Bold" VerticalAlignment="Center" />
+        <TextBlock Text="Log" Classes="title" FontSize="{DynamicResource StatusFontSize}" VerticalAlignment="Center" />
       </DockPanel>
       <ScrollViewer>
         <ItemsControl ItemsSource="{Binding Toasts.Log}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="p:PlayerMessage">
-              <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,4" />
+              <Border Classes="logentry" Classes.warning="{Binding IsWarning}">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+              </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

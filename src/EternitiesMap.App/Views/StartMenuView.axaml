@@ -1,45 +1,38 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:controls="using:EternitiesMap.App.Controls"
              x:Class="EternitiesMap.App.Views.StartMenuView"
              x:DataType="vm:StartMenuViewModel"
-             Background="{DynamicResource BoardBackground}"
+             Foreground="{DynamicResource Text.Primary}"
              FontSize="16">
   <UserControl.Styles>
-    <Style Selector="Border.warning">
-      <Setter Property="Background" Value="#5C3A00" />
-      <Setter Property="BorderBrush" Value="#FFB300" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Padding" Value="12,8" />
-    </Style>
-    <Style Selector="Border.warning TextBlock">
-      <Setter Property="Foreground" Value="White" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
     <Style Selector="CheckBox, Button, ComboBox, NumericUpDown, TextBox">
       <Setter Property="MinHeight" Value="44" />
     </Style>
     <!-- Every button the same readable size, its label centred both ways (New Game only sets a bigger font). -->
     <Style Selector="Button">
       <Setter Property="FontSize" Value="16" />
-      <Setter Property="Padding" Value="16,8" />
+      <Setter Property="Padding" Value="{DynamicResource Pad.Button}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="StackPanel.page">
-      <Setter Property="Margin" Value="16" />
-      <Setter Property="Spacing" Value="12" />
+      <Setter Property="Margin" Value="{DynamicResource Margin.Page}" />
+      <Setter Property="Spacing" Value="{DynamicResource Space.L}" />
     </Style>
   </UserControl.Styles>
 
+  <Panel>
+  <controls:VoidBackdrop />
   <Grid RowDefinitions="Auto,*,Auto">
-    <Border Grid.Row="0" Classes="warning" Margin="12,12,12,0"
+    <Border Grid.Row="0" Classes="banner" Margin="16,16,16,0"
             IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}">
       <TextBlock Text="{Binding Banner}" />
     </Border>
 
-    <TabControl Grid.Row="1" Margin="8">
+    <Border Grid.Row="1" Classes="panel" Margin="16,16,16,4" Padding="{DynamicResource Pad.Panel}">
+    <TabControl>
       <TabItem Header="Game modes" FontFamily="{DynamicResource TitleFont}">
         <StackPanel Classes="page">
           <CheckBox Content="Persistent map (keep planes beyond view)" IsChecked="{Binding KeepDistantPlanes}" />
@@ -89,7 +82,7 @@
               </StackPanel>
               <TextBlock Text="{Binding DownloadMessage}" TextWrapping="Wrap" IsVisible="{Binding HasDownloadMessage}" />
             </StackPanel>
-            <Border Classes="warning" IsVisible="{Binding HasFailures}">
+            <Border Classes="banner" IsVisible="{Binding HasFailures}">
               <StackPanel Spacing="4">
                 <TextBlock Text="Some card sets couldn't be loaded:" FontWeight="SemiBold" />
                 <ItemsControl ItemsSource="{Binding Failures}">
@@ -108,22 +101,23 @@
             <ItemsControl ItemsSource="{Binding Packs}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Spacing="16" />
+                  <StackPanel Spacing="10" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:PackItemViewModel">
-                  <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Border Classes="glasscard">
+                  <StackPanel Spacing="{DynamicResource Space.XS}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.L}">
                       <CheckBox Content="{Binding Name}" IsChecked="{Binding Enabled}" FontWeight="SemiBold" />
-                      <Border Background="#1F4E79" CornerRadius="4" Padding="8,2" VerticalAlignment="Center"
+                      <Border Classes="tag" VerticalAlignment="Center"
                               IsVisible="{Binding Overridden}">
-                        <TextBlock Text="Overridden by your mods folder" Foreground="White" FontSize="14" />
+                        <TextBlock Text="Overridden by your mods folder" FontSize="14" />
                       </Border>
                     </StackPanel>
-                    <TextBlock Text="Turn on to use your version" Foreground="#FFD54F" Margin="32,0,0,0"
+                    <TextBlock Text="Turn on to use your version" Classes="gold" Margin="32,0,0,0"
                                IsVisible="{Binding ShowOverrideHint}" />
-                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="32,0,0,0"
+                    <TextBlock Text="{Binding Description}" Classes="secondary" TextWrapping="Wrap" Margin="32,0,0,0"
                                IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <ItemsControl ItemsSource="{Binding Options}" Margin="32,0,0,0">
                       <ItemsControl.ItemTemplate>
@@ -157,6 +151,7 @@
                       </ItemsControl>
                     </Expander>
                   </StackPanel>
+                  </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -192,7 +187,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Border Classes="warning" IsVisible="{Binding Validation, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border Classes="banner" IsVisible="{Binding Validation, Converter={x:Static ObjectConverters.IsNotNull}}">
               <TextBlock Text="{Binding Validation}" />
             </Border>
           </StackPanel>
@@ -204,9 +199,11 @@
                  ScrollViewer.VerticalScrollBarVisibility="Auto" />
       </TabItem>
     </TabControl>
+    </Border>
 
     <Button Grid.Row="2" Content="New Game" Command="{Binding NewGameCommand}"
-            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="12"
-            MinHeight="64" FontSize="24" FontFamily="{DynamicResource TitleFont}" Classes="accent" />
+            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="16,8,16,16"
+            MinHeight="64" FontSize="30" FontFamily="{DynamicResource TitleFont}" Classes="accent" />
   </Grid>
+  </Panel>
 </UserControl>

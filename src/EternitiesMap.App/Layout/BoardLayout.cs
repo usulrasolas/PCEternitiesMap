@@ -6,7 +6,7 @@ namespace EternitiesMap.App.Layout;
 public readonly record struct CellRect(Coord Cell, double X, double Y, double Width, double Height);
 
 public sealed record ScreenLayout(bool SidePanelsAtBottom, Rect Board, Rect LeftPanel, Rect RightPanel, Rect BottomBar,
-                                  IReadOnlyList<CellRect> Cells, double CellWidth, double CellHeight, double FontScale);
+                                  IReadOnlyList<CellRect> Cells, double CellWidth, double CellHeight, double FontScale, Rect TopBars);
 
 public static class BoardLayout
 {
@@ -14,7 +14,8 @@ public static class BoardLayout
     public const double GapFraction = 0.04;
 
     /// <summary>
-    /// Computes the screen regions and the 25 visible cell rectangles.
+    /// Computes the screen regions and the 25 visible cell rectangles. <paramref name="inset"/> keeps an even margin
+    /// between all of them and the window edge.
     /// <para>
     /// Cell size derivation. Let k = <see cref="GapFraction"/>, r = <see cref="PlaneAspect"/>, cell width w,
     /// cell height h = w / r, horizontal gap g = k·w, vertical gap g_v = k·h.
@@ -23,7 +24,21 @@ public static class BoardLayout
     /// The largest w satisfying both is w = min(W, r·H) / (7 + 6k). The grid is centred in the board area.
     /// </para>
     /// </summary>
-    public static ScreenLayout Compute(double windowWidth, double windowHeight, double topBarsHeight)
+    public static ScreenLayout Compute(double windowWidth, double windowHeight, double topBarsHeight, double inset = 0)
+    {
+        if (inset <= 0) return ComputeInside(windowWidth, windowHeight, topBarsHeight);
+        // Everything is laid out in the window minus an even margin, then moved back by the margin.
+        var inner = ComputeInside(Math.Max(0, windowWidth - 2 * inset), Math.Max(0, windowHeight - 2 * inset), topBarsHeight);
+        Rect Move(Rect r) => r.Translate(new Vector(inset, inset));
+        return inner with
+        {
+            Board = Move(inner.Board), LeftPanel = Move(inner.LeftPanel), RightPanel = Move(inner.RightPanel),
+            BottomBar = Move(inner.BottomBar), TopBars = Move(inner.TopBars),
+            Cells = inner.Cells.Select(c => c with { X = c.X + inset, Y = c.Y + inset }).ToList(),
+        };
+    }
+
+    private static ScreenLayout ComputeInside(double windowWidth, double windowHeight, double topBarsHeight)
     {
         var atBottom = windowWidth < windowHeight;
         var contentHeight = Math.Max(0, windowHeight - topBarsHeight);
@@ -57,6 +72,6 @@ public static class BoardLayout
             var row = 3 - c.Y;
             cells.Add(new CellRect(c, originX + col * (w + gapX), originY + row * (h + gapY), w, h));
         }
-        return new ScreenLayout(atBottom, board, left, right, bottom, cells, w, h, h / 143.0);
+        return new ScreenLayout(atBottom, board, left, right, bottom, cells, w, h, h / 143.0, new Rect(0, 0, windowWidth, topBarsHeight));
     }
 }

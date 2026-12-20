@@ -9,16 +9,19 @@
   <!--
     Main action buttons (panels, tracker) are Focusable=False: a mouse click must not leave the focus there, or Space
     (Planeswalk) would press them again. Overlay and modal buttons stay focusable so Space/Enter press the focused one.
-    Spec §12. DiamondPanel places every region from one BoardLayout.Compute call; BoardView adds the 25 cells
-    (code-behind) underneath the layers below. Z-order: board and panels, log drawer, overlay, toasts, modal.
+    Spec §12. DiamondPanel places every region from one BoardLayout.Compute call (inside the outer margin); BoardView
+    adds the 25 cells (code-behind) underneath the layers below. Z-order: backdrop, board and panels, log drawer,
+    toasts (all in the DiamondPanel), then the overlay and the modal over the whole window (scrim included).
   -->
-  <controls:DiamondPanel Name="Diamond">
-    <Border controls:DiamondPanel.Region="TopBars" Classes="panel" BorderBrush="#2E3846" BorderThickness="0,0,0,1">
+  <Panel>
+  <controls:VoidBackdrop />
+  <controls:DiamondPanel Name="Diamond" Inset="{DynamicResource Space.Outer}">
+    <Border controls:DiamondPanel.Region="TopBars" Classes="panel" Margin="{DynamicResource Gap.TopBars}">
       <Grid RowDefinitions="Auto,*">
         <Panel Grid.Row="0" IsVisible="{Binding Tracker, Converter={x:Static ObjectConverters.IsNotNull}}">
           <views:TrackerStrip DataContext="{Binding Tracker}" />
         </Panel>
-        <DockPanel Grid.Row="1" Margin="12,0">
+        <DockPanel Grid.Row="1" Margin="{DynamicResource Pad.Bar}">
           <Button Name="StatusCancelButton" DockPanel.Dock="Right" Content="Cancel" Focusable="False" Command="{Binding PlaneswalkCommand}"
                   IsVisible="{Binding IsChoosingWalkTarget}" VerticalAlignment="Center" />
           <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="{DynamicResource StatusFontSize}"
@@ -27,15 +30,15 @@
       </Grid>
     </Border>
 
-    <Border controls:DiamondPanel.Region="LeftPanel" Classes="panel" Padding="8"
+    <Border controls:DiamondPanel.Region="LeftPanel" Classes="panel" Padding="{DynamicResource Pad.Panel}" Margin="{DynamicResource Gap.LeftPanel}"
             IsVisible="{Binding PersistentPhenomena.Count, Converter={x:Static controls:Converters.IsPositive}}">
       <ScrollViewer>
-        <StackPanel Spacing="6">
-          <TextBlock Text="Persistent phenomena" FontWeight="Bold" TextWrapping="Wrap" />
+        <StackPanel Spacing="{DynamicResource Space.S}">
+          <TextBlock Text="Persistent phenomena" Classes="title" TextWrapping="Wrap" />
           <ItemsControl ItemsSource="{Binding PersistentPhenomena}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="cards:CardDef">
-                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="0,4" />
+                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="{DynamicResource Margin.Items}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -43,7 +46,7 @@
       </ScrollViewer>
     </Border>
 
-    <Border controls:DiamondPanel.Region="RightPanel" Classes="panel" Padding="4">
+    <Border controls:DiamondPanel.Region="RightPanel" Classes="panel" Padding="{DynamicResource Pad.PanelTight}" Margin="{DynamicResource Gap.RightPanel}">
       <ScrollViewer>
         <WrapPanel Classes="side">
           <Border Classes="explain">
@@ -52,10 +55,8 @@
               <!-- Content stays the label string; the template adds the planeswalker symbol (not on "Cancel"). -->
               <Button.ContentTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Path Name="PlaneswalkSymbolPath" Data="{DynamicResource PlaneswalkerSymbol}" Stretch="Uniform"
-                          Fill="{Binding $parent[Button].Foreground}" Height="{DynamicResource StatusFontSize}"
-                          VerticalAlignment="Center"
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
+                    <Path Name="PlaneswalkSymbolPath" Classes="symbol" Data="{DynamicResource PlaneswalkerSymbol}"
                           IsVisible="{Binding, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=Cancel}" />
                     <TextBlock Text="{Binding}" VerticalAlignment="Center" />
                   </StackPanel>
@@ -68,10 +69,8 @@
                     ToolTip.Tip="{Binding ChaosDisabledReason}" ToolTip.ShowOnDisabled="True">
               <Button.ContentTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Path Name="ChaosSymbolPath" Data="{DynamicResource ChaosSymbol}" Stretch="Uniform"
-                          Fill="{Binding $parent[Button].Foreground}" Height="{DynamicResource StatusFontSize}"
-                          VerticalAlignment="Center" />
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
+                    <Path Name="ChaosSymbolPath" Classes="symbol" Data="{DynamicResource ChaosSymbol}" />
                     <TextBlock Text="{Binding}" VerticalAlignment="Center" />
                   </StackPanel>
                 </DataTemplate>
@@ -87,18 +86,19 @@
           <ItemsControl ItemsSource="{Binding ActiveCounters}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:CounterPanelItem">
-                <StackPanel Spacing="4" Margin="0,8,0,0">
+                <StackPanel Spacing="{DynamicResource Space.XS}" Margin="0,8,0,0">
                   <!-- The counter name lives in the header so the value row (− value +) always fits on one line. -->
                   <TextBlock Name="CounterLabel" TextWrapping="Wrap">
-                    <Run Text="{Binding Name}" FontWeight="Bold" /><Run Text=" · " /><Run Text="{Binding CounterName}" />
+                    <Run Text="{Binding Name}" FontWeight="Bold" Foreground="{DynamicResource Gold.Text}" /><Run Text=" · " /><Run Text="{Binding CounterName}" />
                   </TextBlock>
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <Border Grid.Column="0" Classes="explain">
                       <Button Content="−" Command="{Binding Minus}" Focusable="False"
                               ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
                     </Border>
-                    <TextBlock Name="CounterValue" Grid.Column="1" Text="{Binding Value}" FontWeight="Bold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                    <Border Grid.Column="1" Classes="pill" HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <TextBlock Name="CounterValue" Text="{Binding Value}" TextWrapping="NoWrap" />
+                    </Border>
                     <Border Grid.Column="2" Classes="explain">
                       <Button Content="+" Command="{Binding Plus}" Focusable="False"
                               ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
@@ -114,21 +114,21 @@
 
     <views:LogDrawer IsVisible="{Binding IsLogOpen}" />
 
+    <views:ToastHost controls:DiamondPanel.Region="Board" DataContext="{Binding Toasts}" />
+  </controls:DiamondPanel>
+
     <views:OverlayView DataContext="{Binding Overlay}"
                        IsVisible="{Binding $parent[views:BoardView].((vm:BoardViewModel)DataContext).Overlay, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-    <views:ToastHost controls:DiamondPanel.Region="Board" DataContext="{Binding Toasts}" />
-
     <Border Name="ModalLayer" Background="{DynamicResource Scrim}"
             IsVisible="{Binding Modal, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Border Classes="panel" BorderBrush="{DynamicResource ToastWarningBorder}" BorderThickness="2" CornerRadius="8"
-              Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="{DynamicResource DrawerWidth}">
-        <StackPanel Spacing="16">
-          <TextBlock Name="ModalText" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}"
-                     FontFamily="{DynamicResource TitleFont}" />
+      <Border Classes="panel strong" Padding="{DynamicResource Pad.Dialog}"
+              HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="{DynamicResource DrawerWidth}">
+        <StackPanel Spacing="{DynamicResource Space.XL}">
+          <TextBlock Name="ModalText" Classes="title" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}" />
           <Button Name="ModalOkButton" Content="OK" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="120" />
         </StackPanel>
       </Border>
     </Border>
-  </controls:DiamondPanel>
+  </Panel>
 </UserControl>

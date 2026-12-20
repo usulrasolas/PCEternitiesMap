@@ -1,27 +1,195 @@
 <!--
-  Board look: dark, high contrast for a TV across the room. Every text/background pair here has a contrast
-  ratio of at least 7:1 (white on the darkest toast, #6B3E00, is about 9:1).
-  The size resources are defaults; BoardView overrides them from the window size (sizes ∝ height / 1080,
-  card text ∝ the cell height) every time the layout changes.
+  Eternities Map design language: "Blind Eternities".
+  An indigo void with stars and aether haze (Controls/VoidBackdrop) under translucent navy glass panels with thin
+  gold edges; gold titles, symbols and glows; cards float on soft shadows.
+
+  This file is the single source of truth for the look: views reference the named tokens below and contain no
+  colours, radii or glow recipes of their own (the glow/shadow tokens are also read by BoardView.ApplyScale to
+  build scaled BoxShadows). Naming: Void.* backdrop, Haze.* backdrop blobs, Glass.* translucent surfaces,
+  Gold.* edges and gold ink, Text.* text brushes, Button.* / Accent.* buttons, Card.* cells, Glow.* target and
+  active highlights, Shadow.* drop shadows, Radius.*, Pad.*, Gap.*, Space.* spacing, Size.* sizes.
+
+  Contrast (WCAG, measured against the surface the text sits on; measured values are in the design guide): body text
+  Text.Primary on Glass.Panel is at least 12:1, Text.Secondary at least 8:1, Gold.Text at least 8.5:1,
+  Text.OnGold on the gold accent button at least 7.5:1; the void behind translucent glass never lowers these below 7:1.
+  The size resources are defaults; BoardView overrides them from the window size (sizes proportional to
+  height / 1080, card text proportional to the cell height) every time the layout changes.
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:EternitiesMap.App.Views"
         xmlns:controls="using:EternitiesMap.App.Controls">
   <Styles.Resources>
-    <SolidColorBrush x:Key="BoardBackground" Color="#0B0E13" />
-    <SolidColorBrush x:Key="PanelBackground" Color="#161B22" />
-    <SolidColorBrush x:Key="CellBackground" Color="#1E2530" />
-    <SolidColorBrush x:Key="TextPrimary" Color="#FFFFFF" />
+    <!-- ===== Void: the backdrop behind everything (see Controls/VoidBackdrop) ===== -->
+    <SolidColorBrush x:Key="Void.Base" Color="#05060F" />
+    <RadialGradientBrush x:Key="Void.Gradient" Center="45%,52%" GradientOrigin="45%,52%" RadiusX="75%" RadiusY="85%">
+      <GradientStop Offset="0" Color="#161A40" />
+      <GradientStop Offset="0.5" Color="#0B0D24" />
+      <GradientStop Offset="1" Color="#05060F" />
+    </RadialGradientBrush>
+    <!-- Aether haze: large, very faint violet / teal blobs. -->
+    <RadialGradientBrush x:Key="Haze.Violet" Center="28%,30%" GradientOrigin="28%,30%" RadiusX="38%" RadiusY="45%">
+      <GradientStop Offset="0" Color="#1E7B4FD6" />
+      <GradientStop Offset="1" Color="#007B4FD6" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Haze.Teal" Center="68%,78%" GradientOrigin="68%,78%" RadiusX="40%" RadiusY="42%">
+      <GradientStop Offset="0" Color="#1A2FB8B0" />
+      <GradientStop Offset="1" Color="#002FB8B0" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Haze.Orchid" Center="80%,12%" GradientOrigin="80%,12%" RadiusX="30%" RadiusY="35%">
+      <GradientStop Offset="0" Color="#149B5CE0" />
+      <GradientStop Offset="1" Color="#009B5CE0" />
+    </RadialGradientBrush>
+    <!-- Pulls the corners into the void so the board stays the focus. -->
+    <RadialGradientBrush x:Key="Void.Vignette" Center="45%,52%" GradientOrigin="45%,52%" RadiusX="80%" RadiusY="90%">
+      <GradientStop Offset="0.55" Color="#00000000" />
+      <GradientStop Offset="1" Color="#B0000005" />
+    </RadialGradientBrush>
+    <x:Double x:Key="Void.StarOpacity">0.85</x:Double>
+
+    <!-- ===== Glass: translucent navy surfaces ===== -->
+    <SolidColorBrush x:Key="Glass.Panel" Color="#BF1A2240" />
+    <SolidColorBrush x:Key="Glass.Strong" Color="#EB151C38" />
+    <SolidColorBrush x:Key="Glass.Card" Color="#8C1A2240" />
+    <SolidColorBrush x:Key="Glass.Toast" Color="#D91A2240" />
+    <SolidColorBrush x:Key="Glass.Warning" Color="#E63A2408" />
+    <SolidColorBrush x:Key="Glass.Badge" Color="#E6070914" />
+    <SolidColorBrush x:Key="Glass.Tag" Color="#2A3A6E" />
     <!-- ~60%: dialogs stand out, the board, tracker and toasts stay faintly visible behind them. -->
-    <SolidColorBrush x:Key="Scrim" Color="#99000000" />
-    <SolidColorBrush x:Key="NameBackdrop" Color="#CC000000" />
-    <SolidColorBrush x:Key="TargetGlow" Color="#FFD740" />
-    <SolidColorBrush x:Key="HellrideGlow" Color="#FF4FE8" />
-    <SolidColorBrush x:Key="ActiveGlow" Color="#4FC3F7" />
-    <SolidColorBrush x:Key="ToastInfo" Color="#263445" />
-    <SolidColorBrush x:Key="ToastWarning" Color="#6B3E00" />
-    <SolidColorBrush x:Key="ToastWarningBorder" Color="#FFB300" />
+    <SolidColorBrush x:Key="Scrim" Color="#9E03040C" />
+
+    <!-- ===== Gold: edges and ink ===== -->
+    <SolidColorBrush x:Key="Gold.Edge" Color="#99C9A45C" />
+    <SolidColorBrush x:Key="Gold.EdgeFaint" Color="#4DC9A45C" />
+    <SolidColorBrush x:Key="Gold.Bright" Color="#E9CB86" />
+    <SolidColorBrush x:Key="Gold.Text" Color="#E3C27A" />
+    <SolidColorBrush x:Key="Gold.Warn" Color="#F0B44A" />
+
+    <!-- ===== Text ===== -->
+    <SolidColorBrush x:Key="Text.Primary" Color="#F2EEE3" />
+    <SolidColorBrush x:Key="Text.Hover" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Text.Secondary" Color="#B9BCD0" />
+    <SolidColorBrush x:Key="Text.Disabled" Color="#8D92AE" />
+    <SolidColorBrush x:Key="Text.OnGold" Color="#1A1206" />
+    <SolidColorBrush x:Key="Text.Link" Color="#B8A57E" />
+
+    <!-- ===== Buttons: soft navy gradient with a gold-tinted edge; Accent = burnished gold (New Game) ===== -->
+    <LinearGradientBrush x:Key="Button.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#2C3866" />
+      <GradientStop Offset="1" Color="#171E3D" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Button.FillHover" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#3B4A82" />
+      <GradientStop Offset="1" Color="#212A52" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Button.FillPressed" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#141A35" />
+      <GradientStop Offset="1" Color="#1E2750" />
+    </LinearGradientBrush>
+    <!-- Flat, hollow and edgeless: clearly "off" next to the raised enabled buttons, text still readable. -->
+    <SolidColorBrush x:Key="Button.FillDisabled" Color="#801A2038" />
+    <LinearGradientBrush x:Key="Accent.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#F0D28E" />
+      <GradientStop Offset="0.55" Color="#DCB86C" />
+      <GradientStop Offset="1" Color="#C9A04A" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Accent.FillHover" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#FBE3A8" />
+      <GradientStop Offset="0.55" Color="#E2BC6C" />
+      <GradientStop Offset="1" Color="#CFA650" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Accent.Edge" Color="#F3D38F" />
+    <SolidColorBrush x:Key="Accent.EdgeHover" Color="#FFF0C8" />
+    <BoxShadows x:Key="Shadow.Accent">0 0 24 2 #55E3C27A</BoxShadows>
+    <!-- Keyboard focus (overlay / modal buttons): a gold ring plus halo. -->
+    <BoxShadows x:Key="Glow.Focus">0 0 0 2 #E9CB86, 0 0 16 3 #99E3C27A</BoxShadows>
+
+    <!-- ===== Cards (board cells) ===== -->
+    <!-- Empty map slot: a barely-there fill and a faint gold outline. -->
+    <SolidColorBrush x:Key="Card.EmptyFill" Color="#07E8E4FF" />
+    <SolidColorBrush x:Key="Card.EmptyOutline" Color="#3DD9C08A" />
+    <SolidColorBrush x:Key="Card.Fill" Color="#0D1024" />
+    <SolidColorBrush x:Key="Card.NameBackdrop" Color="#CC070914" />
+    <x:Double x:Key="Opacity.Dim">0.4</x:Double>
+    <x:Double x:Key="Opacity.DisabledSymbol">0.45</x:Double>
+
+    <!-- ===== Glows. Brushes colour the thin card edge; the Color/Blur/Spread tokens are turned into BoxShadows
+         (scaled with the window) by BoardView.ApplyScale. ===== -->
+    <Color x:Key="Glow.Walk.Color">#F0FFC857</Color>
+    <x:Double x:Key="Glow.Walk.Blur">26</x:Double>
+    <x:Double x:Key="Glow.Walk.Spread">5</x:Double>
+    <SolidColorBrush x:Key="Glow.Walk.Edge" Color="#FFD98A" />
+    <Color x:Key="Glow.Hellride.Color">#F09A66FF</Color>
+    <x:Double x:Key="Glow.Hellride.Blur">26</x:Double>
+    <x:Double x:Key="Glow.Hellride.Spread">5</x:Double>
+    <SolidColorBrush x:Key="Glow.Hellride.Edge" Color="#C7A2FF" />
+    <SolidColorBrush x:Key="Glow.Hellride.Fill" Color="#338C5CFF" />
+    <Color x:Key="Glow.Active.Color">#B08FE3FF</Color>
+    <x:Double x:Key="Glow.Active.Blur">20</x:Double>
+    <x:Double x:Key="Glow.Active.Spread">3</x:Double>
+    <SolidColorBrush x:Key="Glow.Active.Edge" Color="#8FE3FF" />
+    <Thickness x:Key="Glow.Edge">1.5</Thickness>
+
+    <!-- ===== Shadows ===== -->
+    <Color x:Key="Shadow.Card.Color">#B0000000</Color>
+    <x:Double x:Key="Shadow.Card.OffsetY">6</x:Double>
+    <x:Double x:Key="Shadow.Card.Blur">18</x:Double>
+    <BoxShadows x:Key="Shadow.Panel">0 8 28 0 #A0000000</BoxShadows>
+    <BoxShadows x:Key="Shadow.Toast">0 4 16 0 #90000000</BoxShadows>
+    <!-- Cards shown large in the overlay: drop shadow plus a faint gold halo. -->
+    <BoxShadows x:Key="Shadow.OverlayCard">0 10 30 0 #C0000000, 0 0 22 0 #40E3C27A</BoxShadows>
+
+    <!-- ===== Toasts ===== -->
+    <SolidColorBrush x:Key="Toast.Bar" Color="#E3C27A" />
+    <SolidColorBrush x:Key="Toast.WarningBar" Color="#F0B44A" />
+
+    <!-- ===== Radii (Radius.Card is scaled by BoardView.ApplyScale; the value here is for 1080p) ===== -->
+    <CornerRadius x:Key="Radius.Card">5</CornerRadius>
+    <CornerRadius x:Key="Radius.Panel">10</CornerRadius>
+    <CornerRadius x:Key="Radius.Dialog">12</CornerRadius>
+    <CornerRadius x:Key="Radius.Button">6</CornerRadius>
+    <CornerRadius x:Key="Radius.Accent">10</CornerRadius>
+    <CornerRadius x:Key="Radius.Tile">8</CornerRadius>
+    <CornerRadius x:Key="Radius.Pill">999</CornerRadius>
+    <CornerRadius x:Key="Radius.Toast">4,8,8,4</CornerRadius>
+    <CornerRadius x:Key="Radius.Overlay">8</CornerRadius>
+
+    <!-- ===== Spacing ===== -->
+    <x:Double x:Key="Space.XS">4</x:Double>
+    <x:Double x:Key="Space.S">6</x:Double>
+    <x:Double x:Key="Space.M">8</x:Double>
+    <x:Double x:Key="Space.L">12</x:Double>
+    <x:Double x:Key="Space.XL">16</x:Double>
+    <!-- Margin kept between the window edge and the board / panels, in px at 1080p (DiamondPanel scales it). -->
+    <x:Double x:Key="Space.Outer">12</x:Double>
+    <Thickness x:Key="Pad.Panel">8</Thickness>
+    <Thickness x:Key="Pad.PanelTight">4</Thickness>
+    <Thickness x:Key="Pad.Dialog">20</Thickness>
+    <Thickness x:Key="Pad.Tile">16,12</Thickness>
+    <Thickness x:Key="Pad.Button">16,8</Thickness>
+    <Thickness x:Key="Pad.Toast">14,10</Thickness>
+    <Thickness x:Key="Pad.Badge">8,1</Thickness>
+    <Thickness x:Key="Pad.Pill">12,2</Thickness>
+    <Thickness x:Key="Pad.Banner">12,8</Thickness>
+    <Thickness x:Key="Pad.Bar">12,0</Thickness>
+    <Thickness x:Key="Margin.Page">16</Thickness>
+    <Thickness x:Key="Margin.Toast">0,6,0,0</Thickness>
+    <Thickness x:Key="Margin.Items">0,4</Thickness>
+    <Thickness x:Key="Margin.SideItem">4</Thickness>
+    <Thickness x:Key="Pad.Drawer">12</Thickness>
+    <!-- Where the panels sit inside the board's outer margin: a small gap towards their neighbours. -->
+    <Thickness x:Key="Gap.TopBars">0,0,0,6</Thickness>
+    <Thickness x:Key="Gap.LeftPanel">0,0,6,0</Thickness>
+    <Thickness x:Key="Gap.RightPanel">6,0,0,0</Thickness>
+
+    <!-- ===== Fluent resources: tabs, checkboxes, sliders and focus pick up the gold ===== -->
+    <StaticResource x:Key="TabItemHeaderForegroundUnselected" ResourceKey="Text.Link" />
+    <StaticResource x:Key="TabItemHeaderForegroundUnselectedPointerOver" ResourceKey="Gold.Text" />
+    <StaticResource x:Key="TabItemHeaderForegroundSelected" ResourceKey="Gold.Bright" />
+    <StaticResource x:Key="TabItemHeaderForegroundSelectedPointerOver" ResourceKey="Gold.Bright" />
+    <StaticResource x:Key="TabItemHeaderSelectedPipeFill" ResourceKey="Gold.Text" />
+
+    <!-- ===== Fonts, symbols and sizes ===== -->
     <FontFamily x:Key="TitleFont">avares://EternitiesMap.App/Assets/Fonts#Planewalker</FontFamily>
     <FontFamily x:Key="SymbolFont">avares://EternitiesMap.App/Assets/Fonts#Planewalker Dings</FontFamily>
     <!-- Planeswalker symbol, traced from an image on the MTG fan wiki (see Assets/Fonts/README.md). Box 0..800 x 0..1431. -->
@@ -35,12 +203,87 @@
     <x:Double x:Key="SideItemWidth">200</x:Double>
     <x:Double x:Key="DrawerWidth">400</x:Double>
     <x:Double x:Key="ToastMaxWidth">500</x:Double>
-    <Thickness x:Key="GlowThickness">3</Thickness>
+    <!-- Height of both button symbols (their widths follow the glyph), so they carry equal visual weight. -->
+    <x:Double x:Key="Size.Symbol">30</x:Double>
   </Styles.Resources>
 
+  <!-- ============ Buttons (everywhere) ============ -->
+  <Style Selector="Button:not(.card)">
+    <Setter Property="Background" Value="{DynamicResource Button.Fill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Edge}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Button}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+  </Style>
+  <Style Selector="Button:not(.card):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Button.FillHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Bright}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Hover}" />
+  </Style>
+  <Style Selector="Button:not(.card):pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Button.FillPressed}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Bright}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+  </Style>
+  <Style Selector="Button:not(.card):disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Button.FillDisabled}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.EdgeFaint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
+  </Style>
+  <!-- Keyboard focus: a gold ring and halo (the board's main buttons are never focused, only overlay / modal ones). -->
+  <Style Selector="Button:not(.card):focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Bright}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Glow.Focus}" />
+  </Style>
+  <Style Selector="Button.accent">
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Accent}" />
+  </Style>
+  <Style Selector="Button.accent /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Accent.Fill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent.Edge}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.OnGold}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Accent}" />
+  </Style>
+  <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Accent.FillHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent.EdgeHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.OnGold}" />
+  </Style>
+  <Style Selector="Button.accent:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Accent.Fill}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.OnGold}" />
+  </Style>
+  <Style Selector="Button.accent:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource Glow.Focus}" />
+  </Style>
+  <!-- A card shown as a button (overlay choices): no chrome of its own, the focus glow follows the card's corners. -->
+  <Style Selector="Button.card">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Overlay}" />
+  </Style>
+  <Style Selector="Button.card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.card:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource Glow.Focus}" />
+  </Style>
+  <!-- Symbols on buttons are gold, and dim with the disabled button. -->
+  <Style Selector="Path.symbol">
+    <Setter Property="Fill" Value="{DynamicResource Gold.Text}" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Height" Value="{DynamicResource Size.Symbol}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button:disabled Path.symbol">
+    <Setter Property="Opacity" Value="{DynamicResource Opacity.DisabledSymbol}" />
+  </Style>
+
+  <!-- ============ Board ============ -->
   <Style Selector="views|BoardView">
-    <Setter Property="Background" Value="{DynamicResource BoardBackground}" />
-    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource Void.Base}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
     <Setter Property="FontSize" Value="{DynamicResource UiFontSize}" />
   </Style>
   <Style Selector="views|BoardView Button">
@@ -50,8 +293,49 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
-  <Style Selector="views|BoardView Border.panel">
-    <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+  <!-- Glass panels -->
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{DynamicResource Glass.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Edge}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Panel}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Panel}" />
+  </Style>
+  <Style Selector="Border.panel.strong">
+    <Setter Property="Background" Value="{DynamicResource Glass.Strong}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Dialog}" />
+  </Style>
+  <Style Selector="Border.glasscard">
+    <Setter Property="Background" Value="{DynamicResource Glass.Card}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.EdgeFaint}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Tile}" />
+    <Setter Property="Padding" Value="{DynamicResource Pad.Tile}" />
+  </Style>
+  <!-- Gold-on-dark pill: counter values and the badge on a card. -->
+  <Style Selector="Border.pill">
+    <Setter Property="Background" Value="{DynamicResource Glass.Badge}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Edge}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+    <Setter Property="Padding" Value="{DynamicResource Pad.Pill}" />
+  </Style>
+  <Style Selector="Border.pill > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Gold.Text}" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Border.pill.badge">
+    <Setter Property="Padding" Value="{DynamicResource Pad.Badge}" />
+  </Style>
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontFamily" Value="{DynamicResource TitleFont}" />
+    <Setter Property="Foreground" Value="{DynamicResource Gold.Text}" />
+  </Style>
+  <Style Selector="TextBlock.secondary">
+    <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+  </Style>
+  <Style Selector="TextBlock.gold">
+    <Setter Property="Foreground" Value="{DynamicResource Gold.Text}" />
   </Style>
   <!-- Wraps a button whose disabled reason is shown on tap (touch screens). -->
   <Style Selector="views|BoardView Border.explain">
@@ -63,7 +347,7 @@
   </Style>
   <Style Selector="views|BoardView WrapPanel.side > :is(Control)">
     <Setter Property="Width" Value="{DynamicResource SideItemWidth}" />
-    <Setter Property="Margin" Value="4" />
+    <Setter Property="Margin" Value="{DynamicResource Margin.SideItem}" />
   </Style>
   <Style Selector="views|BoardView WrapPanel.side Button">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -71,36 +355,117 @@
   <Style Selector="views|BoardView.portrait WrapPanel.side">
     <Setter Property="Orientation" Value="Horizontal" />
   </Style>
-
-  <!-- Cells: a bright glow for walk targets (magenta for hellride), dimmed non-targets while choosing. -->
-  <Style Selector="controls|CardView Border#Glow">
-    <Setter Property="BorderThickness" Value="{DynamicResource GlowThickness}" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Background" Value="{DynamicResource CellBackground}" />
+  <!-- The active player in the tracker strip. -->
+  <Style Selector="views|TrackerStrip Button.active">
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Bright}" />
+    <Setter Property="BorderThickness" Value="2" />
   </Style>
-  <Style Selector="controls|CardView.active Border#Glow">
-    <Setter Property="BorderBrush" Value="{DynamicResource ActiveGlow}" />
+
+  <!--
+    Cells: #Frame carries the shadow / glow (unclipped), #Glow clips the card to rounded corners.
+    Filled cells float on a soft shadow; empty slots are a faint outline. Walk targets glow gold, hellride
+    targets violet; non-targets are dimmed while choosing.
+  -->
+  <Style Selector="controls|CardView Border#Frame">
+    <!-- A (transparent) background is needed: Border draws no shadow without a fill or a pen. -->
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Card}" />
+  </Style>
+  <Style Selector="controls|CardView Border#Glow">
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Card}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Card.EmptyOutline}" />
+    <Setter Property="Background" Value="{DynamicResource Card.EmptyFill}" />
+  </Style>
+  <Style Selector="controls|CardView.filled Border#Frame">
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Card}" />
+  </Style>
+  <Style Selector="controls|CardView.filled Border#Glow">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="{DynamicResource Card.Fill}" />
+  </Style>
+  <Style Selector="controls|CardView.active Border#Frame">
+    <Setter Property="BoxShadow" Value="{DynamicResource Glow.Active}" />
+  </Style>
+  <Style Selector="controls|CardView.target Border#Frame">
+    <Setter Property="BoxShadow" Value="{DynamicResource Glow.Walk}" />
   </Style>
   <Style Selector="controls|CardView.target Border#Glow">
-    <Setter Property="BorderBrush" Value="{DynamicResource TargetGlow}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource Glow.Edge}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Glow.Walk.Edge}" />
+  </Style>
+  <Style Selector="controls|CardView.hellride Border#Frame">
+    <Setter Property="BoxShadow" Value="{DynamicResource Glow.Hellride}" />
   </Style>
   <Style Selector="controls|CardView.hellride Border#Glow">
-    <Setter Property="BorderBrush" Value="{DynamicResource HellrideGlow}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource Glow.Edge}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Glow.Hellride.Edge}" />
+    <Setter Property="Background" Value="{DynamicResource Glow.Hellride.Fill}" />
   </Style>
   <Style Selector="controls|CardView.dimmed">
-    <Setter Property="Opacity" Value="0.45" />
+    <Setter Property="Opacity" Value="{DynamicResource Opacity.Dim}" />
+  </Style>
+  <!-- Cards in the overlay: a drop shadow with a faint gold halo around the clipped card. -->
+  <Style Selector="Border.cardshadow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Overlay}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.OverlayCard}" />
+  </Style>
+  <Style Selector="Border.cardframe">
+    <Setter Property="Background" Value="{DynamicResource Card.Fill}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Overlay}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.nameplate">
+    <Setter Property="Background" Value="{DynamicResource Card.NameBackdrop}" />
   </Style>
 
+  <!-- ============ Toasts and the log: glass with a gold accent bar on the left ============ -->
   <Style Selector="Border.toast">
-    <Setter Property="Background" Value="{DynamicResource ToastInfo}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource ActiveGlow}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Padding" Value="14,10" />
-    <Setter Property="Margin" Value="0,6,0,0" />
+    <Setter Property="Background" Value="{DynamicResource Glass.Toast}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Toast.Bar}" />
+    <Setter Property="BorderThickness" Value="4,0,0,0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Toast}" />
+    <Setter Property="Padding" Value="{DynamicResource Pad.Toast}" />
+    <Setter Property="Margin" Value="{DynamicResource Margin.Toast}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Toast}" />
   </Style>
   <Style Selector="Border.toast.warning">
-    <Setter Property="Background" Value="{DynamicResource ToastWarning}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource ToastWarningBorder}" />
+    <Setter Property="Background" Value="{DynamicResource Glass.Warning}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Toast.WarningBar}" />
+  </Style>
+  <Style Selector="Border.logentry">
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Edge}" />
+    <Setter Property="BorderThickness" Value="3,0,0,0" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Margin" Value="{DynamicResource Margin.Items}" />
+  </Style>
+  <Style Selector="Border.logentry.warning">
+    <Setter Property="BorderBrush" Value="{DynamicResource Toast.WarningBar}" />
+  </Style>
+  <!-- Warning banners (start menu). -->
+  <Style Selector="Border.banner">
+    <Setter Property="Background" Value="{DynamicResource Glass.Warning}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Warn}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Button}" />
+    <Setter Property="Padding" Value="{DynamicResource Pad.Banner}" />
+  </Style>
+  <Style Selector="Border.banner TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- ============ Start menu ============ -->
+  <Style Selector="TabItem">
+    <Setter Property="FontSize" Value="30" />
+  </Style>
+  <Style Selector="Border.tag">
+    <Setter Property="Background" Value="{DynamicResource Glass.Tag}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Edge}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+    <Setter Property="Padding" Value="8,2" />
   </Style>
 </Styles>
