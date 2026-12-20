@@ -1,0 +1,68 @@
+using EternitiesMap.Core.Behaviours;
+using EternitiesMap.Packs;
+using EternitiesMap.Packs.Loading;
+using EternitiesMap.Packs.Settings;
+
+namespace EternitiesMap.App.Services;
+
+public sealed class AppServices
+{
+    private readonly string _builtInDir;
+    private readonly string _userDir;
+    private readonly IUserSettingsStore _store;
+    private readonly string? _settingsWarning;
+
+    private AppServices(string builtInDir, string userDir, IUserSettingsStore store)
+    {
+        _builtInDir = builtInDir;
+        _userDir = userDir;
+        _store = store;
+        (Settings, _settingsWarning) = store.Load();
+        (Catalog, StartupWarnings) = Scan();
+    }
+
+    public PackCatalog Catalog { get; private set; }
+    public UserSettings Settings { get; private set; }
+
+    /// <summary>Settings-store warning, then one line per pack failure and per pack warning.</summary>
+    public IReadOnlyList<string> StartupWarnings { get; private set; }
+
+    public static AppServices Load(string builtInPacksDir, string userPacksDir, IUserSettingsStore store) =>
+        new(builtInPacksDir, userPacksDir, store);
+
+    /// <summary>Null on success, otherwise the reason. Settings stay in memory either way.</summary>
+    public string? Save(UserSettings settings)
+    {
+        Settings = settings;
+        try
+        {
+            _store.Save(settings);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"Settings couldn't be saved: {ex.Message}";
+        }
+    }
+
+    public ResolvedPackSettings Resolve() => new(Catalog, Settings);
+
+    /// <summary>Re-scans the pack folders (e.g. after the user adds a mod).</summary>
+    public void Reload() => (Catalog, StartupWarnings) = Scan();
+
+    private (PackCatalog, IReadOnlyList<string>) Scan()
+    {
+        var catalog = PackCatalog.Load(new FolderPackSource(_builtInDir, "built-in"),
+            new FolderPackSource(_userDir, "user"), BehaviourRegistry.CreateDefault());
+        var warnings = new List<string>();
+        if (_settingsWarning is not null) warnings.Add(_settingsWarning);
+        warnings.AddRange(catalog.Failures.Select(f => $"{f.Folder}: {f.Error}"));
+        foreach (var entry in catalog.Packs)
+        {
+            var id = entry.Pack.Manifest.Id;
+            warnings.AddRange(entry.Pack.Warnings.Select(w =>
+                w.StartsWith(id, StringComparison.Ordinal) ? w : $"{id}: {w}"));
+        }
+        return (catalog, warnings);
+    }
+}
