@@ -48,7 +48,19 @@
         <WrapPanel Classes="side">
           <Border Classes="explain">
             <Button Name="PlaneswalkButton" Content="{Binding PlaneswalkLabel}" Focusable="False" Command="{Binding PlaneswalkCommand}"
-                    ToolTip.Tip="{Binding PlaneswalkDisabledReason}" ToolTip.ShowOnDisabled="True" />
+                    ToolTip.Tip="{Binding PlaneswalkDisabledReason}" ToolTip.ShowOnDisabled="True">
+              <!-- Content stays the label string; the template adds the planeswalker symbol (not on "Cancel"). -->
+              <Button.ContentTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Name="PlaneswalkSymbol" Text="&quot;" FontFamily="{DynamicResource SymbolFont}" FontSize="{DynamicResource StatusFontSize}"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=Cancel}" />
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </Button.ContentTemplate>
+            </Button>
           </Border>
           <Border Classes="explain">
             <Button Name="ChaosButton" Content="Chaos" Focusable="False" Command="{Binding ChaosCommand}"
@@ -100,7 +112,8 @@
       <Border Classes="panel" BorderBrush="{DynamicResource ToastWarningBorder}" BorderThickness="2" CornerRadius="8"
               Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="{DynamicResource DrawerWidth}">
         <StackPanel Spacing="16">
-          <TextBlock Name="ModalText" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}" />
+          <TextBlock Name="ModalText" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}"
+                     FontFamily="{DynamicResource TitleFont}" />
           <Button Name="ModalOkButton" Content="OK" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="120" />
         </StackPanel>
       </Border>

@@ -40,13 +40,13 @@
     </Border>
 
     <TabControl Grid.Row="1" Margin="8">
-      <TabItem Header="Game modes">
+      <TabItem Header="Game modes" FontFamily="{DynamicResource TitleFont}">
         <StackPanel Classes="page">
           <CheckBox Content="Persistent map (keep planes beyond view)" IsChecked="{Binding KeepDistantPlanes}" />
         </StackPanel>
       </TabItem>
 
-      <TabItem Header="Settings">
+      <TabItem Header="Settings" FontFamily="{DynamicResource TitleFont}">
         <StackPanel Classes="page">
           <CheckBox Content="Do Counters reset when no longer visible?" IsChecked="{Binding DistanceReset}" />
           <CheckBox Content="Do Counters reset on the Active Plane when leaving?" IsChecked="{Binding PreTranslateReset}" />
@@ -54,7 +54,7 @@
         </StackPanel>
       </TabItem>
 
-      <TabItem Header="Phenomena">
+      <TabItem Header="Phenomena" FontFamily="{DynamicResource TitleFont}">
         <StackPanel Classes="page">
           <TextBlock Text="Phenomena" FontWeight="SemiBold" />
           <ComboBox ItemsSource="{Binding PhenomenonModes}" SelectedItem="{Binding SelectedPhenomenonMode}" MinWidth="320">
@@ -73,7 +73,7 @@
         </StackPanel>
       </TabItem>
 
-      <TabItem Header="Card sets">
+      <TabItem Header="Card sets" FontFamily="{DynamicResource TitleFont}">
         <ScrollViewer>
           <StackPanel Classes="page">
             <StackPanel Spacing="8">
@@ -164,7 +164,7 @@
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Players">
+      <TabItem Header="Players" FontFamily="{DynamicResource TitleFont}">
         <ScrollViewer>
           <StackPanel Classes="page" DataContext="{Binding Players}" x:DataType="vm:PlayerSetupViewModel">
             <TextBlock Text="Add 2–12 players to track turns, or leave the list empty to play without turn tracking."
@@ -199,7 +199,7 @@
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Credits">
+      <TabItem Header="Credits" FontFamily="{DynamicResource TitleFont}">
         <TextBox Text="{Binding Credits, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Margin="16"
                  ScrollViewer.VerticalScrollBarVisibility="Auto" />
       </TabItem>
@@ -207,6 +207,6 @@
 
     <Button Grid.Row="2" Content="New Game" Command="{Binding NewGameCommand}"
             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="12"
-            MinHeight="64" FontSize="24" FontWeight="SemiBold" Classes="accent" />
+            MinHeight="64" FontSize="24" FontFamily="{DynamicResource TitleFont}" Classes="accent" />
   </Grid>
 </UserControl>

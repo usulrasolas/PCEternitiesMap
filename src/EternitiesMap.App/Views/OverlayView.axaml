@@ -28,7 +28,7 @@
     <ScrollViewer HorizontalScrollBarVisibility="Auto">
       <StackPanel Spacing="12">
         <TextBlock Name="OverlayTitle" Text="{Binding Title}" FontSize="{DynamicResource StatusFontSize}"
-                   FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
+                   FontFamily="{DynamicResource TitleFont}" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
 
         <ItemsControl ItemsSource="{Binding Cards}" HorizontalAlignment="Center">
           <ItemsControl.ItemsPanel>
