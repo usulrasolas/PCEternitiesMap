@@ -18,6 +18,7 @@ public static class EventText
         CountersReset c => Info($"{c.Card.Name}: counters reset ({c.Reason})"),
         CardsReturned c => Info($"{c.Cards.Count} distant plane(s) returned to the deck"),
         DeckShuffled => null,
+        DeckEmptied => new PlayerMessage("The planar deck is empty — no new planes will appear", MessageKind.Warning),
         ForcedPlaneswalk f => new PlayerMessage(f.Message, MessageKind.Warning),
         Reminder r => new PlayerMessage(r.Text, r.MustAcknowledge ? MessageKind.MustAcknowledge : MessageKind.Info),
         ChaosRolled { Automated: true } => null,

@@ -30,6 +30,13 @@ public class EventTextTests
     [Fact] public void CountersReset() => Is("Alpha: counters reset (distance)", MessageKind.Info, new CountersReset(A, "distance"));
     [Fact] public void CardsReturned() => Is("2 distant plane(s) returned to the deck", MessageKind.Info, new CardsReturned([A, B]));
     [Fact] public void DeckShuffled_IsNull() => Assert.Null(EventText.For(new DeckShuffled()));
+
+    [Fact]
+    public void DeckEmptied_IsAWarning()
+    {
+        var m = EventText.For(new DeckEmptied());
+        Assert.Equal(new PlayerMessage("The planar deck is empty — no new planes will appear", MessageKind.Warning), m);
+    }
     [Fact] public void ForcedPlaneswalk() => Is("You must planeswalk", MessageKind.Warning, new ForcedPlaneswalk(A, "You must planeswalk"));
     [Fact] public void Reminder_Info() => Is("Remember this", MessageKind.Info, new Reminder(A, "Remember this", false));
     [Fact] public void Reminder_Must() => Is("Remember this", MessageKind.MustAcknowledge, new Reminder(A, "Remember this", true));
@@ -57,6 +64,7 @@ public class EventTextTests
             [typeof(CountersReset)] = new CountersReset(A, "r"),
             [typeof(CardsReturned)] = new CardsReturned([A]),
             [typeof(DeckShuffled)] = new DeckShuffled(),
+            [typeof(DeckEmptied)] = new DeckEmptied(),
             [typeof(ForcedPlaneswalk)] = new ForcedPlaneswalk(A, "m"),
             [typeof(Reminder)] = new Reminder(A, "t", false),
             [typeof(ChaosRolled)] = new ChaosRolled(A, false),

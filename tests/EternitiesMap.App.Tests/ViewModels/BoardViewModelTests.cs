@@ -55,6 +55,34 @@ public class BoardViewModelTests
     }
 
     [Fact]
+    public void BoardVm_CardsLeft_CountsDown_AndWarnsOnceWhenEmpty()
+    {
+        // Persistent map: nothing returns to the deck. 13 cards: 5 on the map at the start, 8 left; each walk east reveals 3.
+        var game = TestGames.Create([Plane("P0"), .. Planes(12, from: 1)], start: true,
+            settings: new GameSettings { CullDistantPlanes = false });
+        var board = Board(game);
+        Assert.Equal("Deck: 8 cards", board.CardsLeft);
+
+        const string empty = "The planar deck is empty — no new planes will appear";
+        for (var step = 1; step <= 3; step++)
+        {
+            board.PlaneswalkCommand.Execute(null);
+            board.CellCommand.Execute(East);
+        }
+        Assert.Equal("Deck: empty", board.CardsLeft);
+        Assert.True(board.Toasts.Visible.Single(m => m.Text == empty).IsWarning);
+
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(new Coord(-1, 0)); // back west: still possible
+        Assert.Equal("Deck: empty", board.CardsLeft);
+        Assert.Single(board.Toasts.Log, m => m.Text == empty); // said once, not again while it stays empty
+
+        // Undo the walk back, its "begin planeswalk", then the walk that emptied the deck: the cards come back.
+        for (var i = 0; i < 3; i++) board.UndoCommand.Execute(null);
+        Assert.Equal("Deck: 2 cards", board.CardsLeft);
+    }
+
+    [Fact]
     public void BoardVm_Planeswalk_HighlightsTargets_ThenWalks()
     {
         var board = Board(Started());

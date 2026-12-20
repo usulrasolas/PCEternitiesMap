@@ -12,6 +12,8 @@ public sealed record CountersChanged(CardDef Card, int From, int To) : GameEvent
 public sealed record CountersReset(CardDef Card, string Reason) : GameEvent;
 public sealed record CardsReturned(IReadOnlyList<CardDef> Cards) : GameEvent;
 public sealed record DeckShuffled : GameEvent;
+/// <summary>The action drew the last card of the planar deck (reported once each time it becomes empty).</summary>
+public sealed record DeckEmptied : GameEvent;
 public sealed record ForcedPlaneswalk(CardDef Source, string Message) : GameEvent;
 public sealed record Reminder(CardDef Source, string Text, bool MustAcknowledge) : GameEvent;
 public sealed record ChaosRolled(CardDef Card, bool Automated) : GameEvent;

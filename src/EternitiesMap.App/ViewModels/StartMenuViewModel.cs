@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EternitiesMap.App.Presentation;
 using EternitiesMap.App.Services;
 using EternitiesMap.Core;
 using EternitiesMap.Core.Behaviours;
@@ -210,6 +211,14 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         public void Report(DownloadProgress value) => dispatcher.Post(() => apply(value));
     }
 
+    /// <summary>How many cards a new game would deal with the current card sets, options and phenomenon mode.</summary>
+    [ObservableProperty]
+    private string _deckSummary = "";
+
+    private void RefreshDeckSummary() =>
+        DeckSummary = DeckPreview.For(DeckAssembler.EnabledCards(_services.Catalog, _services.Resolve()),
+            _services.Settings.Game.PhenomenonMode);
+
     /// <summary>Save error, New Game refusal or startup-warnings summary; null when there is nothing to say.</summary>
     [ObservableProperty]
     private string? _banner;
@@ -262,6 +271,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     {
         if (_loading) return;
         var error = _services.Save(change(_services.Settings));
+        RefreshDeckSummary();
         if (error is not null)
         {
             Banner = _saveError = error;
@@ -377,6 +387,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         foreach (var entry in _services.Catalog.Packs)
             Packs.Add(new PackItemViewModel(entry, _services.Settings, resolved, Update));
         Failures = _services.Catalog.Failures.Select(f => $"{f.Folder}: {f.Error}").ToList();
+        RefreshDeckSummary();
     }
 
     private static string? StartupSummary(IReadOnlyList<string> warnings) => warnings.Count switch

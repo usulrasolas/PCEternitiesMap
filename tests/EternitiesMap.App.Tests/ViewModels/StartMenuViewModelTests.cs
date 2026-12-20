@@ -66,6 +66,26 @@ public sealed class StartMenuViewModelTests : IDisposable
     }
 
     [Fact]
+    public void StartMenu_DeckSummary_FollowsPacksOptionsAndPhenomenonMode()
+    {
+        OnePlayablePack(); // planes a, b
+        _f.WritePack(_f.BuiltIn, "two", StartMenuFixture.Pack("two", cards:
+            """{ "id": "p", "name": "P", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000003" }, { "id": "x", "name": "X", "kind": "phenomenon", "scryfallId": "0000aaaa-0000-4000-8000-000000000004" }"""));
+        var vm = _f.Menu();
+        vm.PhenomenonMode = PhenomenonMode.Official;
+        Assert.Equal("Planar deck: 4 cards (3 planes, 1 phenomenon)", vm.DeckSummary);
+
+        vm.Packs[0].Enabled = false;
+        Assert.Equal("Planar deck: 2 cards (1 plane, 1 phenomenon)", vm.DeckSummary);
+
+        vm.PhenomenonMode = PhenomenonMode.Classic;
+        Assert.Equal("Planar deck: 1 plane · 1 phenomenon rolled separately (Classic)", vm.DeckSummary);
+
+        vm.Packs[1].Enabled = false;
+        Assert.Equal("Planar deck: no cards — turn on at least one card set", vm.DeckSummary);
+    }
+
+    [Fact]
     public void StartMenu_ToggleSaves()
     {
         OnePlayablePack();

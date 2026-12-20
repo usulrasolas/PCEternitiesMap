@@ -104,6 +104,9 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] private IReadOnlyList<CardDef> _persistentPhenomena = [];
 
+    /// <summary>Cards still in the planar deck ("Deck: 12 cards" / "Deck: empty").</summary>
+    [ObservableProperty] private string _cardsLeft = "";
+
     /// <summary>One item per active card (two when planes are merged).</summary>
     [ObservableProperty] private IReadOnlyList<CounterPanelItem> _activeCounters = [];
 
@@ -242,6 +245,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
         Status = StatusText.For(state);
         PersistentPhenomena = state.PersistentPhenomena.ToList();
+        CardsLeft = DeckPreview.CardsLeft(state.Deck.Count);
         ActiveCounters = state.Active.Select(c => CounterItem(state, c)).ToList();
 
         IsChoosingWalkTarget = walk is not null;

@@ -89,8 +89,14 @@ public sealed class Game
             _undo.Add((before, description));
             if (_undo.Count > UndoDepth) _undo.RemoveAt(0);
         }
-        return result;
+        return ReportDeckEmptied(before.Deck.Count, result);
     }
+
+    /// <summary>Adds <see cref="DeckEmptied"/> when a successful action took the deck from some cards to none.</summary>
+    private ActionResult ReportDeckEmptied(int cardsBefore, ActionResult result) =>
+        result.Ok && cardsBefore > 0 && State.Deck.Count == 0
+            ? result with { Events = [.. result.Events, new DeckEmptied()] }
+            : result;
 
     /// <summary>Null when <see cref="Undo"/> is allowed.</summary>
     public string? UndoBlockedReason => _undo.Count == 0 ? "Nothing to undo" : null;
@@ -105,7 +111,11 @@ public sealed class Game
         return new ActionResult(true, null, [new UndoPerformed(description)]);
     }
 
-    public ActionResult Start() => _walk.Start();
+    public ActionResult Start()
+    {
+        var cardsBefore = State.Deck.Count;
+        return ReportDeckEmptied(cardsBefore, _walk.Start());
+    }
 
     /// <summary>Sets Pending = ChoosingWalkTarget.</summary>
     public ActionResult BeginWalk() => Undoable("Begin planeswalk", _walk.BeginWalk);

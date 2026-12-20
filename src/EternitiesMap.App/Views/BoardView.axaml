@@ -83,6 +83,9 @@
           </Border>
           <Button Name="LogButton" Content="Log" Focusable="False" Command="{Binding ToggleLogCommand}" />
           <Button Name="MenuButton" Content="Menu" Focusable="False" Command="{Binding MenuCommand}" />
+          <Border Classes="pill" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Cards left in the planar deck">
+            <TextBlock Name="CardsLeftText" Text="{Binding CardsLeft}" TextWrapping="NoWrap" />
+          </Border>
           <ItemsControl ItemsSource="{Binding ActiveCounters}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:CounterPanelItem">
