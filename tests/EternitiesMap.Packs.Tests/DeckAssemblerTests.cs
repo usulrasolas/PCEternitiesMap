@@ -121,4 +121,21 @@ public class DeckAssemblerTests
             BehaviourRegistry.CreateDefault(), settings);
         Assert.True(game.Start().Ok);
     }
+    [Fact]
+    public void EnabledCards_SameFilterAsAssemble_EvenWithoutPlanes()
+    {
+        var c = Catalog();
+        var s = new UserSettings { Options = new Dictionary<string, bool> { ["p1/opt"] = true } };
+        Assert.Equal(["p1:a", "p1:b", "p1:c"], DeckAssembler.EnabledCards(c, Resolve(c, s)).Select(x => x.Id));
+        Assert.Equal(["p1:a", "p1:c"], DeckAssembler.EnabledCards(c, Resolve(c)).Select(x => x.Id));
+
+        var phenomenaOnly = new UserSettings { PackEnabled = new Dictionary<string, bool> { ["p1"] = true } };
+        var json = """
+            { "formatVersion": 1, "id": "p1", "name": "P1", "defaultEnabled": true,
+              "cards": [ { "id": "c", "name": "C", "kind": "phenomenon", "image": "a.jpg" } ] }
+            """;
+        var only = PackCatalog.Load(new InMemoryPackSource("built-in").Add("p1", json, "a.jpg"),
+            new InMemoryPackSource("user"), BehaviourRegistry.CreateDefault());
+        Assert.Equal(["p1:c"], DeckAssembler.EnabledCards(only, Resolve(only, phenomenaOnly)).Select(x => x.Id));
+    }
 }

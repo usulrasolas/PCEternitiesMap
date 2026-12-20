@@ -17,7 +17,7 @@ public sealed class MainWindowViewModelTests : IDisposable
     {
         _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
         var catalogs = new List<PackCatalog>();
-        var main = new MainWindowViewModel(new FakeClock(), _f.Links, catalog =>
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (catalog, _) =>
         {
             catalogs.Add(catalog);
             return new FakeImages();
@@ -62,7 +62,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         var placeholder = new FakeBitmap();
         var loaded = new List<FakeBitmap>();
         var caches = 0;
-        var main = new MainWindowViewModel(new FakeClock(), _f.Links, catalog =>
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (catalog, _) =>
         {
             caches++;
             return new ImageCache(catalog, _ =>

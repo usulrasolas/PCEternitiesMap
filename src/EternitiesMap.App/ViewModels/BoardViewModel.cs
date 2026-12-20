@@ -18,7 +18,7 @@ namespace EternitiesMap.App.ViewModels;
 /// While a must-acknowledge message or the leave confirmation is open (<see cref="BlockReason"/>), every other
 /// command is disabled and refuses with that reason.
 /// </summary>
-public sealed partial class BoardViewModel : ViewModelBase
+public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 {
     public const string AcknowledgeFirst = "Acknowledge the message first";
     public const string AnswerFirst = "Choose Leave or Stay first";
@@ -62,6 +62,28 @@ public sealed partial class BoardViewModel : ViewModelBase
         if (game.State.Turns is not null) Tracker = new TrackerViewModel(game, Run, () => BlockReason);
         if (initialEvents is not null) Show(initialEvents);
         Refresh();
+        _images.ImageChanged += OnImageChanged;
+    }
+
+    /// <summary>Stops listening for image changes (the image source outlives the board).</summary>
+    public void Dispose() => _images.ImageChanged -= OnImageChanged;
+
+    /// <summary>A card's image changed (e.g. its Scryfall image arrived): only the cells and overlay showing it are rebuilt.</summary>
+    private void OnImageChanged(string cardId)
+    {
+        foreach (var cell in Cells)
+            if (cell.Cards.Any(c => c.Id == cardId)) SetImages(cell);
+
+        if (Overlay is { } overlay
+            && (overlay.Cards.Any(c => c.Card.Id == cardId) || overlay.Items.Any(i => i.Card.Id == cardId)))
+            Overlay = BuildOverlay(_game.State);
+    }
+
+    private void SetImages(CellViewModel cell)
+    {
+        var images = cell.Cards.Select(_images.Get).ToList();
+        cell.Images = images;
+        cell.Tiles = cell.Cards.Select((c, i) => new CardTile(c, images[i], _images.IsPlaceholder(images[i]))).ToList();
     }
 
     /// <summary>The 25 visible cells in <see cref="Coord.Visible"/> order; updated in place after each action.</summary>
@@ -209,8 +231,7 @@ public sealed partial class BoardViewModel : ViewModelBase
         {
             var cards = map.TryGetValue(cell.Coord, out var onCell) ? onCell : [];
             cell.Cards = cards;
-            cell.Images = cards.Select(_images.Get).ToList();
-            cell.Tiles = cards.Select((c, i) => new CardTile(c, cell.Images[i], _images.IsPlaceholder(cell.Images[i]))).ToList();
+            SetImages(cell);
             cell.IsActive = cell.Coord == Coord.Origin && cards.Count > 0;
             cell.IsTarget = walk?.Targets.Contains(cell.Coord) ?? false;
             cell.IsHellrideTarget = walk?.HellrideTargets.Contains(cell.Coord) ?? false;

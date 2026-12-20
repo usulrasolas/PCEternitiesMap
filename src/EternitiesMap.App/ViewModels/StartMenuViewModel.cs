@@ -8,6 +8,7 @@ using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Events;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Packs;
+using EternitiesMap.Packs.Images;
 using EternitiesMap.Packs.Settings;
 
 namespace EternitiesMap.App.ViewModels;
@@ -28,6 +29,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     private readonly ILinkOpener _links;
     private readonly Action<Game, AppServices, IReadOnlyList<GameEvent>> _startGame;
     private readonly string _userPacksDir;
+    private readonly ScryfallDownloader? _downloader;
+    private readonly IUiDispatcher _dispatcher;
     private bool _loading;
     private bool _creating;
 
@@ -36,13 +39,17 @@ public sealed partial class StartMenuViewModel : ViewModelBase
 
     /// <param name="userPacksDir">The mods folder (normally <see cref="AppPaths.UserPacks"/>), opened by "Open mods folder".</param>
     /// <param name="random">Used for "random first player".</param>
+    /// <param name="downloader">Used by "Download images now"; null disables it.</param>
+    /// <param name="dispatcher">Brings download progress onto the UI thread.</param>
     public StartMenuViewModel(AppServices services, ILinkOpener links, Action<Game, AppServices, IReadOnlyList<GameEvent>> startGame,
-        string userPacksDir, IRandom random)
+        string userPacksDir, IRandom random, ScryfallDownloader? downloader = null, IUiDispatcher? dispatcher = null)
     {
         _services = services;
         _links = links;
         _startGame = startGame;
         _userPacksDir = userPacksDir;
+        _downloader = downloader;
+        _dispatcher = dispatcher ?? new AvaloniaUiDispatcher();
         Players = new PlayerSetupViewModel(random);
         PhenomenonModes =
         [
@@ -61,6 +68,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         PhenomenonMode = g.PhenomenonMode;
         WalkChance = g.PhenomenonWalkChance;
         HellrideChance = g.PhenomenonHellrideChance;
+        UseScryfallImages = services.Settings.UseScryfallImages;
         _loading = false;
 
         LoadPacks();
@@ -91,6 +99,89 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HellrideChanceText))]
     private int _hellrideChance;
+
+    /// <summary>Spec §9: prefer downloaded Scryfall images over the bundled ones (saved at once).</summary>
+    [ObservableProperty]
+    private bool _useScryfallImages;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDownloadProgress))]
+    [NotifyCanExecuteChangedFor(nameof(DownloadImagesCommand), nameof(CancelDownloadCommand))]
+    private bool _isDownloading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadProgressText))]
+    private int _downloadDone;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadProgressText))]
+    private int _downloadTotal;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadProgressText))]
+    private int _downloadFailed;
+
+    /// <summary>The outcome of the last download (offline, cancelled or the totals); null before one has finished.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDownloadMessage))]
+    private string? _downloadMessage;
+
+    /// <summary>True from the first download on (the progress bar and counts stay visible afterwards).</summary>
+    [ObservableProperty]
+    private bool _hasDownloadProgress;
+
+    public bool HasDownloadMessage => DownloadMessage is not null;
+
+    public string DownloadProgressText => $"{DownloadDone} / {DownloadTotal} · {DownloadFailed} failed";
+
+    private CancellationTokenSource? _downloadCts;
+
+    partial void OnUseScryfallImagesChanged(bool value) => Update(s => s with { UseScryfallImages = value });
+
+    private bool CanDownloadImages() => _downloader is not null && !IsDownloading;
+
+    /// <summary>
+    /// Fetches the missing Scryfall images of every card in the enabled card sets (planes and phenomena, option-gated
+    /// cards whose option is on). Runs off the UI thread; progress and the outcome come back through the dispatcher. Never throws.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDownloadImages))]
+    private async Task DownloadImages()
+    {
+        if (_downloader is null || IsDownloading) return;
+        var cards = DeckAssembler.EnabledCards(_services.Catalog, _services.Resolve());
+        var cts = _downloadCts = new CancellationTokenSource();
+        IsDownloading = true;
+        HasDownloadProgress = true;
+        DownloadMessage = null;
+        (DownloadDone, DownloadTotal, DownloadFailed) = (0, 0, 0);
+
+        var progress = new DispatchedProgress(_dispatcher, p => (DownloadDone, DownloadTotal, DownloadFailed) = (p.Done, p.Total, p.Failed));
+        var downloader = _downloader;
+        var summary = await Task.Run(() => downloader.DownloadMissingAsync(cards, progress, cts.Token));
+
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _dispatcher.Post(() =>
+        {
+            DownloadMessage = summary.Message ?? (summary.Cancelled
+                ? "Download cancelled"
+                : $"Done: {summary.Downloaded} downloaded, {summary.AlreadyCached} already saved, {summary.Failed} failed");
+            if (ReferenceEquals(_downloadCts, cts)) _downloadCts = null;
+            cts.Dispose();
+            IsDownloading = false;
+            finished.SetResult();
+        });
+        // Not ConfigureAwait(false): the command must finish (and re-enable its button) on the UI thread.
+        await finished.Task;
+    }
+
+    [RelayCommand(CanExecute = nameof(IsDownloading))]
+    private void CancelDownload() => _downloadCts?.Cancel();
+
+    /// <summary>Reports progress on the UI thread.</summary>
+    private sealed class DispatchedProgress(IUiDispatcher dispatcher, Action<DownloadProgress> apply) : IProgress<DownloadProgress>
+    {
+        public void Report(DownloadProgress value) => dispatcher.Post(() => apply(value));
+    }
 
     /// <summary>Save error, New Game refusal or startup-warnings summary; null when there is nothing to say.</summary>
     [ObservableProperty]

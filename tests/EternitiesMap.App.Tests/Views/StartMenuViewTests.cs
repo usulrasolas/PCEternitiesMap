@@ -52,7 +52,7 @@ public sealed class StartMenuViewTests : IDisposable
         window.UpdateLayout();
 
         Button Labelled(string label) => view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label);
-        foreach (var label in new[] { "Open mods folder", "Reload card sets", "New Game" })
+        foreach (var label in new[] { "Open mods folder", "Reload card sets", "Download images now", "New Game" })
         {
             var button = Labelled(label);
             Assert.True(button.FontSize >= 16, $"{label}: font {button.FontSize}");
@@ -92,10 +92,38 @@ public sealed class StartMenuViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_ScryfallControls()
+    {
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        var option = view.GetVisualDescendants().OfType<CheckBox>().Single(c =>
+            c.Content as string == "Use Scryfall images when available (downloads high-resolution images; needs internet once)");
+        option.IsChecked = true;
+        Assert.True(vm.UseScryfallImages);
+        Assert.False(view.GetVisualDescendants().OfType<ProgressBar>().Single().IsEffectivelyVisible); // no download yet
+
+        vm.HasDownloadProgress = true;
+        (vm.DownloadDone, vm.DownloadTotal, vm.DownloadFailed) = (3, 8, 1);
+        vm.DownloadMessage = "Scryfall couldn't be reached — using bundled images";
+        window.UpdateLayout();
+
+        var bar = view.GetVisualDescendants().OfType<ProgressBar>().Single();
+        Assert.True(bar.IsEffectivelyVisible);
+        Assert.Equal(3, bar.Value);
+        Assert.Equal(8, bar.Maximum);
+        var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+        Assert.Contains("3 / 8 · 1 failed", texts);
+        Assert.Contains("Scryfall couldn't be reached — using bundled images", texts);
+    }
+
+    [AvaloniaFact]
     public void MainWindow_ShowsStartMenu_ThenBoardAfterNewGame()
     {
         _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
-        var main = new MainWindowViewModel(new FakeClock(), _f.Links, _ => new FakeImages());
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
         var services = _f.Services();
         main.ShowMenu(new StartMenuViewModel(services, _f.Links, main.ShowGame, _f.User, new FixedRandom(0)));
         var window = new MainWindow { DataContext = main };

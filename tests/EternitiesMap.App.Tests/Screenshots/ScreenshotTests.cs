@@ -54,7 +54,7 @@ public sealed class ScreenshotTests
             Services = AppServices.Load(Path.Combine(Root, "packs"), _userDir, new StartMenuFixture.FakeStore());
             var cardBack = BitmapLoader.CardBack();
             Main = new MainWindowViewModel(new FakeClock(), new StartMenuFixture.FakeLinks(),
-                catalog => new ImageCache(catalog, path => BitmapLoader.Load(path, BitmapLoader.MaxCardWidth), cardBack,
+                (catalog, _) => new ImageCache(catalog, path => BitmapLoader.Load(path, BitmapLoader.MaxCardWidth), cardBack,
                     message => Logger.TryGet(LogEventLevel.Warning, "Images")?.Log(null, message)));
             Window = new MainWindow { DataContext = Main };
             Menu = new StartMenuViewModel(Services, new StartMenuFixture.FakeLinks(), Main.ShowGame, _userDir, new SystemRandom(7));
@@ -128,6 +128,22 @@ public sealed class ScreenshotTests
         s.Window.UpdateLayout();
         s.Window.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 3;
         Capture(s.Window, "start-menu-card-sets", 1920, 1080);
+    }
+
+    /// <summary>The Card sets tab with the Scryfall option on and a download in progress (state set directly: no network).</summary>
+    [AvaloniaFact]
+    public void StartMenu_Scryfall()
+    {
+        using var s = new Stack();
+        s.Menu.UseScryfallImages = true;
+        s.Menu.HasDownloadProgress = true;
+        s.Menu.IsDownloading = true;
+        (s.Menu.DownloadDone, s.Menu.DownloadTotal, s.Menu.DownloadFailed) = (42, 120, 3);
+        s.Window.Show();
+        Dispatcher.UIThread.RunJobs();
+        s.Window.UpdateLayout();
+        s.Window.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 3;
+        Capture(s.Window, "start-menu-scryfall", 1920, 1080);
     }
 
     [AvaloniaFact]

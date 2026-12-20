@@ -29,8 +29,9 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
 
         void Report() => progress?.Report(new DownloadProgress(done, total, failed, lastError));
 
-        foreach (var id in ids)
+        for (var i = 0; i < ids.Count; i++)
         {
+            var id = ids[i];
             if (ct.IsCancellationRequested) return new DownloadSummary(downloaded, cached, failed, true, message);
             if (cache.PathFor(id) is not null) { cached++; done++; Report(); continue; }
 
@@ -64,7 +65,9 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
 
             if (streak >= MaxConsecutiveUnreachable)
             {
-                failed += total - done;
+                // The rest isn't tried; ids already on disk still count as cached, so the totals add up.
+                foreach (var rest in ids.Skip(i + 1))
+                    if (cache.PathFor(rest) is not null) cached++; else failed++;
                 done = total;
                 message = "Scryfall couldn't be reached — using bundled images";
                 Report();

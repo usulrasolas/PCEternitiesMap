@@ -7,6 +7,7 @@ using EternitiesMap.App.ViewModels;
 using EternitiesMap.App.Views;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Packs;
+using EternitiesMap.Packs.Images;
 using EternitiesMap.Packs.Settings;
 
 namespace EternitiesMap.App;
@@ -30,12 +31,25 @@ public partial class App : Application
             MainWindow? window = null;
             var links = new LauncherLinkOpener(() => window);
             var cardBack = BitmapLoader.CardBack();
+            // One handler for the app's lifetime; redirects are refused (the client checks hosts itself).
+            var http = new SocketsHttpHandler { AllowAutoRedirect = false };
+            var client = new ScryfallClient(http, new RequestGate(TimeSpan.FromMilliseconds(100), TimeProvider.System));
+            var scryfallCache = new ScryfallDiskCache(AppPaths.ScryfallCache());
+            var downloader = new ScryfallDownloader(client, scryfallCache);
+            var ui = new AvaloniaUiDispatcher();
             var main = new MainWindowViewModel(new DispatcherClock(), links,
-                catalog => new ImageCache(catalog, path => BitmapLoader.Load(path, BitmapLoader.MaxCardWidth), cardBack,
-                    message => Logger.TryGet(LogEventLevel.Warning, "Images")?.Log(null, message)));
+                (catalog, useScryfall) => new ImageCache(catalog, path => BitmapLoader.Load(path, BitmapLoader.MaxCardWidth), cardBack,
+                    message => Logger.TryGet(LogEventLevel.Warning, "Images")?.Log(null, message), scryfallCache, useScryfall),
+                downloader, ui);
+            var menu = new StartMenuViewModel(services, links, main.ShowGame, AppPaths.UserPacks(), new SystemRandom(), downloader, ui);
             window = new MainWindow { DataContext = main };
-            window.Closed += (_, _) => main.Dispose();
-            main.ShowMenu(new StartMenuViewModel(services, links, main.ShowGame, AppPaths.UserPacks(), new SystemRandom()));
+            window.Closed += (_, _) =>
+            {
+                menu.CancelDownloadCommand.Execute(null);
+                main.Dispose();
+                http.Dispose();
+            };
+            main.ShowMenu(menu);
             desktop.MainWindow = window;
         }
 

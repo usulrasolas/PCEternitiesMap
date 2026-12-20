@@ -201,4 +201,42 @@ public sealed class ScryfallDownloaderTests : IDisposable
         Assert.Contains("couldn't save image", p.Items.Select(i => i.LastError));
         Assert.NotNull(failing.PathFor(b));
     }
+    [Fact]
+    public async Task Download_EarlyStop_CountsCachedRemainderAsAlreadyCached()
+    {
+        var offline = Enumerable.Range(0, 5).Select(_ => NewId()).ToArray();
+        foreach (var id in offline) Offline(id);
+        string cachedAfter = NewId(), missingAfter = NewId();
+        _cache.Store(cachedAfter, Jpeg);
+        var p = new SyncProgress();
+
+        var s = await Run([.. offline.Select(Card), Card(cachedAfter), Card(missingAfter)], p);
+
+        Assert.Equal("Scryfall couldn't be reached — using bundled images", s.Message);
+        Assert.Equal(new DownloadSummary(0, 1, 6, false, s.Message), s);
+        Assert.Equal(7, s.Downloaded + s.AlreadyCached + s.Failed);
+        Assert.Equal(7, p.Items[^1].Done);
+        Assert.Equal(6, p.Items[^1].Failed);
+    }
+
+    [Fact]
+    public async Task Download_CancelMidFetch_ReturnsCancelled_NoThrow()
+    {
+        string a = NewId(), b = NewId();
+        using var cts = new CancellationTokenSource();
+        _handler.On(Api(a), () =>
+        {
+            cts.Cancel();
+            cts.Token.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("unreachable");
+        });
+        Serve(b);
+
+        var s = await Run([Card(a), Card(b)], ct: cts.Token);
+
+        Assert.True(s.Cancelled);
+        Assert.Equal(0, s.Downloaded);
+        Assert.Null(_cache.PathFor(b));
+        Assert.DoesNotContain(_handler.Requests, r => r.Uri.ToString().Contains(b));
+    }
 }

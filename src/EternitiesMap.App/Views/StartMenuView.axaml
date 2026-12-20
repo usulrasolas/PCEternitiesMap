@@ -76,6 +76,19 @@
       <TabItem Header="Card sets">
         <ScrollViewer>
           <StackPanel Classes="page">
+            <StackPanel Spacing="8">
+              <CheckBox Content="Use Scryfall images when available (downloads high-resolution images; needs internet once)"
+                        IsChecked="{Binding UseScryfallImages}" />
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button Content="Download images now" Command="{Binding DownloadImagesCommand}" />
+                <ProgressBar Minimum="0" Maximum="{Binding DownloadTotal}" Value="{Binding DownloadDone}" Width="320"
+                             VerticalAlignment="Center" IsVisible="{Binding HasDownloadProgress}" />
+                <TextBlock Text="{Binding DownloadProgressText}" VerticalAlignment="Center"
+                           IsVisible="{Binding HasDownloadProgress}" />
+                <Button Content="Cancel" Command="{Binding CancelDownloadCommand}" IsVisible="{Binding IsDownloading}" />
+              </StackPanel>
+              <TextBlock Text="{Binding DownloadMessage}" TextWrapping="Wrap" IsVisible="{Binding HasDownloadMessage}" />
+            </StackPanel>
             <Border Classes="warning" IsVisible="{Binding HasFailures}">
               <StackPanel Spacing="4">
                 <TextBlock Text="Some card sets couldn't be loaded:" FontWeight="SemiBold" />
