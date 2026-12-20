@@ -97,7 +97,7 @@ public partial class BoardView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>While a message is open, Space/Enter = OK. Otherwise: Space = Planeswalk/Cancel, C = Chaos, N = Next turn, Ctrl+Z = Undo, Esc = close zoom/cancel walk, F11 = full screen.</summary>
+    /// <summary>While a message is open, Space/Enter = OK. Otherwise: Space = Planeswalk/Cancel (unless a button or menu item has the focus), C = Chaos, N = Next turn, Ctrl+Z = Undo, Esc = close zoom/cancel walk, F11 = full screen.</summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (Vm is not { } vm) return;
@@ -110,7 +110,7 @@ public partial class BoardView : UserControl
         }
         switch (e.Key)
         {
-            case Key.Space: Invoke(vm, vm.PlaneswalkCommand, vm.PlaneswalkDisabledReason); break;
+            case Key.Space when !FocusOnPressable(): Invoke(vm, vm.PlaneswalkCommand, vm.PlaneswalkDisabledReason); break;
             case Key.C when !ctrl: Invoke(vm, vm.ChaosCommand, vm.ChaosDisabledReason); break;
             case Key.N when !ctrl && vm.Tracker is { } tracker: Invoke(vm, tracker.NextTurnCommand, tracker.TurnDisabledReason); break;
             case Key.Z when ctrl: Invoke(vm, vm.UndoCommand, vm.UndoDisabledReason); break;
@@ -120,6 +120,9 @@ public partial class BoardView : UserControl
         }
         e.Handled = true;
     }
+
+    /// <summary>A focused button or menu item handles Space itself (presses it), so the Planeswalk shortcut stands aside.</summary>
+    private bool FocusOnPressable() => _topLevel?.FocusManager?.GetFocusedElement() is Button or MenuItem;
 
     private static void Invoke(BoardViewModel vm, ICommand command, string? disabledReason)
     {

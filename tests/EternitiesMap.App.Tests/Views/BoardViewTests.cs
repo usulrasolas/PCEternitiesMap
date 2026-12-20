@@ -425,6 +425,37 @@ public class BoardViewTests
     }
 
     [AvaloniaFact]
+    public void Board_Space_OnFocusedButtonOrMenuItem_PressesItNotPlaneswalk()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+
+        Assert.True(Named<Button>(view, "LogButton").Focus());
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Null(game.State.Pending); // no planeswalk
+        Assert.True(vm.IsLogOpen); // the focused button was pressed
+
+        var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
+        var bob = strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == "Bob");
+        window.MouseDown(Centre(bob, window), MouseButton.Right);
+        window.MouseUp(Centre(bob, window), MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        var item = strip.PlayerMenu!.Items.Cast<MenuItem>().First();
+        Assert.True(item.Focus());
+        Assert.True(item.IsFocused);
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Null(game.State.Pending);
+        strip.PlayerMenu!.Close();
+
+        // Focus on something that isn't a button: Space still planeswalks.
+        view.Focusable = true;
+        Assert.True(view.Focus());
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+    }
+
+    [AvaloniaFact]
     public void Board_DisabledButton_TooltipAndTapShowReason()
     {
         var vm = Board(Started());
