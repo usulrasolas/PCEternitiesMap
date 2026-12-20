@@ -1,0 +1,147 @@
+using EternitiesMap.Packs.Manifest;
+
+namespace EternitiesMap.Packs.Tests;
+
+public class ManifestReaderTests
+{
+    private const string SpecExample = """
+    {
+      "formatVersion": 1,
+      "id": "pca",
+      "name": "Planechase Anthology",
+      "description": "Official set",
+      "defaultEnabled": true,
+      "options": [
+        { "id": "ixalanGame", "label": "Ixalan, the Binding Isle (Explorers of Ixalan game)", "default": false }
+      ],
+      "settings": [
+        { "id": "aretopolisMax", "label": "Maximum scroll counters on Aretopolis", "type": "int", "default": 10, "min": 1, "max": 99 },
+        { "id": "flag", "label": "A flag", "type": "bool", "default": true }
+      ],
+      "cards": [
+        {
+          "id": "aretopolis",
+          "name": "Aretopolis",
+          "kind": "plane",
+          "image": "images/aretopolis.jpg",
+          "scryfallId": "b6e4…",
+          "counterName": "scroll",
+          "behaviours": [
+            { "type": "counterOnUpkeep", "amount": 1 },
+            { "type": "counterOnChaos", "amount": 1 },
+            { "type": "thresholdPlaneswalk", "setting": "aretopolisMax", "resetAfter": "setting:aretopolisReset" }
+          ]
+        },
+        { "id": "chaotic-aether", "name": "Chaotic Aether", "kind": "phenomenon",
+          "image": "images/chaotic-aether.jpg", "behaviours": [ { "type": "persistUntilPlaneswalk" } ] },
+        { "id": "ixalan-binding-isle", "name": "Ixalan, the Binding Isle", "kind": "plane",
+          "image": "images/ixalan-binding-isle.png", "requiresOption": "ixalanGame", "status": "unsupported" }
+      ]
+    }
+    """;
+
+    [Fact]
+    public void Read_SpecExample_Parses()
+    {
+        var r = ManifestReader.Read(SpecExample);
+        Assert.Null(r.Error);
+        var m = r.Manifest!;
+        Assert.Equal(1, m.FormatVersion);
+        Assert.Equal("pca", m.Id);
+        Assert.Equal("Planechase Anthology", m.Name);
+        Assert.Equal("Official set", m.Description);
+        Assert.True(m.DefaultEnabled);
+        var o = Assert.Single(m.Options);
+        Assert.Equal(new PackOption("ixalanGame", "Ixalan, the Binding Isle (Explorers of Ixalan game)", false), o);
+        Assert.Equal(2, m.Settings.Count);
+        Assert.Equal(new PackSettingDecl("aretopolisMax", "Maximum scroll counters on Aretopolis", PackSettingType.Int, "10", 1, 99), m.Settings[0]);
+        Assert.Equal(new PackSettingDecl("flag", "A flag", PackSettingType.Bool, "true", null, null), m.Settings[1]);
+        Assert.Equal(3, m.Cards.Count);
+        var a = m.Cards[0];
+        Assert.Equal("aretopolis", a.Id);
+        Assert.Equal("Aretopolis", a.Name);
+        Assert.Equal("plane", a.Kind);
+        Assert.Equal("images/aretopolis.jpg", a.Image);
+        Assert.Equal("b6e4…", a.ScryfallId);
+        Assert.Equal("scroll", a.CounterName);
+        Assert.Null(a.RequiresOption);
+        Assert.Null(a.Status);
+        Assert.Equal(3, a.Behaviours.Count);
+        Assert.Equal("counterOnUpkeep", a.Behaviours[0].Type);
+        Assert.Equal("1", a.Behaviours[0].Params["amount"]);
+        Assert.DoesNotContain("type", a.Behaviours[0].Params.Keys);
+        Assert.Equal("aretopolisMax", a.Behaviours[2].Params["setting"]);
+        Assert.Equal("setting:aretopolisReset", a.Behaviours[2].Params["resetAfter"]);
+        Assert.Equal("phenomenon", m.Cards[1].Kind);
+        Assert.Equal("persistUntilPlaneswalk", Assert.Single(m.Cards[1].Behaviours).Type);
+        Assert.Equal("ixalanGame", m.Cards[2].RequiresOption);
+        Assert.Equal("unsupported", m.Cards[2].Status);
+        Assert.Null(m.Cards[2].ScryfallId);
+        Assert.Empty(m.Cards[2].Behaviours);
+    }
+
+    [Fact]
+    public void Read_InvalidJson_Error()
+    {
+        var r = ManifestReader.Read("{ nope");
+        Assert.Null(r.Manifest);
+        Assert.StartsWith("pack.json is not valid JSON: ", r.Error);
+    }
+
+    [Fact]
+    public void Read_MissingId_Error()
+    {
+        var r = ManifestReader.Read("{ \"formatVersion\": 1, \"name\": \"A\" }");
+        Assert.Null(r.Manifest);
+        Assert.Equal("pack.json is missing \"id\"", r.Error);
+    }
+
+    [Fact]
+    public void Read_NewerFormat_Error()
+    {
+        var r = ManifestReader.Read("{ \"formatVersion\": 2, \"id\": \"x\", \"name\": \"A\" }");
+        Assert.Null(r.Manifest);
+        Assert.Equal("Pack \"x\" needs a newer version of Eternities Map (format 2)", r.Error);
+    }
+
+    [Fact]
+    public void Read_BadId_Error()
+    {
+        var r = ManifestReader.Read("{ \"formatVersion\": 1, \"id\": \"Bad Id\", \"name\": \"A\" }");
+        Assert.Null(r.Manifest);
+        Assert.Equal("Pack id \"Bad Id\" may only use lowercase letters, digits and dashes", r.Error);
+    }
+
+    [Fact]
+    public void Read_CommentsAndTrailingCommas_Allowed()
+    {
+        var r = ManifestReader.Read("""
+            {
+              // a mod
+              "formatVersion": 1, "id": "m", "name": "M",
+              "cards": [ { "id": "c", "name": "C", "kind": "plane", "image": "i.jpg", }, ],
+            }
+            """);
+        Assert.Null(r.Error);
+        Assert.Single(r.Manifest!.Cards);
+        Assert.Empty(r.Manifest.Options);
+        Assert.Empty(r.Manifest.Settings);
+        Assert.False(r.Manifest.DefaultEnabled);
+    }
+
+    [Fact]
+    public void Read_NumbersAndBools_BecomeInvariantStrings()
+    {
+        var r = ManifestReader.Read("""
+            { "formatVersion": 1, "id": "a", "name": "A", "cards": [ { "id": "c", "name": "C", "kind": "plane", "image": "i.jpg",
+              "behaviours": [ { "type": "t", "n": 3, "f": 1.5, "b": true, "z": false, "s": "x" } ] } ] }
+            """);
+        Assert.Null(r.Error);
+        var p = r.Manifest!.Cards[0].Behaviours[0].Params;
+        Assert.Equal("3", p["n"]);
+        Assert.Equal("1.5", p["f"]);
+        Assert.Equal("true", p["b"]);
+        Assert.Equal("false", p["z"]);
+        Assert.Equal("x", p["s"]);
+    }
+}
