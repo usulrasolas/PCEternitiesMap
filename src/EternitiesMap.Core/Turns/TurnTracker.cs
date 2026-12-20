@@ -41,11 +41,19 @@ public sealed class TurnTracker
         return extra;
     }
 
-    internal void Remove(string player)
+    /// <summary>
+    /// Removes <paramref name="player"/>. When they were active, the next turn starts at once: the
+    /// override's player when one is set (returns Extra = true), otherwise the next in order.
+    /// </summary>
+    internal (bool TurnStarted, bool Extra) Remove(string player)
     {
         var index = _players.IndexOf(player);
         _players.RemoveAt(index);
         if (NextOverride == player) NextOverride = null;
-        if (Active == player) Active = _players[index % _players.Count];
+        if (Active != player) return (false, false);
+        var extra = NextOverride is not null;
+        Active = NextOverride ?? _players[index % _players.Count];
+        NextOverride = null;
+        return (true, extra);
     }
 }

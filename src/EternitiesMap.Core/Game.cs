@@ -250,11 +250,18 @@ public sealed class Game
         if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
         var turns = State.Turns!;
         var extra = turns.Advance();
-        var events = new List<GameEvent> { new TurnAdvanced(turns.Active, extra) };
+        var events = new List<GameEvent>();
+        StartTurn(extra, events);
+        return new ActionResult(true, null, events);
+    }
+
+    /// <summary>Announces the active player's turn and runs upkeep for every active card.</summary>
+    private void StartTurn(bool extra, List<GameEvent> events)
+    {
+        events.Add(new TurnAdvanced(State.Turns!.Active, extra));
         var ctx = CreateContext(events);
         foreach (var card in State.Active.ToList())
             foreach (var b in Behaviours.For(card)) b.OnUpkeep(ctx, card);
-        return new ActionResult(true, null, events);
     }
 
     /// <summary>Gives <paramref name="player"/> (default: the current active player) the next turn.</summary>
@@ -283,6 +290,7 @@ public sealed class Game
         return new ActionResult(true, null, [new ActivePlayerSet(player)]);
     }
 
+    /// <summary>Removes a player; removing the active player starts the next turn (upkeep runs).</summary>
     public ActionResult RemovePlayer(string player) => Undoable("Remove player", () => RemovePlayerCore(player));
 
     private ActionResult RemovePlayerCore(string player)
@@ -292,8 +300,11 @@ public sealed class Game
         player = player?.Trim() ?? "";
         if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
         if (turns.Players.Count == 1) return ActionResult.Refused("Can't remove the last player");
-        turns.Remove(player);
-        return new ActionResult(true, null, [new PlayerRemoved(player)]);
+        var (turnStarted, extra) = turns.Remove(player);
+        var events = new List<GameEvent> { new PlayerRemoved(player) };
+        // Ruling 10: removing the active player starts the next player's turn, upkeep included.
+        if (turnStarted) StartTurn(extra, events);
+        return new ActionResult(true, null, events);
     }
 
     private static TurnTracker CreateTracker(IReadOnlyList<string> players)

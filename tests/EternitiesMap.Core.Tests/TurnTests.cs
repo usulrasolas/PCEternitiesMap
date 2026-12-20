@@ -135,7 +135,36 @@ public class TurnTests
         Assert.Equal("Cy", Active(game));
         Assert.Equal(["Ann", "Cy"], game.State.Turns!.Players);
         Assert.Equal("Bo", r.Events.OfType<PlayerRemoved>().Single().Player);
-        Assert.Equal(1, game.State.GetCounters(a)); // only from the NextTurn, none from removal
+        // Ruling 10: Cy's turn starts properly — TurnAdvanced after PlayerRemoved, then upkeep.
+        Assert.Equal(new TurnAdvanced("Cy", false), r.Events.OfType<TurnAdvanced>().Single());
+        Assert.True(r.Events.ToList().FindIndex(e => e is PlayerRemoved) < r.Events.ToList().FindIndex(e => e is TurnAdvanced));
+        Assert.Equal(2, game.State.GetCounters(a)); // one from the NextTurn, one from Cy's upkeep
+        Assert.Contains(r.Events, e => e is Reminder rem && rem.Text.StartsWith("Cy:"));
+    }
+
+    [Fact]
+    public void RemovePlayer_NotActive_NoTurnChange_NoUpkeep()
+    {
+        var game = Started(Names, upkeep: true);
+        var a = game.State.Active.Single();
+        var r = game.RemovePlayer("Bo");
+        Assert.True(r.Ok);
+        Assert.Equal("Ann", Active(game));
+        Assert.DoesNotContain(r.Events, e => e is TurnAdvanced);
+        Assert.Equal(0, game.State.GetCounters(a));
+    }
+
+    [Fact]
+    public void RemovePlayer_Active_OtherPlayersExtraTurnTakesOver()
+    {
+        var game = Started(Names, upkeep: true);
+        game.ExtraTurn("Cy");
+        var r = game.RemovePlayer("Ann");
+        Assert.Equal(new TurnAdvanced("Cy", true), r.Events.OfType<TurnAdvanced>().Single());
+        Assert.Equal("Cy", Active(game));
+        Assert.Null(game.State.Turns!.NextOverride);
+        game.NextTurn();
+        Assert.Equal("Bo", Active(game));
     }
 
     [Fact]
