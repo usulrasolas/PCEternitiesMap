@@ -18,6 +18,8 @@ public partial class App : Application
             .WithInterFont()
             .LogToTrace();
 
+    private static readonly object PendingPlaceholder = new();
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -26,10 +28,13 @@ public partial class App : Application
         {
             var services = AppServices.Load(AppPaths.BuiltInPacks(AppContext.BaseDirectory), AppPaths.UserPacks(),
                 new JsonUserSettingsStore(AppPaths.SettingsFile()));
-            var main = new MainWindowViewModel();
-            var window = new MainWindow { DataContext = main };
+            MainWindow? window = null;
             var links = new LauncherLinkOpener(() => window);
-            main.Current = new StartMenuViewModel(services, links, main.ShowGame, AppPaths.UserPacks(), new SystemRandom());
+            // Task 7 supplies the Avalonia bitmap loader and the drawn card-back placeholder.
+            var main = new MainWindowViewModel(new DispatcherClock(), links,
+                catalog => new ImageCache(catalog, _ => null, PendingPlaceholder));
+            window = new MainWindow { DataContext = main };
+            main.ShowMenu(new StartMenuViewModel(services, links, main.ShowGame, AppPaths.UserPacks(), new SystemRandom()));
             desktop.MainWindow = window;
         }
 

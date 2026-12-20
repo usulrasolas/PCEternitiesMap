@@ -149,7 +149,7 @@
             <TextBlock Text="Add 2–12 players to track turns, or leave the list empty to play without turn tracking."
                        TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBox Text="{Binding NewName}" Watermark="Player name" MinWidth="240" />
+              <TextBox Text="{Binding NewName}" PlaceholderText="Player name" MinWidth="240" />
               <Button Content="Add player" Command="{Binding AddCommand}" />
               <Button Content="Random first player" Command="{Binding RandomFirstCommand}" />
             </StackPanel>
@@ -179,7 +179,7 @@
       </TabItem>
 
       <TabItem Header="Credits">
-        <TextBox Text="{Binding Credits}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Margin="16"
+        <TextBox Text="{Binding Credits, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Margin="16"
                  ScrollViewer.VerticalScrollBarVisibility="Auto" />
       </TabItem>
     </TabControl>

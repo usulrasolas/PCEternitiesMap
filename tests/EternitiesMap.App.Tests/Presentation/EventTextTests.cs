@@ -2,6 +2,7 @@ using EternitiesMap.App.Presentation;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Events;
 using EternitiesMap.Core.Geometry;
+using EternitiesMap.App.Tests.TestSupport;
 
 namespace EternitiesMap.App.Tests.Presentation;
 

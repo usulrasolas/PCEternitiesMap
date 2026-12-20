@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using EternitiesMap.App.Tests.TestSupport;
 using EternitiesMap.App.Tests.ViewModels;
 using EternitiesMap.App.ViewModels;
 using EternitiesMap.App.Views;
@@ -60,12 +61,12 @@ public sealed class StartMenuViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void MainWindow_ShowsStartMenu_ThenPlaceholderAfterNewGame()
+    public void MainWindow_ShowsStartMenu_ThenBoardAfterNewGame()
     {
         _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
-        var main = new MainWindowViewModel();
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, _ => new FakeImages());
         var services = _f.Services();
-        main.Current = new StartMenuViewModel(services, _f.Links, main.ShowGame, _f.User, new FixedRandom(0));
+        main.ShowMenu(new StartMenuViewModel(services, _f.Links, main.ShowGame, _f.User, new FixedRandom(0)));
         var window = new MainWindow { DataContext = main };
         window.Show();
         Assert.Single(window.GetVisualDescendants().OfType<StartMenuView>());
@@ -73,7 +74,7 @@ public sealed class StartMenuViewTests : IDisposable
         ((StartMenuViewModel)main.Current).NewGameCommand.Execute(null);
         window.UpdateLayout();
 
-        Assert.Equal(MainWindowViewModel.GameStartedPlaceholder, Assert.IsType<PlaceholderViewModel>(main.Current).Text);
+        Assert.IsType<BoardViewModel>(main.Current);
         Assert.Empty(window.GetVisualDescendants().OfType<StartMenuView>());
     }
 

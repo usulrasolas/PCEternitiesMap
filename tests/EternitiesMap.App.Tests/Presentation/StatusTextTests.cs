@@ -2,19 +2,14 @@ using EternitiesMap.Core;
 using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Geometry;
 using EternitiesMap.Core.Randomness;
-using EternitiesMap.Core.Settings;
 using EternitiesMap.Core.State;
 using EternitiesMap.App.Presentation;
+using EternitiesMap.App.Tests.TestSupport;
 
 namespace EternitiesMap.App.Tests.Presentation;
 
 public class StatusTextTests
 {
-    private sealed class NoPackSettings : IPackSettings
-    {
-        public string? Get(string packId, string settingId) => null;
-    }
-
     private static GameState NewState(IReadOnlyList<string>? players)
     {
         var cards = Enumerable.Range(0, 12).Select(i => TestCards.Plane("P" + i)).ToList();

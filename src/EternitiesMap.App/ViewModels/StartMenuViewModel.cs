@@ -30,6 +30,9 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     private bool _loading;
     private bool _creating;
 
+    /// <summary>The save error currently in <see cref="Banner"/>, so a later successful save or a reload knows whether to touch it.</summary>
+    private string? _saveError;
+
     /// <param name="userPacksDir">The mods folder (normally <see cref="AppPaths.UserPacks"/>), opened by "Open mods folder".</param>
     /// <param name="random">Used for "random first player".</param>
     public StartMenuViewModel(AppServices services, ILinkOpener links, Action<Game, AppServices> startGame,
@@ -140,7 +143,15 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     {
         if (_loading) return;
         var error = _services.Save(change(_services.Settings));
-        if (error is not null) Banner = error;
+        if (error is not null)
+        {
+            Banner = _saveError = error;
+        }
+        else if (_saveError is not null)
+        {
+            if (Banner == _saveError) Banner = null;
+            _saveError = null;
+        }
     }
 
     private bool CanNewGame() => !_creating;
@@ -165,6 +176,13 @@ public sealed partial class StartMenuViewModel : ViewModelBase
                 NewGameCommand.NotifyCanExecuteChanged();
             }
         }
+    }
+
+    /// <summary>Called when the players leave a game and come back to this menu.</summary>
+    public void ReturnedFromGame()
+    {
+        _creating = false;
+        NewGameCommand.NotifyCanExecuteChanged();
     }
 
     private bool TryStartGame()
@@ -223,7 +241,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     {
         _services.Reload();
         LoadPacks();
-        Banner = StartupSummary(_services.StartupWarnings);
+        // A settings save error stays visible until a save succeeds.
+        if (_saveError is null || Banner != _saveError) Banner = StartupSummary(_services.StartupWarnings);
     }
 
     private void LoadPacks()

@@ -283,6 +283,68 @@ public sealed class StartMenuViewModelTests : IDisposable
     }
 
     [Fact]
+    public void StartMenu_ReturnedFromGame_ReenablesNewGame_KeepsPlayers()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        vm.Players.NewName = "Ann";
+        vm.Players.AddCommand.Execute(null);
+        vm.Players.NewName = "Bob";
+        vm.Players.AddCommand.Execute(null);
+        vm.NewGameCommand.Execute(null);
+        Assert.False(vm.NewGameCommand.CanExecute(null));
+
+        vm.ReturnedFromGame();
+
+        Assert.True(vm.NewGameCommand.CanExecute(null));
+        Assert.Equal(["Ann", "Bob"], vm.Players.Names.Select(n => n.Name));
+        vm.NewGameCommand.Execute(null);
+        Assert.Equal(2, _f.Started.Count);
+    }
+
+    [Fact]
+    public void StartMenu_SaveErrorBanner_ClearedOnNextSuccessfulSave()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        _f.Store.SaveError = new IOException("disk full");
+        vm.DistanceReset = !vm.DistanceReset;
+        Assert.Equal("Settings couldn't be saved: disk full", vm.Banner);
+
+        _f.Store.SaveError = null;
+        vm.DistanceReset = !vm.DistanceReset;
+
+        Assert.Null(vm.Banner);
+    }
+
+    [Fact]
+    public void StartMenu_SuccessfulSave_KeepsOtherBanner()
+    {
+        OnePlayablePack();
+        _f.WritePack(_f.User, "broken", "{ not json");
+        var vm = _f.Menu();
+        var startup = vm.Banner;
+        Assert.NotNull(startup);
+
+        vm.DistanceReset = !vm.DistanceReset;
+
+        Assert.Equal(startup, vm.Banner);
+    }
+
+    [Fact]
+    public void StartMenu_Reload_KeepsSaveErrorBanner()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        _f.Store.SaveError = new IOException("disk full");
+        vm.DistanceReset = !vm.DistanceReset;
+
+        vm.ReloadPacksCommand.Execute(null);
+
+        Assert.Equal("Settings couldn't be saved: disk full", vm.Banner);
+    }
+
+    [Fact]
     public void StartMenu_NewGame_DuplicateNames_ShowsValidation()
     {
         OnePlayablePack();

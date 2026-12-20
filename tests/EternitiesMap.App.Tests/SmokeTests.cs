@@ -1,4 +1,6 @@
 using Avalonia.Headless.XUnit;
+using EternitiesMap.App.Tests.TestSupport;
+using EternitiesMap.App.Tests.ViewModels;
 using EternitiesMap.App.ViewModels;
 using EternitiesMap.App.Views;
 
@@ -9,7 +11,7 @@ public class SmokeTests
     [AvaloniaFact]
     public void MainWindow_Opens_WithTitle()
     {
-        var window = new MainWindow { DataContext = new MainWindowViewModel() };
+        var window = new MainWindow { DataContext = new MainWindowViewModel(new FakeClock(), new StartMenuFixture.FakeLinks(), _ => new FakeImages()) };
         window.Show();
 
         Assert.Equal("Eternities Map", window.Title);

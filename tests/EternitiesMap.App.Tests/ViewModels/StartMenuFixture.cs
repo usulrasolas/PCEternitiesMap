@@ -43,11 +43,15 @@ public sealed class StartMenuFixture : IDisposable
     {
         public UserSettings? Saved { get; private set; }
         public int Saves { get; private set; }
+
+        /// <summary>Thrown by every save while set.</summary>
+        public Exception? SaveError { get; set; } = saveError;
+
         public (UserSettings Settings, string? Warning) Load() => (settings ?? new UserSettings(), null);
 
         public void Save(UserSettings s)
         {
-            if (saveError is not null) throw saveError;
+            if (SaveError is not null) throw SaveError;
             Saved = s;
             Saves++;
         }
