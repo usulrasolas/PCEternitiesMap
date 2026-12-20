@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>favicon.ico</ApplicationIcon>
+    <AssemblyName>EternitiesMap</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EternitiesMap.App\EternitiesMap.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="../../packs/**" LinkBase="packs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

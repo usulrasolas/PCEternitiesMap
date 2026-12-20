@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EternitiesMap.App.ViewModels"
+        x:Class="EternitiesMap.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Eternities Map"
+        Width="1280" Height="800">
+  <ContentControl Content="{Binding Current}">
+    <ContentControl.DataTemplates>
+      <DataTemplate DataType="vm:PlaceholderViewModel">
+        <TextBlock Text="{Binding Text}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="24" />
+      </DataTemplate>
+    </ContentControl.DataTemplates>
+  </ContentControl>
+</Window>
