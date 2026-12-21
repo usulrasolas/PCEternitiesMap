@@ -290,6 +290,62 @@ public class PackLoaderTests
     }
 
     [Fact]
+    public void Option_ValidParentChain_RetainedWithoutWarnings()
+    {
+        var p = LoadOne(Pack(Card("x"), ", \"options\": [ { \"id\": \"p\", \"label\": \"P\" }, "
+            + "{ \"id\": \"c\", \"label\": \"C\", \"parent\": \"p\" }, "
+            + "{ \"id\": \"g\", \"label\": \"G\", \"parent\": \"c\" } ]"), "a.jpg");
+        Assert.Empty(p.Warnings);
+        Assert.Equal(["p", "c", "g", "includePlanes", "includePhenomena"], p.Manifest.Options.Select(o => o.Id));
+        Assert.Null(p.Manifest.Options[0].Parent);
+        Assert.Equal("p", p.Manifest.Options[1].Parent);
+        Assert.Equal("c", p.Manifest.Options[2].Parent);
+    }
+
+    [Fact]
+    public void Option_UnknownParent_WarnedAndTreatedAsTopLevel()
+    {
+        var p = LoadOne(Pack(Card("x"), ", \"options\": [ { \"id\": \"child\", \"label\": \"C\", \"parent\": \"missing\" } ]"), "a.jpg");
+        Assert.Equal("p: option \"child\": unknown parent \"missing\"", Assert.Single(p.Warnings));
+        var option = Assert.Single(p.Manifest.Options, o => o.Id == "child");
+        Assert.Null(option.Parent);
+    }
+
+    [Fact]
+    public void Option_SelfParent_WarnedAndCleared()
+    {
+        var p = LoadOne(Pack(Card("x"), ", \"options\": [ { \"id\": \"self\", \"label\": \"S\", \"parent\": \"self\" } ]"), "a.jpg");
+        Assert.Equal("p: option \"self\": parent cannot be itself", Assert.Single(p.Warnings));
+        Assert.Null(Assert.Single(p.Manifest.Options, o => o.Id == "self").Parent);
+    }
+
+    [Fact]
+    public void Option_ParentCycle_WarnedAndBrokenWithoutCrash()
+    {
+        var p = LoadOne(Pack(Card("x"), ", \"options\": [ "
+            + "{ \"id\": \"a\", \"label\": \"A\", \"parent\": \"b\" }, "
+            + "{ \"id\": \"b\", \"label\": \"B\", \"parent\": \"a\" } ]"), "a.jpg");
+        var warning = Assert.Single(p.Warnings);
+        Assert.Contains("p: option \"a\": parent hierarchy forms a cycle", warning);
+        Assert.Contains("a -> b -> a", warning);
+        Assert.All(p.Manifest.Options, o => Assert.Null(o.Parent));
+    }
+
+    [Fact]
+    public void Option_ParentCycleWithTail_WarnedAndCycleBroken()
+    {
+        var p = LoadOne(Pack(Card("x"), ", \"options\": [ "
+            + "{ \"id\": \"tail\", \"label\": \"T\", \"parent\": \"a\" }, "
+            + "{ \"id\": \"a\", \"label\": \"A\", \"parent\": \"b\" }, "
+            + "{ \"id\": \"b\", \"label\": \"B\", \"parent\": \"a\" } ]"), "a.jpg");
+        Assert.Contains(p.Warnings, w => w.Contains("forms a cycle", StringComparison.Ordinal));
+        var options = p.Manifest.Options;
+        Assert.Equal("a", options[0].Parent); // tail still points at a, which is now top-level
+        Assert.Null(options[1].Parent);
+        Assert.Null(options[2].Parent);
+    }
+
+    [Fact]
     public void Setting_DuplicateId_SecondDropped()
     {
         var p = LoadOne(Pack(Card("x"), ", \"settings\": [ { \"id\": \"s\", \"label\": \"A\", \"type\": \"bool\", \"default\": true }, { \"id\": \"s\", \"label\": \"B\", \"type\": \"bool\", \"default\": false } ]"), "a.jpg");

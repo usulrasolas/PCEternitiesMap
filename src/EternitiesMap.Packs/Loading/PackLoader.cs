@@ -69,6 +69,8 @@ public static partial class PackLoader
         foreach (var standard in StandardPackOptions.All)
             if (!options.Any(x => x.Id == standard.Id)) options.Add(standard);
 
+        options = ValidateOptionParents(m.Id, options, warnings);
+
         var settings = new List<PackSettingDecl>();
         for (var i = 0; i < m.Settings.Count; i++)
         {
@@ -108,6 +110,56 @@ public static partial class PackLoader
 
         var all = ReaderWarnings(m, read.Warnings, skippedFieldByIndex).Concat(warnings).Concat(cardWarnings).ToList();
         return new LoadedPack(cleaned, source.Name, folder, cards, all, required);
+    }
+
+    /// <summary>
+    /// Checks each option's optional parent: unknown parents, self-parenting and cycles produce a readable warning
+    /// and are cleared (the option stays usable as a top-level option). Never throws.
+    /// </summary>
+    private static List<PackOption> ValidateOptionParents(string packId, List<PackOption> options, List<string> warnings)
+    {
+        var ids = options.Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
+        var parent = options.ToDictionary(o => o.Id, o => o.Parent, StringComparer.Ordinal);
+        foreach (var o in options)
+        {
+            if (o.Parent is null) continue;
+            if (o.Parent == o.Id)
+            {
+                warnings.Add($"{packId}: option \"{o.Id}\": parent cannot be itself");
+                parent[o.Id] = null;
+            }
+            else if (!ids.Contains(o.Parent))
+            {
+                warnings.Add($"{packId}: option \"{o.Id}\": unknown parent \"{o.Parent}\"");
+                parent[o.Id] = null;
+            }
+        }
+
+        var done = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var o in options)
+        {
+            if (done.Contains(o.Id)) continue;
+            var path = new List<string>();
+            var index = new Dictionary<string, int>(StringComparer.Ordinal);
+            var current = (string?)o.Id;
+            while (current is not null && !done.Contains(current))
+            {
+                if (index.TryGetValue(current, out var start))
+                {
+                    var cycle = path.Skip(start).ToList();
+                    var chain = string.Join(" -> ", cycle.Append(current));
+                    warnings.Add($"{packId}: option \"{cycle[0]}\": parent hierarchy forms a cycle ({chain})");
+                    foreach (var id in cycle) parent[id] = null;
+                    break;
+                }
+                index[current] = path.Count;
+                path.Add(current);
+                current = parent[current];
+            }
+            foreach (var id in path) done.Add(id);
+        }
+
+        return options.Select(o => parent[o.Id] == o.Parent ? o : o with { Parent = parent[o.Id] }).ToList();
     }
 
     private static string CardLabel(PackManifest m, int index) =>

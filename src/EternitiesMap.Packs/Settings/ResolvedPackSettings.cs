@@ -33,11 +33,26 @@ public sealed class ResolvedPackSettings : IPackSettings
         return _user.PackEnabled.TryGetValue(packId, out var on) ? on : pack.Manifest.DefaultEnabled;
     }
 
+    /// <summary>
+    /// An option is on only when its pack and its whole parent chain are on; a disabled child never contributes
+    /// cards even when its own saved value is true.
+    /// </summary>
     public bool IsOptionOn(string packId, string optionId)
     {
-        var option = _catalog.Find(packId)?.Manifest.Options.FirstOrDefault(o => o.Id == optionId);
-        if (option is null) return false;
-        return _user.Options.TryGetValue(packId + "/" + optionId, out var on) ? on : option.Default;
+        var pack = _catalog.Find(packId);
+        if (pack is null || !IsPackEnabled(packId)) return false;
+        var options = pack.Manifest.Options;
+        var byId = options.ToDictionary(o => o.Id, StringComparer.Ordinal);
+        if (!byId.TryGetValue(optionId, out var option)) return false;
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        while (true)
+        {
+            if (!visited.Add(option.Id)) return false; // defensive: a cycle can never be on
+            var on = _user.Options.TryGetValue(packId + "/" + option.Id, out var saved) ? saved : option.Default;
+            if (!on) return false;
+            if (option.Parent is null || !byId.TryGetValue(option.Parent, out var parent)) return true;
+            option = parent;
+        }
     }
 
     private static string? Normalise(PackSettingDecl decl, string text)

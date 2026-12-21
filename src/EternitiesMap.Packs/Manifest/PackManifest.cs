@@ -4,7 +4,8 @@ public sealed record PackManifest(int FormatVersion, string Id, string Name, str
     bool DefaultEnabled, IReadOnlyList<PackOption> Options, IReadOnlyList<PackSettingDecl> Settings,
     IReadOnlyList<CardEntry> Cards);
 
-public sealed record PackOption(string Id, string Label, bool Default);
+/// <param name="Parent">Optional parent option id within the same pack; null for a top-level option.</param>
+public sealed record PackOption(string Id, string Label, bool Default, string? Parent = null);
 
 public enum PackSettingType { Unknown, Bool, Int }
 
