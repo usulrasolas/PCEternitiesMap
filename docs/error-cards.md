@@ -1,0 +1,123 @@
+# Error cards
+
+The 12 error cards were designed by usulrasolas in [PCEternitiesErrorCards](https://github.com/usulrasolas/PCEternitiesErrorCards) (GPL-3.0).
+The app keeps their text in `src/EternitiesMap.App/Assets/error-cards.json` and draws them itself (`Controls/ErrorCardView`); artwork is not bundled yet.
+
+## Where they appear
+
+| Card | When |
+|---|---|
+| An Empty World | New Game with no usable cards enabled |
+| Something Has Gone Wrong | An error on the UI thread: the app keeps running; OK, Copy report, Report on GitHub, Open log folder, Quit |
+| The End of Everything | On the next start after a crash that closed the app |
+| (the other 9) | Not wired yet: kept for the situations they describe |
+
+## Crash reports
+
+Written to `<user data>/EternitiesMap/logs/crash-*.txt` (Linux `~/.local/share`, Windows/macOS the roaming app-data folder); the newest 20 are kept.
+Each holds: version and git commit, time, whether the app closed, OS and runtime, the enabled card sets and any that failed to load, the saved settings,
+and during a game the map, deck, pending step, players and the last 30 messages, then the full exception with inner exceptions.
+Reports are local only: nothing is sent anywhere unless the player copies one into a bug report. They can contain file paths with the user name, which the report says.
+
+## Copy edits (app copy vs. errorset.mse-set)
+
+Card names are unchanged except the opening quote in “A ‘Minor’ Hole in Space-Time”. Mirror these in the set file if you agree.
+
+### An Unknown Place
+
+*text*
+
+- before: When you planeswalk to An Unknown Place or at the beginning of your upkeep, roll the planar die once for free with no additional cost and no additional cost for other rolls this turn. This is a minor error, please make a note of it in case you encounter more errors.
+- after: When you planeswalk to An Unknown Place or at the beginning of your upkeep, roll the planar die once for free. Other planar die rolls cost nothing this turn. This is a minor error. Please make a note of it in case you encounter more errors.
+
+### Betwixt The Aether Itself
+
+*text*
+
+- before: All planar dice results besides {chaos} result in you planeswalking away from this plane. Please make note of what you were doing before this error occurred as this may be helpful if you encounter more errors. Please consider reporting this to the developers.
+- after: Any planar die result other than {chaos} makes you planeswalk away from this plane. Please note what you were doing before this error occurred; it may help if you encounter more errors. Please consider reporting this to the developers.
+
+### The Place That Should Have Never Been
+
+*text*
+
+- before: The existence of this plane proves the multiverse is broken. You should report this to the developers and end this game of Planechase Blind Eternities Map.
+- after: The existence of this plane proves the multiverse is broken. Please report this to the developers and end this game of Blind Eternities Map.
+
+### Somewhere, Something Happened
+
+*flavor*
+
+- before: “Sometimes you can’t be sure of what happened, just that it did happen. But then once you figure out what happened, you can’t prove if it ever happened at all. This contradiction seems fundamental all travelers paths within the multiverse.”
+- after: “Sometimes you can’t be sure what happened, only that it did. But once you figure out what happened, you can’t prove it ever happened at all. This contradiction seems fundamental to every traveler’s path through the multiverse.”
+
+### A Tree Falls, and Leaves No Trace
+
+*typeLine*
+
+- before: Phenomenon
+- after: Phenomenon — Error
+
+*text*
+
+- before: An invalid or non-enabled phenomenon was invoked. This hasn’t broken the multiverse but it may be having issues. Make a note of this error for use with future errors.
+- after: An invalid or disabled phenomenon was invoked. This hasn’t broken the multiverse, but it may be having issues. Make a note of this error in case more follow.
+
+*flavor*
+
+- before: When the fog cleared, we knew there was one less tree than before. Not a sign of disturbance to mark where it once was, not a leaf left behind, or blade of grass where it should not have been.
+- after: When the fog cleared, we knew there was one less tree than before. Not a sign of disturbance marked where it once stood: not a leaf left behind, nor a blade of grass out of place.
+
+### Minor Universal Correction
+
+*text*
+
+- before: A minor error has occurred and been corrected. If more errors occur, please report this and subsequent errors to the developers. More; repeated errors might indicate it’s not as fixed as we think it is.
+- after: A minor error has occurred and been corrected. If more errors occur, please report this one and the ones that follow to the developers. Repeated errors might mean it isn’t as fixed as we think.
+
+### Multiverse Degradation Detected
+
+*text*
+
+- before: There has been a major error that may impact this game. We are trying to fix this error. Any information about what was happening before and after you encountered this, and any other errors that occurred might help us fix it. Please consider reporting this!
+- after: A major error has occurred that may affect this game. Anything you can tell us about what happened before and after it, and about any other errors you saw, will help us fix it. Please consider reporting this!
+
+### The End of Everything
+
+*text*
+
+- before: We’ve encountered an Unhandled Exception. This will likely break the game. Please consider reporting what you were doing before you encountered this error, and any other errors you have encountered. Please end your game and restart this program fully.
+- after: We’ve encountered an unhandled exception. This will likely break the game. Please consider reporting what you were doing before this error and any other errors you encountered. Please end your game and fully restart the program.
+
+### Something Has Gone Wrong
+
+*text*
+
+- before: We’re not sure what happened, but things appear broken. You probably shouldn’t continue this game, but instead take notes about what you were doing and the state of the game and send them to the developers so they can investigate this unhandled exception.
+- after: We’re not sure what happened, but things appear broken. You probably shouldn’t continue this game. Instead, note what you were doing and the state of the game, and send it to the developers so they can investigate this unhandled exception.
+
+### Hang On, This Could Get Rough
+
+*text*
+
+- before: There’s some regular, unplanned, turbulence in the multiverse. This shouldn’t effect play or cause more errors. Too much...
+- after: There’s some regular, unplanned turbulence in the multiverse. This shouldn’t affect play or cause more errors. Too much...
+
+### An Empty World
+
+*text*
+
+- before: A multiverse with no planes isn’t a real multiverse at all. Please start a new game of Blind Eternities with at least one card set enabled. Or play in this void, if you really want to.
+- after: A multiverse with no planes isn’t a real multiverse at all. Please start a new game of Blind Eternities Map with at least one card set enabled. Or play in this void, if you really want to.
+
+### A ‘Minor’ Hole in Space-Time
+
+*name*
+
+- before: A ’Minor’ Hole in Space-Time
+- after: A ‘Minor’ Hole in Space-Time
+
+*text*
+
+- before: A phenomenon has just damaged the multiverse. We recommend making note of what you were doing right before you encountered this, as well as any other errors you have encountered them and report them to the developers. You should also restart your Planechase Blind Eternities Map game to avoid more unpredictable/uncaught errors.
+- after: A phenomenon has just damaged the multiverse. Please note what you were doing right before this happened and any other errors you’ve encountered, and report them to the developers. You should also restart Blind Eternities Map to avoid more unpredictable errors.

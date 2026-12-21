@@ -1,0 +1,211 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:controls="using:EternitiesMap.App.Controls"
+             x:Class="EternitiesMap.App.Views.StartMenuView"
+             x:DataType="vm:StartMenuViewModel"
+             Foreground="{DynamicResource Text.Primary}"
+             FontSize="16">
+  <UserControl.Styles>
+    <Style Selector="CheckBox, Button, ComboBox, NumericUpDown, TextBox">
+      <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <!-- Every button the same readable size, its label centred both ways (New Game only sets a bigger font). -->
+    <Style Selector="Button">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="Padding" Value="{DynamicResource Pad.Button}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.page">
+      <Setter Property="Margin" Value="{DynamicResource Margin.Page}" />
+      <Setter Property="Spacing" Value="{DynamicResource Space.L}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+  <controls:VoidBackdrop />
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border Grid.Row="0" Classes="banner" Margin="16,16,16,0"
+            IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Text="{Binding Banner}" />
+    </Border>
+
+    <Border Grid.Row="1" Classes="panel" Margin="16,16,16,4" Padding="{DynamicResource Pad.Panel}">
+    <TabControl>
+      <TabItem Header="Game modes" FontFamily="{DynamicResource TitleFont}">
+        <StackPanel Classes="page">
+          <CheckBox Content="Persistent map (keep planes beyond view)" IsChecked="{Binding KeepDistantPlanes}" />
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="Settings" FontFamily="{DynamicResource TitleFont}">
+        <StackPanel Classes="page">
+          <CheckBox Content="Do Counters reset when no longer visible?" IsChecked="{Binding DistanceReset}" />
+          <CheckBox Content="Do Counters reset on the Active Plane when leaving?" IsChecked="{Binding PreTranslateReset}" />
+          <CheckBox Content="Do Counters reset when they are returned to the deck?" IsChecked="{Binding ResetOnReturn}" />
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="Phenomena" FontFamily="{DynamicResource TitleFont}">
+        <StackPanel Classes="page">
+          <TextBlock Text="Phenomena" FontWeight="SemiBold" />
+          <ComboBox ItemsSource="{Binding PhenomenonModes}" SelectedItem="{Binding SelectedPhenomenonMode}" MinWidth="320">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhenomenonModeOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <StackPanel Spacing="8" IsVisible="{Binding ShowChanceSliders}">
+            <TextBlock Text="{Binding WalkChanceText}" />
+            <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding WalkChance}" />
+            <TextBlock Text="{Binding HellrideChanceText}" />
+            <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding HellrideChance}" />
+          </StackPanel>
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="Card sets" FontFamily="{DynamicResource TitleFont}">
+        <ScrollViewer>
+          <StackPanel Classes="page">
+            <StackPanel Spacing="8">
+              <CheckBox Content="Use Scryfall images when available (downloads high-resolution images; needs internet once)"
+                        IsChecked="{Binding UseScryfallImages}" />
+              <WrapPanel Orientation="Horizontal">
+                <Button Content="Download images now" Command="{Binding DownloadImagesCommand}" Margin="0,0,12,4" />
+                <ProgressBar Minimum="0" Maximum="{Binding DownloadTotal}" Value="{Binding DownloadDone}" Width="320"
+                             VerticalAlignment="Center" Margin="0,0,12,4" IsVisible="{Binding HasDownloadProgress}" />
+                <TextBlock Text="{Binding DownloadProgressText}" VerticalAlignment="Center" Margin="0,0,12,4"
+                           IsVisible="{Binding HasDownloadProgress}" />
+                <Button Content="Cancel" Command="{Binding CancelDownloadCommand}" Margin="0,0,0,4"
+                        IsVisible="{Binding IsDownloading}" />
+              </WrapPanel>
+              <TextBlock Text="{Binding DownloadMessage}" TextWrapping="Wrap" IsVisible="{Binding HasDownloadMessage}" />
+            </StackPanel>
+            <Border Classes="banner" IsVisible="{Binding HasFailures}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="Some card sets couldn't be loaded:" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Failures}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <TextBlock Name="DeckSummaryText" Classes="gold" Text="{Binding DeckSummary}" TextWrapping="Wrap" FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Open mods folder" Command="{Binding OpenModsFolderCommand}" />
+              <Button Content="Reload card sets" Command="{Binding ReloadPacksCommand}" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Packs}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PackItemViewModel">
+                  <Border Classes="glasscard">
+                  <StackPanel Spacing="{DynamicResource Space.XS}">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.L}">
+                      <CheckBox Content="{Binding Name}" IsChecked="{Binding Enabled}" FontWeight="SemiBold" />
+                      <Border Classes="tag" VerticalAlignment="Center"
+                              IsVisible="{Binding Overridden}">
+                        <TextBlock Text="Overridden by your mods folder" FontSize="14" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="Turn on to use your version" Classes="gold" Margin="32,0,0,0"
+                               IsVisible="{Binding ShowOverrideHint}" />
+                    <TextBlock Text="{Binding Description}" Classes="secondary" TextWrapping="Wrap" Margin="32,0,0,0"
+                               IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <ItemsControl ItemsSource="{Binding Options}" Margin="32,0,0,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PackOptionItemViewModel">
+                          <CheckBox Content="{Binding Label}" IsChecked="{Binding IsOn}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Settings}" Margin="32,0,0,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PackSettingItemViewModel">
+                          <StackPanel>
+                            <CheckBox Content="{Binding Label}" IsChecked="{Binding BoolValue}" IsVisible="{Binding IsBool}" />
+                            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsInt}">
+                              <NumericUpDown Value="{Binding IntValue}" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
+                                             Increment="1" FormatString="0" MinWidth="140" />
+                              <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Expander Header="{Binding WarningsHeader}" IsVisible="{Binding HasWarnings}" Margin="32,0,0,0"
+                              HorizontalAlignment="Stretch">
+                      <ItemsControl ItemsSource="{Binding Warnings}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Expander>
+                  </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Players" FontFamily="{DynamicResource TitleFont}">
+        <ScrollViewer>
+          <StackPanel Classes="page" DataContext="{Binding Players}" x:DataType="vm:PlayerSetupViewModel">
+            <TextBlock Text="Add 2–12 players to track turns, or leave the list empty to play without turn tracking."
+                       TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Text="{Binding NewName}" PlaceholderText="Player name" MinWidth="240" />
+              <Button Content="Add player" Command="{Binding AddCommand}" />
+              <Button Content="Random first player" Command="{Binding RandomFirstCommand}" />
+            </StackPanel>
+            <ItemsControl x:Name="PlayerList" ItemsSource="{Binding Names}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PlayerNameViewModel">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                    <TextBox Text="{Binding Name}" MinWidth="240" />
+                    <Button Content="Up" ToolTip.Tip="Move up"
+                            Command="{Binding #PlayerList.((vm:PlayerSetupViewModel)DataContext).MoveUpCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Content="Down" ToolTip.Tip="Move down"
+                            Command="{Binding #PlayerList.((vm:PlayerSetupViewModel)DataContext).MoveDownCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Content="Remove"
+                            Command="{Binding #PlayerList.((vm:PlayerSetupViewModel)DataContext).RemoveCommand}"
+                            CommandParameter="{Binding}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="banner" IsVisible="{Binding Validation, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Text="{Binding Validation}" />
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Credits" FontFamily="{DynamicResource TitleFont}">
+        <TextBox Text="{Binding Credits, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Margin="16"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+      </TabItem>
+    </TabControl>
+    </Border>
+
+    <Button Grid.Row="2" Content="New Game" Command="{Binding NewGameCommand}"
+            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="16,8,16,16"
+            MinHeight="64" FontSize="30" FontFamily="{DynamicResource TitleFont}" Classes="accent" />
+  </Grid>
+  </Panel>
+</UserControl>

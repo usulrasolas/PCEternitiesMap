@@ -1,0 +1,414 @@
+using System.Collections.ObjectModel;
+using System.Reflection;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using EternitiesMap.App.Presentation;
+using EternitiesMap.App.Services;
+using EternitiesMap.Core;
+using EternitiesMap.Core.Behaviours;
+using EternitiesMap.Core.Events;
+using EternitiesMap.Core.Randomness;
+using EternitiesMap.Packs;
+using EternitiesMap.Packs.Images;
+using EternitiesMap.Packs.Settings;
+
+namespace EternitiesMap.App.ViewModels;
+
+public sealed record PhenomenonModeOption(PhenomenonMode Mode, string Label);
+
+/// <summary>
+/// The start menu (spec §8.3). Every settings change is saved at once; a failed save shows a banner and the
+/// app keeps going with the in-memory settings. New Game builds the deck and the game and hands it to
+/// <c>startGame</c>; any refusal shows its reason in <see cref="Banner"/> and stays on the menu.
+/// </summary>
+public sealed partial class StartMenuViewModel : ViewModelBase
+{
+    public static IReadOnlyList<string> TabNames { get; } =
+        ["Game modes", "Settings", "Phenomena", "Card sets", "Players", "Credits"];
+
+    private readonly AppServices _services;
+    private readonly ILinkOpener _links;
+    private readonly Action<Game, AppServices, IReadOnlyList<GameEvent>> _startGame;
+    private readonly string _userPacksDir;
+    private readonly ScryfallDownloader? _downloader;
+    private readonly IUiDispatcher _dispatcher;
+    private bool _loading;
+    private bool _creating;
+
+    /// <summary>The save error currently in <see cref="Banner"/>, so a later successful save or a reload knows whether to touch it.</summary>
+    private string? _saveError;
+
+    /// <param name="userPacksDir">The mods folder (normally <see cref="AppPaths.UserPacks"/>), opened by "Open mods folder".</param>
+    /// <param name="random">Used for "random first player".</param>
+    /// <param name="downloader">Used by "Download images now"; null disables it.</param>
+    /// <param name="dispatcher">Brings download progress onto the UI thread.</param>
+    public StartMenuViewModel(AppServices services, ILinkOpener links, Action<Game, AppServices, IReadOnlyList<GameEvent>> startGame,
+        string userPacksDir, IRandom random, ScryfallDownloader? downloader = null, IUiDispatcher? dispatcher = null)
+    {
+        _services = services;
+        _links = links;
+        _startGame = startGame;
+        _userPacksDir = userPacksDir;
+        _downloader = downloader;
+        _dispatcher = dispatcher ?? new AvaloniaUiDispatcher();
+        Players = new PlayerSetupViewModel(random);
+        PhenomenonModes =
+        [
+            new(PhenomenonMode.Off, "Off"),
+            new(PhenomenonMode.Classic, "Random chance (classic)"),
+            new(PhenomenonMode.Official, "In the deck (official)"),
+            new(PhenomenonMode.OnMap, "On the map (visible)"),
+        ];
+
+        _loading = true;
+        var g = services.Settings.Game;
+        KeepDistantPlanes = !g.CullDistantPlanes;
+        DistanceReset = g.DistanceReset;
+        PreTranslateReset = g.PreTranslateReset;
+        ResetOnReturn = g.ResetOnReturn;
+        PhenomenonMode = g.PhenomenonMode;
+        WalkChance = g.PhenomenonWalkChance;
+        HellrideChance = g.PhenomenonHellrideChance;
+        UseScryfallImages = services.Settings.UseScryfallImages;
+        _loading = false;
+
+        LoadPacks();
+        Banner = StartupSummary(services.StartupWarnings);
+    }
+
+    /// <summary>Inverse of <see cref="GameSettings.CullDistantPlanes"/>.</summary>
+    [ObservableProperty]
+    private bool _keepDistantPlanes;
+
+    [ObservableProperty]
+    private bool _distanceReset;
+
+    [ObservableProperty]
+    private bool _preTranslateReset;
+
+    [ObservableProperty]
+    private bool _resetOnReturn;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowChanceSliders), nameof(SelectedPhenomenonMode))]
+    private PhenomenonMode _phenomenonMode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WalkChanceText))]
+    private int _walkChance;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HellrideChanceText))]
+    private int _hellrideChance;
+
+    /// <summary>Spec §9: prefer downloaded Scryfall images over the bundled ones (saved at once).</summary>
+    [ObservableProperty]
+    private bool _useScryfallImages;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDownloadProgress))]
+    [NotifyCanExecuteChangedFor(nameof(DownloadImagesCommand), nameof(CancelDownloadCommand))]
+    private bool _isDownloading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadProgressText))]
+    private int _downloadDone;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadProgressText))]
+    private int _downloadTotal;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadProgressText))]
+    private int _downloadFailed;
+
+    /// <summary>Why the most recent image failed; shown with the failure count.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadProgressText))]
+    private string? _downloadLastError;
+
+    /// <summary>The outcome of the last download (offline, cancelled or the totals); null before one has finished.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDownloadMessage))]
+    private string? _downloadMessage;
+
+    /// <summary>True from the first download on (the progress bar and counts stay visible afterwards).</summary>
+    [ObservableProperty]
+    private bool _hasDownloadProgress;
+
+    public bool HasDownloadMessage => DownloadMessage is not null;
+
+    public string DownloadProgressText => $"{DownloadDone} / {DownloadTotal} · {DownloadFailed} failed{LastErrorSuffix(DownloadFailed)}";
+
+    private string LastErrorSuffix(int failed) => failed > 0 && DownloadLastError is { } last ? $" (last: {last})" : "";
+
+    private CancellationTokenSource? _downloadCts;
+
+    partial void OnUseScryfallImagesChanged(bool value) => Update(s => s with { UseScryfallImages = value });
+
+    private bool CanDownloadImages() => _downloader is not null && !IsDownloading;
+
+    /// <summary>
+    /// Fetches the missing Scryfall images of every card in the enabled card sets (planes and phenomena, option-gated
+    /// cards whose option is on). Runs off the UI thread; progress and the outcome come back through the dispatcher. Never throws.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDownloadImages))]
+    private async Task DownloadImages()
+    {
+        if (_downloader is null || IsDownloading) return;
+        var cards = DeckAssembler.EnabledCards(_services.Catalog, _services.Resolve());
+        var cts = _downloadCts = new CancellationTokenSource();
+        IsDownloading = true;
+        HasDownloadProgress = true;
+        DownloadMessage = null;
+        (DownloadDone, DownloadTotal, DownloadFailed, DownloadLastError) = (0, 0, 0, null);
+
+        var progress = new DispatchedProgress(_dispatcher,
+            p => (DownloadDone, DownloadTotal, DownloadFailed, DownloadLastError) = (p.Done, p.Total, p.Failed, p.LastError));
+        var downloader = _downloader;
+        DownloadSummary? summary = null;
+        string? crash = null;
+        try
+        {
+            summary = await Task.Run(() => downloader.DownloadMissingAsync(cards, progress, cts.Token));
+        }
+        catch (Exception ex)
+        {
+            // The downloader itself never throws, but a progress subscriber can; the menu must not stay "downloading".
+            crash = $"Download failed: {ex.Message}";
+        }
+        finally
+        {
+            var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _dispatcher.Post(() =>
+            {
+                try
+                {
+                    DownloadMessage = crash ?? summary!.Message ?? (summary.Cancelled
+                        ? "Download cancelled"
+                        : $"Done: {summary.Downloaded} downloaded, {summary.AlreadyCached} already saved, {summary.Failed} failed"
+                          + LastErrorSuffix(summary.Failed));
+                }
+                finally
+                {
+                    if (ReferenceEquals(_downloadCts, cts)) _downloadCts = null;
+                    cts.Dispose();
+                    IsDownloading = false;
+                    finished.SetResult();
+                }
+            });
+            // Not ConfigureAwait(false): the command must finish (and re-enable its button) on the UI thread.
+            await finished.Task;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsDownloading))]
+    private void CancelDownload() => _downloadCts?.Cancel();
+
+    /// <summary>Reports progress on the UI thread.</summary>
+    private sealed class DispatchedProgress(IUiDispatcher dispatcher, Action<DownloadProgress> apply) : IProgress<DownloadProgress>
+    {
+        public void Report(DownloadProgress value) => dispatcher.Post(() => apply(value));
+    }
+
+    /// <summary>The services this menu uses (for crash reports).</summary>
+    internal AppServices Services => _services;
+
+    /// <summary>Shows an error card over the window (set by the main window); null: the banner alone.</summary>
+    public Action<ErrorCard, string?>? ShowError { get; set; }
+
+    /// <summary>How many cards a new game would deal with the current card sets, options and phenomenon mode.</summary>
+    [ObservableProperty]
+    private string _deckSummary = "";
+
+    private void RefreshDeckSummary() =>
+        DeckSummary = DeckPreview.For(DeckAssembler.EnabledCards(_services.Catalog, _services.Resolve()),
+            _services.Settings.Game.PhenomenonMode);
+
+    /// <summary>Save error, New Game refusal or startup-warnings summary; null when there is nothing to say.</summary>
+    [ObservableProperty]
+    private string? _banner;
+
+    /// <summary>Pack load failures ("folder: error"), shown at the top of "Card sets".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFailures))]
+    private IReadOnlyList<string> _failures = [];
+
+    public bool HasFailures => Failures.Count > 0;
+
+    public bool ShowChanceSliders => PhenomenonMode == PhenomenonMode.Classic;
+    public string WalkChanceText => $"{WalkChance}% chance of a random phenomenon when planeswalking";
+    public string HellrideChanceText => $"{HellrideChance}% chance of a random phenomenon when hellriding";
+
+    public IReadOnlyList<PhenomenonModeOption> PhenomenonModes { get; }
+
+    /// <summary>Combo-box view of <see cref="PhenomenonMode"/>.</summary>
+    public PhenomenonModeOption SelectedPhenomenonMode
+    {
+        get => PhenomenonModes.First(m => m.Mode == PhenomenonMode);
+        set
+        {
+            if (value is not null) PhenomenonMode = value.Mode;
+        }
+    }
+
+    public ObservableCollection<PackItemViewModel> Packs { get; } = [];
+
+    public PlayerSetupViewModel Players { get; }
+
+    public string Credits { get; } = ReadCredits();
+
+    partial void OnKeepDistantPlanesChanged(bool value) => UpdateGame(g => g with { CullDistantPlanes = !value });
+    partial void OnDistanceResetChanged(bool value) => UpdateGame(g => g with { DistanceReset = value });
+    partial void OnPreTranslateResetChanged(bool value) => UpdateGame(g => g with { PreTranslateReset = value });
+    partial void OnResetOnReturnChanged(bool value) => UpdateGame(g => g with { ResetOnReturn = value });
+    partial void OnPhenomenonModeChanged(PhenomenonMode value) => UpdateGame(g => g with { PhenomenonMode = value });
+
+    partial void OnWalkChanceChanged(int value) =>
+        UpdateGame(g => g with { PhenomenonWalkChance = Math.Clamp(value, 0, 100) });
+
+    partial void OnHellrideChanceChanged(int value) =>
+        UpdateGame(g => g with { PhenomenonHellrideChance = Math.Clamp(value, 0, 100) });
+
+    private void UpdateGame(Func<GameSettings, GameSettings> change) => Update(s => s with { Game = change(s.Game) });
+
+    /// <summary>Applies the change to the current settings and saves; a failed save shows its reason.</summary>
+    private void Update(Func<UserSettings, UserSettings> change)
+    {
+        if (_loading) return;
+        var error = _services.Save(change(_services.Settings));
+        RefreshDeckSummary();
+        if (error is not null)
+        {
+            Banner = _saveError = error;
+        }
+        else if (_saveError is not null)
+        {
+            if (Banner == _saveError) Banner = null;
+            _saveError = null;
+        }
+    }
+
+    private bool CanNewGame() => !_creating;
+
+    [RelayCommand(CanExecute = nameof(CanNewGame))]
+    private void NewGame()
+    {
+        if (_creating) return;
+        _creating = true;
+        NewGameCommand.NotifyCanExecuteChanged();
+        var started = false;
+        try
+        {
+            started = TryStartGame();
+        }
+        finally
+        {
+            // After a successful start this menu is being replaced; it stays disabled so a second click can't start another game.
+            if (!started)
+            {
+                _creating = false;
+                NewGameCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    /// <summary>Called when the players leave a game and come back to this menu.</summary>
+    public void ReturnedFromGame()
+    {
+        _creating = false;
+        NewGameCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool TryStartGame()
+    {
+        var resolved = _services.Resolve();
+        var deck = DeckAssembler.Assemble(_services.Catalog, resolved);
+        if (deck.Reason is not null)
+        {
+            Banner = deck.Reason;
+            ShowError?.Invoke(ErrorCards.Get(ErrorCards.NoPlanes), deck.Reason);
+            return false;
+        }
+        if (Players.Validation is { } invalid)
+        {
+            Banner = invalid;
+            return false;
+        }
+
+        Game game;
+        ActionResult start;
+        try
+        {
+            game = new Game(deck.Cards, _services.Settings.Game, new SystemRandom(), BehaviourRegistry.CreateDefault(),
+                resolved, Players.ForGame());
+            start = game.Start();
+        }
+        catch (ArgumentException ex)
+        {
+            Banner = $"Couldn't start the game: {ex.Message}";
+            return false;
+        }
+        if (!start.Ok)
+        {
+            Banner = start.Reason ?? "Couldn't start the game";
+            return false;
+        }
+        // Started: a refusal or startup summary is stale when the players come back; a failed save still matters.
+        Banner = _saveError;
+        _startGame(game, _services, start.Events);
+        return true;
+    }
+
+    /// <summary>Creates the mods folder if needed and opens it in the file manager; a failure shows in <see cref="Banner"/>.</summary>
+    [RelayCommand]
+    private async Task OpenModsFolder()
+    {
+        string path;
+        try
+        {
+            path = Path.GetFullPath(_userPacksDir);
+            Directory.CreateDirectory(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            Banner = $"Couldn't open the mods folder: {ex.Message}";
+            return;
+        }
+        if (!await _links.OpenFolderAsync(path)) Banner = "Couldn't open the mods folder";
+    }
+
+    [RelayCommand]
+    private void ReloadPacks()
+    {
+        _services.Reload();
+        LoadPacks();
+        // A settings save error stays visible until a save succeeds.
+        if (_saveError is null || Banner != _saveError) Banner = StartupSummary(_services.StartupWarnings);
+    }
+
+    private void LoadPacks()
+    {
+        var resolved = _services.Resolve();
+        Packs.Clear();
+        foreach (var entry in _services.Catalog.Packs)
+            Packs.Add(new PackItemViewModel(entry, _services.Settings, resolved, Update));
+        Failures = _services.Catalog.Failures.Select(f => $"{f.Folder}: {f.Error}").ToList();
+        RefreshDeckSummary();
+    }
+
+    private static string? StartupSummary(IReadOnlyList<string> warnings) => warnings.Count switch
+    {
+        0 => null,
+        1 => warnings[0],
+        _ => $"{warnings[0]} (+{warnings.Count - 1} more — see Card sets)",
+    };
+
+    private static string ReadCredits()
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("EternitiesMap.App.credits.txt");
+        if (stream is null) return "";
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}

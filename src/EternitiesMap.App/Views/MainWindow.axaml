@@ -1,0 +1,53 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EternitiesMap.App.ViewModels"
+        xmlns:views="using:EternitiesMap.App.Views"
+        xmlns:controls="using:EternitiesMap.App.Controls"
+        x:Class="EternitiesMap.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Eternities Map"
+        WindowState="Maximized" Width="1280" Height="800" MinWidth="640" MinHeight="480">
+  <Panel>
+  <ContentControl Content="{Binding Current}"
+                  IsEnabled="{Binding Notice, Converter={x:Static ObjectConverters.IsNull}}">
+    <ContentControl.DataTemplates>
+      <DataTemplate DataType="vm:StartMenuViewModel">
+        <views:StartMenuView />
+      </DataTemplate>
+      <DataTemplate DataType="vm:BoardViewModel">
+        <views:BoardView />
+      </DataTemplate>
+      <DataTemplate DataType="vm:PlaceholderViewModel">
+        <TextBlock Text="{Binding Text}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="24" />
+      </DataTemplate>
+    </ContentControl.DataTemplates>
+  </ContentControl>
+
+  <!-- Error cards (Presentation/ErrorCards) over everything, start menu and board alike. -->
+  <Border Name="ErrorLayer" Background="{DynamicResource Scrim}"
+          IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel DataContext="{Binding Notice}" x:DataType="vm:ErrorNoticeViewModel" Spacing="{DynamicResource Space.L}"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="900" Margin="{DynamicResource Margin.Page}"
+                  TextElement.FontSize="{DynamicResource UiFontSize}">
+        <controls:ErrorCardView Name="ErrorCard" DataContext="{Binding Card}" />
+        <Border Classes="panel strong" Padding="{DynamicResource Pad.Dialog}"
+                IsVisible="{Binding HasDetails}">
+          <SelectableTextBlock Name="ErrorDetails" Text="{Binding Details}" TextWrapping="Wrap" />
+        </Border>
+        <SelectableTextBlock Name="ErrorLogPath" Classes="secondary" Text="{Binding LogText}" TextWrapping="Wrap"
+                             IsVisible="{Binding HasLog}" HorizontalAlignment="Center" />
+        <TextBlock Name="ErrorCopyStatus" Classes="gold" Text="{Binding CopyStatus}" HorizontalAlignment="Center"
+                   IsVisible="{Binding CopyStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorOkButton" HorizontalContentAlignment="Center" Content="OK" Command="{Binding DismissCommand}" MinWidth="120" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorCopyButton" HorizontalContentAlignment="Center" Content="Copy report" Command="{Binding CopyReportCommand}" IsVisible="{Binding HasLog}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorGitHubButton" HorizontalContentAlignment="Center" Content="Report on GitHub" Command="{Binding ReportOnGitHubCommand}" IsVisible="{Binding HasLog}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorLogButton" HorizontalContentAlignment="Center" Content="Open log folder" Command="{Binding OpenLogFolderCommand}" IsVisible="{Binding HasLog}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorQuitButton" HorizontalContentAlignment="Center" Content="Quit" Command="{Binding QuitCommand}" IsVisible="{Binding CanQuit}" MinWidth="120" />
+        </WrapPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+  </Panel>
+</Window>

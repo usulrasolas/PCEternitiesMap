@@ -1,0 +1,195 @@
+# Eternities Map — graphic design guide
+
+The look is called **Blind Eternities**: an indigo void with faint stars and aether haze, translucent navy
+"glass" panels with thin gold edges, gold titles and symbols, and cards that float on soft shadows.
+Gold glows mark the planes you can walk to; violet marks a hellride.
+
+![Board, 1920×1080](design/board-idle.jpg)
+
+**Single source of truth:** every colour, radius, spacing, shadow and glow is a named token in
+[`src/EternitiesMap.App/Styles/Theme.axaml`](../src/EternitiesMap.App/Styles/Theme.axaml).
+Views reference tokens (`{DynamicResource Gold.Text}`). They contain no hex colours or glow recipes of their own.
+The one allowed exception is the Fluent palette in `App.axaml`, because palettes can't reference resources.
+If you need a new value, add a token first.
+
+## 1. Principles
+
+1. **The board is the hero.** The backdrop is dark and its corners are vignetted. Panels sit at the edges, and the
+   diamond of planes is the brightest thing on screen.
+2. **Glow means "you can act here."** Gold marks a walk target and violet marks a hellride target. Everything else
+   dims to `Opacity.Dim` (0.4) while you choose. Cyan marks the active plane. Glows are never decoration.
+3. **Gold is ink, navy is paper.** Text and symbols are gold or off-white on navy glass. The New Game button is the
+   one large gold surface (accent), so the primary action is unmistakable.
+4. **Everything floats.** Nothing touches the window edge. The outer margin `Space.Outer` (12 px at 1080p) scales
+   with the window, and panels have rounded corners and drop shadows.
+5. **Scale with the window, not the monitor.** Sizes are defined at a 1080 px-tall reference and multiplied by
+   `windowHeight / 1080`. Card text follows the cell height. See section 6.
+6. **Readable first.** All body text is at least 7:1 contrast (WCAG AAA) on the worst-case backdrop. See section 4.
+
+## 2. Colour tokens
+
+| Group | Token | Value | Use |
+|---|---|---|---|
+| Void | `Void.Base` | `#05060F` | window fill, darkest backdrop |
+| | `Void.Gradient` | radial `#161A40` → `#0B0D24` → `#05060F`, centred near the board | backdrop |
+| | `Haze.Violet` / `Haze.Teal` / `Haze.Orchid` | `#7B4FD6` 12 %, `#2FB8B0` 10 %, `#9B5CE0` 8 % radial blobs | aether haze |
+| | `Void.Vignette`, `Void.StarOpacity` | transparent → `#000005` 69 % from 55 % radius; stars 0.85 | corners, starfield |
+| Glass | `Glass.Panel` | `#1A2240` @ 75 % | side panels, top bars, log drawer, start-menu frame |
+| | `Glass.Strong` | `#151C38` @ 92 % | modal, overlay |
+| | `Glass.Card` | `#1A2240` @ 55 % | pack tiles on the start menu |
+| | `Glass.Toast` | `#1A2240` @ 85 % | toasts |
+| | `Glass.Warning` / `Glass.Badge` / `Glass.Tag` | `#3A2408` @ 90 % / `#070914` @ 90 % / `#2A3A6E` | warning toast and banner / counter pills / "overridden" tag |
+| | `Scrim` | `#03040C` @ 62 % | behind the overlay and modal |
+| Gold | `Gold.Edge` / `Gold.EdgeFaint` | `#C9A45C` @ 60 % / 30 % | panel and button borders / tiles, disabled |
+| | `Gold.Bright` | `#E9CB86` | hover and focus edges, selected tab |
+| | `Gold.Text` | `#E3C27A` | titles, symbols, counter names, toast bar |
+| | `Gold.Warn` | `#F0B44A` | warning bar |
+| Text | `Text.Primary` / `Text.Hover` | `#F2EEE3` / `#FFFFFF` | body text / hovered button text |
+| | `Text.Secondary` | `#B9BCD0` | descriptions, secondary lines |
+| | `Text.Disabled` | `#8D92AE` | disabled buttons |
+| | `Text.OnGold` | `#1A1206` | text on the gold accent |
+| | `Text.Link` | `#B8A57E` | unselected tabs |
+| Buttons | `Button.Fill` / `FillHover` / `FillPressed` | vertical gradients `#2C3866`→`#171E3D` / `#3B4A82`→`#212A52` / `#141A35`→`#1E2750` | normal buttons |
+| | `Button.FillDisabled` | `#1A2038` @ 50 %, no edge | disabled: flat and hollow |
+| | `Accent.Fill` / `FillHover`, `Accent.Edge` | `#F0D28E`→`#DCB86C`→`#C9A04A` / brighter; edge `#F3D38F` | New Game only |
+| Cards | `Card.EmptyFill` / `Card.EmptyOutline` | `#E8E4FF` @ 3 % / `#D9C08A` @ 24 % | empty map slots |
+| | `Card.Fill`, `Card.NameBackdrop` | `#0D1024`, `#070914` @ 80 % | filled cell, placeholder nameplate |
+| Glows | `Glow.Walk.*` | `#FFC857` @ 94 %, blur 26, spread 5, edge `#FFD98A` | walk targets |
+| | `Glow.Hellride.*` | `#9A66FF` @ 94 %, blur 26, spread 5, edge `#C7A2FF`, fill `#8C5CFF` @ 20 % | hellride targets |
+| | `Glow.Active.*` | `#8FE3FF` @ 69 %, blur 20, spread 3, edge `#8FE3FF` | the plane you are on |
+| | `Glow.Focus` | 2 px `#E9CB86` ring + 16 px gold halo | keyboard focus |
+| | `Glow.Edge`, `Opacity.Dim`, `Opacity.DisabledSymbol` | 1.5 px, 0.4, 0.45 | card edge, dimmed non-targets, disabled symbol |
+| Toast | `Toast.Bar` / `Toast.WarningBar` | `#E3C27A` / `#F0B44A` | 4 px left accent bar |
+
+**Error crimson.** `Error.Edge` `#D9485F` and its family mean "something went wrong" and appear only on error cards. Contrast: Text.Primary on `Error.TagFill` is 12.8:1, and the rules text sits on `Glass.Strong` (14.5:1).
+
+**Glow semantics.** Each glow colour has exactly one meaning: gold for walk, violet for hellride, cyan for active,
+and the gold ring for focus. Do not reuse them for decoration. A new state that needs highlighting gets its own
+`Glow.<State>.*` tokens.
+
+## 3. Shape, depth and spacing
+
+| Token | Value (1080p) | Use |
+|---|---|---|
+| `Radius.Card` | 5 (scaled) | board cells |
+| `Radius.Panel` / `Dialog` / `Tile` / `Overlay` | 10 / 12 / 8 / 8 | panels, modal, pack tiles, overlay cards |
+| `Radius.Button` / `Accent` / `Pill` / `Toast` | 6 / 10 / 999 / 4,8,8,4 | buttons, New Game, counters, toasts (square on the bar side) |
+| `Shadow.Card` | 0 6 18 `#000` @ 69 % (scaled) | filled cells |
+| `Shadow.Panel` / `Toast` / `OverlayCard` | 0 8 28 / 0 4 16 / 0 10 30 + faint gold halo | depth |
+| `Space.XS … XL` | 4 / 6 / 8 / 12 / 16 | stack and wrap spacing |
+| `Space.Outer` | 12 (scaled; `Margin.Outer` at runtime) | window margin for the board, panels and log drawer |
+| `Pad.*` | Panel 8, Dialog 20, Tile 16×12, Button 16×8, Toast 14×10, Pill 12×2, Drawer 12 | insets |
+| `Gap.TopBars` / `LeftPanel` / `RightPanel` | 6 toward the neighbour | gap between a panel and the board |
+
+**Layers, back to front:** void backdrop, then the board cells and panels (`DiamondPanel`), then the overlay with
+its scrim, then toasts, then the modal with its scrim.
+Toasts sit above the overlay because actions inside the overlay raise them. The modal covers everything.
+The test `Board_Toasts_AboveOverlay_BelowModal` enforces this order.
+
+## 4. Contrast
+
+Glass is translucent, so a text colour is checked against the glass **composited over the brightest point of the
+backdrop**. That point is the void centre `#161A40` with all three haze blobs stacked at full strength.
+Compositing is "source over": C = α·C_glass + (1 − α)·C_backdrop for each channel.
+Then, with WCAG 2.x relative luminance:
+
+  L = 0.2126 R + 0.7152 G + 0.0722 B (linearised sRGB), ratio = (L_light + 0.05) / (L_dark + 0.05)
+
+| Text | On | Worst case | Dark void |
+|---|---|---|---|
+| `Text.Primary` | Panel / Strong / Toast / Card | 11.9 (Glass.Card) | 14.1–15.6 |
+| `Text.Secondary` | Panel / Strong / Toast / Card | **7.4** (Glass.Card) | 8.7–9.6 |
+| `Gold.Text` | Panel / Strong / Toast / Card | 8.1 (Glass.Card) | 9.6–10.5 |
+| `Text.Primary` | `Button.Fill` (top / bottom) | 9.7 / 14.0 | — |
+| `Text.Hover` | `Button.FillHover` top | 8.4 | — |
+| `Text.OnGold` | `Accent.Fill` (top / mid / bottom) | 12.6 / 9.8 / **7.6** | — |
+| `Gold.Text` | `Glass.Badge` on a card | 11.5 | – |
+| `Text.Primary` | `Glass.Warning` / `Glass.Tag` / `Error.TagFill` | 12.5 / 9.4 / 12.8 | – |
+| `Text.Link` | `Glass.Panel` (30 px tab headers, large text) | 6.1 (≥ 4.5 large-text AAA) | 7.0 |
+| `Text.Disabled` | `Button.FillDisabled` | 5.0 (disabled text is exempt from WCAG; still above AA 4.5) | – |
+
+All body-text rows are ≥ 7:1, so body text meets AAA, and the large-text and AA thresholds (3:1 and 4.5:1) follow.
+The only unchecked cases are single star pixels behind glass. They are a few pixels and don't affect readability.
+**To change a colour, edit `Theme.axaml`, update the value in [`tools/contrast.py`](../tools/contrast.py) and run
+`python3 tools/contrast.py`. It exits non-zero if any body-text pair drops below 7:1 (or a large-text pair below 4.5:1).**
+CI runs the script with the tests.
+
+## 5. Typography and symbols
+
+| Token | Font | Use |
+|---|---|---|
+| `TitleFont` | *Planewalker* (Pixel Sagas) | tab headers, New Game, overlay and modal titles, tracker names |
+| `SymbolFont` | *Planewalker Dings* (Pixel Sagas) | packaged but unused for now (the buttons use vector symbols); available for future glyphs |
+| (default) | Inter | all body text, buttons, toasts, the log |
+
+Sizes scale with the window: `UiFontSize` 20, `StatusFontSize` 26, tab headers 30, all at 1080p.
+`CardFontSize` follows the cell height. Never use the title font for sentences; it is a display face.
+
+The **planeswalker** and **chaos** symbols are vector `StreamGeometry` resources (`PlaneswalkerSymbol`,
+`ChaosSymbol`) drawn with `Path.symbol`. They are filled with the button's foreground, sized by `Size.Symbol`
+(30 at 1080p, scaled), and dimmed to `Opacity.DisabledSymbol` on a disabled button. Being vectors, they stay
+sharp at any size and don't depend on the fonts. See [`Assets/Fonts/README.md`](../src/EternitiesMap.App/Assets/Fonts/README.md)
+for the font licence and the symbols' origin (Wizards of the Coast Fan Content Policy).
+
+## 6. Scaling rules
+
+Avalonia measures in device-independent pixels (1 dip = 1 px at 100 %), so OS scaling (125 %, 150 %, 200 %) is
+already applied. On top of that the board scales to the *window*:
+
+- **UI sizes** (fonts, `TouchTarget` 48, `Size.Symbol`, glow blur and spread, `Radius.Card`, `Space.Outer`) are
+  multiplied by `windowHeight / 1080`. `BoardView.ApplyScale` rebuilds them whenever the layout changes.
+- **Cells:** the cell width is w = min(W, r·H) / (7 + 6k), with r = 88/63 (card aspect) and k = 0.04 (gap).
+  W × H is the board area inside the outer margin and panels. This is the largest grid that fits, and it is
+  centred (proof in `BoardLayout.cs`).
+- **Orientation:** if the window is taller than it is wide, the side panels move to a bottom bar.
+- **Glows and shadows** can't be bound to a multiplier. They are built from the `Glow.*` and `Shadow.*` tokens in
+  code, never from literals.
+
+## 7. Components
+
+| Class / control | What it is |
+|---|---|
+| `Border.panel` (+ `.strong`) | glass panel with a gold edge, `Radius.Panel` and `Shadow.Panel`; strong is for dialogs and overlays |
+| `Border.glasscard` | lighter glass tile (start-menu packs) |
+| `Border.toast` (+ `.warning`) | toast: glass with a 4 px gold (or amber) left bar |
+| `Border.logentry` (+ `.warning`) | log drawer line with the same bar |
+| `Border.pill` (+ `.badge`) | rounded counter value; badge = gold on dark over a card |
+| `Border.banner`, `Border.tag` | start-menu warning banner, "overridden" tag |
+| `Button` | navy gradient, gold edge; hover lighter with a bright edge; pressed inverted gradient; disabled flat, hollow, no edge |
+| `Button.accent` | the gold New Game button: one per screen at most |
+| `Button.card` | a card in the overlay: no chrome, drop shadow and gold halo |
+| `CardView` | board cell: `Frame` (shadow and glow, unclipped) wrapping `Glow` (clips to the rounded corners); classes `filled`, `active`, `target`, `hellride`, `dimmed` |
+| `TextBlock.title` / `.gold` / `.secondary` | title font in gold / gold ink / secondary text |
+| `Path.symbol` | a planeswalker or chaos symbol on a button |
+| `ErrorCardView` | an error card drawn by the app (`Presentation/ErrorCards`, `Assets/error-cards.json`): crimson `Error.*` frame and glow, name plate, art box, type line with the error's meaning, rules text with `{chaos}`/`{planeswalk}`/`{N}` symbols; shown over the window by `MainWindow`'s `ErrorLayer` |
+| `VoidBackdrop` | the starfield backdrop: first child of the board and start menu, not hit-testable |
+
+### Board, choosing where to planeswalk
+![Choosing a walk target](design/board-choosing.jpg)
+
+### Portrait (1080×1920): panels move to the bottom bar
+![Portrait](design/board-portrait.jpg)
+
+### Modal message, with focus glow on OK
+![Modal](design/board-modal.jpg)
+
+### Start menu
+![Start menu, card sets](design/start-menu-card-sets.jpg)
+
+## 8. Avalonia notes (why the XAML looks the way it does)
+
+1. A `UserControl` clips by default. A control whose glow must spill out needs `ClipToBounds="False"`.
+2. A `Border` draws no `BoxShadow` without a background or pen, so give it `Background="Transparent"`.
+3. A `Border` with `ClipToBounds` clips its own shadow. Hence the two borders in `CardView` (shadow outside, clip inside).
+4. `Button` has no `BoxShadow`. Style `/template/ ContentPresenter#PART_ContentPresenter` instead.
+5. There is no backdrop blur for in-window panels, so the glass is translucency only.
+6. Later siblings paint over earlier ones. Cells are inserted first so panels, overlay, toasts and modal draw above them.
+
+## 9. Checklist for a UI change
+
+- [ ] No new hex, radius or shadow literal outside `Theme.axaml`. Add a token instead. `grep -rn '#[0-9A-Fa-f]\{6\}' src/EternitiesMap.App --include=*.axaml` should list only `Styles/Theme.axaml` and the palette line in `App.axaml`.
+- [ ] New text colour or surface checked with `tools/contrast.py` (≥ 7:1 for body text).
+- [ ] Looks right at 1280×720, 1920×1080, 3840×2160 and portrait 1080×1920. The screenshot tests in
+      `tests/EternitiesMap.App.Tests` produce these; CI uploads them as the `screenshots` artifact.
+- [ ] Glow colours keep their one meaning (section 2).
+- [ ] Nothing touches the window edge; layering is as in section 3.

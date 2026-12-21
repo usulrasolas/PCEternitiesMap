@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Contrast check
+        run: python3 tools/contrast.py
+
+      - name: Test
+        run: dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Network"
+
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: artifacts/screenshots/
+          if-no-files-found: ignore
+
+  publish:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-x64, osx-arm64, osx-x64, linux-x64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: dotnet publish src/EternitiesMap.Desktop -c Release -p:PublishProfile=${{ matrix.rid }}
+
+      - name: Zip
+        run: |
+          cd src/EternitiesMap.Desktop/bin/publish/${{ matrix.rid }}
+          zip -r "$GITHUB_WORKSPACE/EternitiesMap-${{ matrix.rid }}.zip" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EternitiesMap-${{ matrix.rid }}
+          path: EternitiesMap-${{ matrix.rid }}.zip
+          retention-days: 14

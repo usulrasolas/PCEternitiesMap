@@ -1,0 +1,101 @@
+{
+  "_comment": "Error cards designed by usulrasolas (github.com/usulrasolas/PCEternitiesErrorCards, GPL-3.0). Text from errorset.mse-set, copy-edited (see docs/error-cards.md); artwork not bundled yet (licences unverified). Symbols in text: {chaos}, {planeswalk}, {N} (generic mana).",
+  "cards": [
+    {
+      "id": "unknown-plane",
+      "meaning": "Unknown plane",
+      "name": "An Unknown Place",
+      "typeLine": "Plane — Error",
+      "text": "When you planeswalk to An Unknown Place or at the beginning of your upkeep, roll the planar die once for free. Other planar die rolls cost nothing this turn. This is a minor error. Please make a note of it in case you encounter more errors.",
+      "flavor": null
+    },
+    {
+      "id": "invalid-plane",
+      "meaning": "Invalid plane",
+      "name": "Betwixt The Aether Itself",
+      "typeLine": "Plane — Error",
+      "text": "Any planar die result other than {chaos} makes you planeswalk away from this plane. Please note what you were doing before this error occurred; it may help if you encounter more errors. Please consider reporting this to the developers.",
+      "flavor": null
+    },
+    {
+      "id": "critical-planar",
+      "meaning": "Critical planar error",
+      "name": "The Place That Should Have Never Been",
+      "typeLine": "Legendary Plane — Error",
+      "text": "The existence of this plane proves the multiverse is broken. Please report this to the developers and end this game of Blind Eternities Map.",
+      "flavor": null
+    },
+    {
+      "id": "unknown-phenomenon",
+      "meaning": "Unknown phenomenon",
+      "name": "Somewhere, Something Happened",
+      "typeLine": "Phenomenon — Error",
+      "text": "We’re not sure what just happened, but it was phenomenal. All players investigate (Create a colorless Clue artifact token with “{2}, Sacrifice this artifact: Draw a card.”)",
+      "flavor": "“Sometimes you can’t be sure what happened, only that it did. But once you figure out what happened, you can’t prove it ever happened at all. This contradiction seems fundamental to every traveler’s path through the multiverse.”"
+    },
+    {
+      "id": "invalid-phenomenon",
+      "meaning": "Invalid phenomenon",
+      "name": "A Tree Falls, and Leaves No Trace",
+      "typeLine": "Phenomenon — Error",
+      "text": "An invalid or disabled phenomenon was invoked. This hasn’t broken the multiverse, but it may be having issues. Make a note of this error in case more follow.",
+      "flavor": "When the fog cleared, we knew there was one less tree than before. Not a sign of disturbance marked where it once stood: not a leaf left behind, nor a blade of grass out of place."
+    },
+    {
+      "id": "minor-logic",
+      "meaning": "Minor logic error",
+      "name": "Minor Universal Correction",
+      "typeLine": "Basic Emblem — Error",
+      "text": "A minor error has occurred and been corrected. If more errors occur, please report this one and the ones that follow to the developers. Repeated errors might mean it isn’t as fixed as we think.",
+      "flavor": null
+    },
+    {
+      "id": "major-logic",
+      "meaning": "Major logic error",
+      "name": "Multiverse Degradation Detected",
+      "typeLine": "Basic Emblem — Error",
+      "text": "A major error has occurred that may affect this game. Anything you can tell us about what happened before and after it, and about any other errors you saw, will help us fix it. Please consider reporting this!",
+      "flavor": null
+    },
+    {
+      "id": "critical-logic",
+      "meaning": "Critical logic error",
+      "name": "The End of Everything",
+      "typeLine": "Legendary Emblem — Error",
+      "text": "We’ve encountered an unhandled exception. This will likely break the game. Please consider reporting what you were doing before this error and any other errors you encountered. Please end your game and fully restart the program.",
+      "flavor": null
+    },
+    {
+      "id": "unhandled-exception",
+      "meaning": "Unhandled exception",
+      "name": "Something Has Gone Wrong",
+      "typeLine": "Legendary Emblem — Error",
+      "text": "We’re not sure what happened, but things appear broken. You probably shouldn’t continue this game. Instead, note what you were doing and the state of the game, and send it to the developers so they can investigate this unhandled exception.",
+      "flavor": null
+    },
+    {
+      "id": "expected-exception",
+      "meaning": "Expected exception",
+      "name": "Hang On, This Could Get Rough",
+      "typeLine": "Basic Emblem — Error",
+      "text": "There’s some regular, unplanned turbulence in the multiverse. This shouldn’t affect play or cause more errors. Too much...",
+      "flavor": null
+    },
+    {
+      "id": "no-planes",
+      "meaning": "Started game with no planes",
+      "name": "An Empty World",
+      "typeLine": "World Emblem — Error",
+      "text": "A multiverse with no planes isn’t a real multiverse at all. Please start a new game of Blind Eternities Map with at least one card set enabled. Or play in this void, if you really want to.",
+      "flavor": null
+    },
+    {
+      "id": "critical-phenomenon",
+      "meaning": "Critical phenomenon error",
+      "name": "A ‘Minor’ Hole in Space-Time",
+      "typeLine": "World Phenomenon — Error",
+      "text": "A phenomenon has just damaged the multiverse. Please note what you were doing right before this happened and any other errors you’ve encountered, and report them to the developers. You should also restart Blind Eternities Map to avoid more unpredictable errors.",
+      "flavor": "“What do you mean the energy levels fell below vacuum sta-”"
+    }
+  ]
+}

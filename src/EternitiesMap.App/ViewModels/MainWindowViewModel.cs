@@ -1,0 +1,169 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using EternitiesMap.App.Presentation;
+using EternitiesMap.App.Services;
+using EternitiesMap.Core;
+using EternitiesMap.Core.Events;
+using EternitiesMap.Packs;
+using EternitiesMap.Packs.Images;
+
+namespace EternitiesMap.App.ViewModels;
+
+/// <summary>Switches between the start menu and the board; owns the image cache and the board's background image download.</summary>
+public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
+{
+    private readonly IClock _clock;
+    private readonly ILinkOpener _links;
+    private readonly Func<PackCatalog, bool, IImageSource> _imagesFor;
+    private readonly ScryfallDownloader? _downloader;
+    private readonly IUiDispatcher? _dispatcher;
+
+    private PackCatalog? _imagesCatalog;
+    private bool _imagesUseScryfall;
+    private IImageSource? _images;
+    private CancellationTokenSource? _download;
+    private StartMenuViewModel? _menu;
+
+    /// <param name="imagesFor">
+    /// Creates the image source for a catalog and the "use Scryfall images" setting. One is kept and reused for every game with
+    /// the same catalog instance and setting; when either changes the old one is replaced, and disposed (with
+    /// <see cref="Dispose"/> on close) when it is <see cref="IDisposable"/>.
+    /// </param>
+    /// <param name="downloader">Fetches the deck's missing Scryfall images in the background at game start (setting on); null: never.</param>
+    /// <param name="dispatcher">Brings the downloader's "image stored" notifications onto the UI thread; required with a downloader.</param>
+    public MainWindowViewModel(IClock clock, ILinkOpener links, Func<PackCatalog, bool, IImageSource> imagesFor,
+        ScryfallDownloader? downloader = null, IUiDispatcher? dispatcher = null)
+    {
+        if (downloader is not null && dispatcher is null)
+            throw new ArgumentNullException(nameof(dispatcher), "A downloader needs a dispatcher");
+        _clock = clock;
+        _links = links;
+        _imagesFor = imagesFor;
+        _downloader = downloader;
+        _dispatcher = dispatcher;
+        if (_downloader is not null) _downloader.ImageStored += OnImageStored;
+    }
+
+    /// <summary>The download started with the current game; null when none was started.</summary>
+    internal Task<DownloadSummary>? BackgroundDownload { get; private set; }
+
+    /// <summary>The screen currently shown (start menu or board).</summary>
+    [ObservableProperty]
+    private ViewModelBase _current = new PlaceholderViewModel("Eternities Map");
+
+    /// <summary>Stops the background download and releases the board and the image cache (call when the main window closes).</summary>
+    public void Dispose()
+    {
+        if (_downloader is not null) _downloader.ImageStored -= OnImageStored;
+        CancelDownload();
+        (Current as BoardViewModel)?.Dispose();
+        ReleaseImages();
+    }
+
+    /// <summary>Shows the start menu; the same instance is shown again when the players leave a game.</summary>
+    public void ShowMenu(StartMenuViewModel menu)
+    {
+        _menu = menu;
+        menu.ShowError = (card, details) => ShowNotice(card, details);
+        Current = menu;
+    }
+
+    /// <summary>The error card shown over everything; null when there is none.</summary>
+    [ObservableProperty]
+    private ErrorNoticeViewModel? _notice;
+
+    /// <summary>Shows an error card (replacing any shown); "OK" closes it, "Quit" (when given) runs <paramref name="quit"/>.</summary>
+    public void ShowNotice(ErrorCard card, string? details, string? logPath = null, Action? quit = null) =>
+        Notice = new ErrorNoticeViewModel(card, details, logPath, () => Notice = null, quit,
+            path => _links.OpenFolderAsync(path),
+            CopyText is { } copy ? async text => { await copy(text); return true; } : null,
+            uri => _links.OpenAsync(uri));
+
+    /// <summary>Puts text on the clipboard (set by the app once the window exists); null: "Copy report" is unavailable.</summary>
+    public Func<string, Task>? CopyText { get; set; }
+
+    private AppServices? _services;
+
+    /// <summary>
+    /// The app's state for a crash report: the screen, the saved settings, the enabled card sets and, during a game, the
+    /// game itself and its recent messages. Never mentions anything outside the app.
+    /// </summary>
+    public string DescribeState()
+    {
+        var services = _services ?? _menu?.Services;
+        var lines = new List<string> { $"Screen: {(Current is BoardViewModel ? "board" : Current is StartMenuViewModel ? "start menu" : "other")}" };
+        if (services is not null)
+        {
+            lines.Add("Enabled card sets: " + string.Join(", ", services.Catalog.Packs
+                .Where(p => services.Resolve().IsPackEnabled(p.Pack.Manifest.Id))
+                .Select(p => p.Pack.Manifest.Id + (p.OverridesBuiltIn ? " (user override)" : ""))));
+            if (services.Catalog.Failures.Count > 0)
+                lines.Add("Card sets that failed to load: " + string.Join("; ", services.Catalog.Failures.Select(f => $"{f.Folder}: {f.Error}")));
+            lines.Add("Settings: " + System.Text.Json.JsonSerializer.Serialize(services.Settings));
+        }
+        if (Current is BoardViewModel board) lines.Add(board.Describe());
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>
+    /// Switches to the board for a started game; <paramref name="startEvents"/> are shown as its first toasts.
+    /// With Scryfall images on, the deck's missing images are then fetched in the background — the board never waits for them.
+    /// </summary>
+    public void ShowGame(Game game, AppServices services, IReadOnlyList<GameEvent> startEvents)
+    {
+        _services = services;
+        var useScryfall = services.Settings.UseScryfallImages;
+        CancelDownload();
+        (Current as BoardViewModel)?.Dispose();
+        Current = new BoardViewModel(game, ImagesFor(services.Catalog, useScryfall), _clock, _links, BackToMenu, startEvents);
+        if (useScryfall && _downloader is not null)
+            StartDownload(_downloader, DeckAssembler.EnabledCards(services.Catalog, services.Resolve()));
+    }
+
+    private void StartDownload(ScryfallDownloader downloader, IReadOnlyList<Core.Cards.CardDef> cards)
+    {
+        var cts = _download = new CancellationTokenSource();
+        // Task.Run: even the first (synchronous) part of a request must not hold up showing the board.
+        BackgroundDownload = Task.Run(() => downloader.DownloadMissingAsync(cards, null, cts.Token));
+    }
+
+    private void CancelDownload()
+    {
+        // Not disposed: the running download may still be reading the token; the source holds no timer.
+        _download?.Cancel();
+        _download = null;
+    }
+
+    /// <summary>On the downloading thread: the cache is touched on the UI thread only.</summary>
+    private void OnImageStored(string scryfallId) => _dispatcher!.Post(() => _images?.Invalidate(scryfallId));
+
+    private IImageSource ImagesFor(PackCatalog catalog, bool useScryfall)
+    {
+        if (_images is not null && ReferenceEquals(catalog, _imagesCatalog) && useScryfall == _imagesUseScryfall) return _images;
+        ReleaseImages(); // the previous game's board is replaced right after this, so its images can go
+        _imagesCatalog = catalog;
+        _imagesUseScryfall = useScryfall;
+        return _images = _imagesFor(catalog, useScryfall);
+    }
+
+    private void ReleaseImages()
+    {
+        (_images as IDisposable)?.Dispose();
+        _images = null;
+        _imagesCatalog = null;
+    }
+
+    private void BackToMenu()
+    {
+        if (_menu is null) return;
+        CancelDownload();
+        (Current as BoardViewModel)?.Dispose();
+        _menu.ReturnedFromGame();
+        Current = _menu;
+    }
+}
+
+/// <summary>Shown before the start menu is ready.</summary>
+public sealed class PlaceholderViewModel(string text) : ViewModelBase
+{
+    public string Text { get; } = text;
+}

@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:p="using:EternitiesMap.App.Presentation"
+             x:Class="EternitiesMap.App.Views.LogDrawer"
+             x:DataType="vm:BoardViewModel"
+             HorizontalAlignment="Right" Width="{DynamicResource DrawerWidth}">
+  <!-- Every message of this game, newest first: the toasts' glass and gold bar, amber for warnings. -->
+  <Border Classes="panel" Padding="{DynamicResource Pad.Drawer}">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+        <Button Name="CloseLogButton" DockPanel.Dock="Right" Content="Close" Command="{Binding ToggleLogCommand}" />
+        <TextBlock Text="Log" Classes="title" FontSize="{DynamicResource StatusFontSize}" VerticalAlignment="Center" />
+      </DockPanel>
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Toasts.Log}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="p:PlayerMessage">
+              <Border Classes="logentry" Classes.warning="{Binding IsWarning}">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

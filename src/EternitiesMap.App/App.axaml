@@ -1,0 +1,14 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EternitiesMap.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <!-- Gold accent (checkboxes, sliders, progress, focus) on navy regions: the base of Theme.axaml's Gold.* / Glass.* tokens. -->
+        <ColorPaletteResources x:Key="Dark" Accent="#C9A45C" RegionColor="#10142C" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://EternitiesMap.App/Styles/Theme.axaml" />
+  </Application.Styles>
+</Application>

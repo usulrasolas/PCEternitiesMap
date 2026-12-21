@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EternitiesMap.PackConverter</RootNamespace>
+    <AssemblyName>PackConverter</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EternitiesMap.Packs\EternitiesMap.Packs.csproj" />
+    <ProjectReference Include="..\..\src\EternitiesMap.Core\EternitiesMap.Core.csproj" />
+  </ItemGroup>
+
+</Project>

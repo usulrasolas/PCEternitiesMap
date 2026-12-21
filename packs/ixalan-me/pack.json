@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "id": "ixalan-me",
+  "name": "Multiverse Expansion: Ixalan",
+  "description": "Multiverse Expansion fan set",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "the-great-river",
+      "name": "The Great River",
+      "kind": "plane",
+      "image": "images/the-great-river.jpg"
+    },
+    {
+      "id": "high-and-dry",
+      "name": "High and Dry",
+      "kind": "plane",
+      "image": "images/high-and-dry.jpg"
+    },
+    {
+      "id": "pachatupa",
+      "name": "Pachatupa",
+      "kind": "plane",
+      "image": "images/pachatupa.jpg"
+    },
+    {
+      "id": "queen-s-bay",
+      "name": "Queen's Bay",
+      "kind": "plane",
+      "image": "images/queen-s-bay.jpg"
+    }
+  ]
+}

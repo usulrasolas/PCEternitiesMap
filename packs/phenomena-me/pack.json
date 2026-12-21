@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "id": "phenomena-me",
+  "name": "Multiverse Expansion: Phenomena",
+  "description": "Multiverse Expansion fan set (phenomena only)",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "accelerated-potentiality",
+      "name": "Accelerated Potentiality",
+      "kind": "phenomenon",
+      "image": "images/accelerated-potentiality.jpg"
+    },
+    {
+      "id": "fracturing-echo",
+      "name": "Fracturing Echo",
+      "kind": "phenomenon",
+      "image": "images/fracturing-echo.jpg"
+    },
+    {
+      "id": "maelstrom-perfusion",
+      "name": "Maelstrom Perfusion",
+      "kind": "phenomenon",
+      "image": "images/maelstrom-perfusion.jpg"
+    },
+    {
+      "id": "temporal-interruption",
+      "name": "Temporal Interruption",
+      "kind": "phenomenon",
+      "image": "images/temporal-interruption.jpg"
+    }
+  ]
+}

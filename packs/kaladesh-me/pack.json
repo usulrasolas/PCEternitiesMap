@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "id": "kaladesh-me",
+  "name": "Multiverse Expansion: Kaladesh",
+  "description": "Multiverse Expansion fan set",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "bunarat",
+      "name": "Bunarat",
+      "kind": "plane",
+      "image": "images/bunarat.jpg"
+    },
+    {
+      "id": "ghirapur",
+      "name": "Ghirapur",
+      "kind": "plane",
+      "image": "images/ghirapur.jpg"
+    },
+    {
+      "id": "lathnu",
+      "name": "Lathnu",
+      "kind": "plane",
+      "image": "images/lathnu.jpg"
+    },
+    {
+      "id": "peema",
+      "name": "Peema",
+      "kind": "plane",
+      "image": "images/peema.jpg"
+    },
+    {
+      "id": "vahd",
+      "name": "Vahd",
+      "kind": "plane",
+      "image": "images/vahd.jpg"
+    }
+  ]
+}

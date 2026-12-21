@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "id": "extras-me",
+  "name": "Multiverse Expansion: Extra Planes",
+  "description": "Multiverse Expansion fan set",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "bala-ged",
+      "name": "Bala Ged",
+      "kind": "plane",
+      "image": "images/bala-ged.jpeg"
+    },
+    {
+      "id": "kapsho-seas",
+      "name": "Kapsho Seas",
+      "kind": "plane",
+      "image": "images/kapsho-seas.jpeg"
+    },
+    {
+      "id": "lesh",
+      "name": "Lesh",
+      "kind": "plane",
+      "image": "images/lesh.jpeg"
+    },
+    {
+      "id": "orazca",
+      "name": "Orazca",
+      "kind": "plane",
+      "image": "images/orazca.jpeg"
+    },
+    {
+      "id": "the-silver-moon",
+      "name": "The Silver Moon",
+      "kind": "plane",
+      "image": "images/the-silver-moon.jpeg"
+    },
+    {
+      "id": "skep",
+      "name": "Skep",
+      "kind": "plane",
+      "image": "images/skep.jpeg"
+    },
+    {
+      "id": "towabara",
+      "name": "Towabara",
+      "kind": "plane",
+      "image": "images/towabara.jpeg"
+    }
+  ]
+}

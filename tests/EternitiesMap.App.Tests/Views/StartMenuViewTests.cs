@@ -1,0 +1,223 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using EternitiesMap.App.Presentation;
+using EternitiesMap.App.Tests.TestSupport;
+using EternitiesMap.App.Tests.ViewModels;
+using EternitiesMap.App.ViewModels;
+using EternitiesMap.App.Views;
+
+namespace EternitiesMap.App.Tests.Views;
+
+public sealed class StartMenuViewTests : IDisposable
+{
+    private readonly StartMenuFixture _f = new();
+
+    public void Dispose() => _f.Dispose();
+
+    private (Window Window, StartMenuView View) Show(StartMenuViewModel vm)
+    {
+        var view = new StartMenuView { DataContext = vm };
+        var window = new Window { Width = 1280, Height = 800, Content = view };
+        window.Show();
+        return (window, view);
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_HasSixTabs()
+    {
+        var (_, view) = Show(_f.Menu());
+        var tabs = view.GetLogicalDescendants().OfType<TabControl>().Single();
+        var headers = tabs.Items.Cast<TabItem>().Select(t => t.Header as string ?? "").ToArray();
+        Assert.Equal(["Game modes", "Settings", "Phenomena", "Card sets", "Players", "Credits"], headers);
+        Assert.Equal(StartMenuViewModel.TabNames, headers);
+        Assert.Contains(view.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "New Game");
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_SharesTheBoardBackdrop()
+    {
+        var (_, view) = Show(_f.Menu());
+        var backdrop = Assert.Single(view.GetVisualDescendants().OfType<EternitiesMap.App.Controls.VoidBackdrop>());
+        Assert.True(backdrop.IsVisible && !backdrop.IsHitTestVisible);
+        var root = (Panel)backdrop.Parent!;
+        Assert.Equal(0, root.Children.IndexOf(backdrop)); // painted first: behind all content
+        Assert.Equal(view.Bounds.Size, backdrop.Bounds.Size); // fills the view
+        Assert.Contains(view.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("panel")); // the tabs sit on glass
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_Buttons_ReadableAndCentred()
+    {
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        Button Labelled(string label) => view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label);
+        foreach (var label in new[] { "Open mods folder", "Reload card sets", "Download images now", "New Game" })
+        {
+            var button = Labelled(label);
+            Assert.True(button.FontSize >= 16, $"{label}: font {button.FontSize}");
+            Assert.True(button.Bounds.Height >= 44, $"{label}: height {button.Bounds.Height}");
+            Assert.True(button.Padding.Left >= 16 && button.Padding.Top >= 8, $"{label}: padding {button.Padding}");
+            var text = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == label);
+            // Where the line is drawn (a stretched TextBlock draws its text at its top).
+            var textCentre = text.TranslatePoint(new Point(0, text.Padding.Top + text.TextLayout.Height / 2), button)!.Value.Y;
+            Assert.True(Math.Abs(textCentre - button.Bounds.Height / 2) <= 2, $"{label}: text centre {textCentre} in {button.Bounds.Height}");
+        }
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_ShowsFailuresAndWarnings()
+    {
+        _f.WritePack(_f.BuiltIn, "two", StartMenuFixture.Pack("two"));
+        _f.WritePack(_f.User, "two", StartMenuFixture.Pack("two", defaultEnabled: false,
+            cards: """{ "id": "a", "name": "A", "kind": "bogus", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }, { "id": "b", "name": "B", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000002" }"""));
+        _f.WritePack(_f.User, "broken", "{ not json");
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        var tabs = view.GetLogicalDescendants().OfType<TabControl>().Single();
+        tabs.SelectedIndex = 3;
+        window.UpdateLayout();
+
+        foreach (var expander in view.GetVisualDescendants().OfType<Expander>()) expander.IsExpanded = true;
+        window.UpdateLayout();
+
+        var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible)
+            .Select(t => t.Text ?? "").ToList();
+        Assert.Contains(texts, t => t.StartsWith("broken: ", StringComparison.Ordinal));
+        Assert.Contains(texts, t => t.StartsWith("two/a: ", StringComparison.Ordinal));
+        Assert.Contains("Overridden by your mods folder", texts);
+        Assert.Contains("Turn on to use your version", texts);
+        Assert.Contains(view.GetVisualDescendants().OfType<CheckBox>(),
+            c => c.Content as string == "Pack two" && c.IsChecked == false);
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_ScryfallControls()
+    {
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        var option = view.GetVisualDescendants().OfType<CheckBox>().Single(c =>
+            c.Content as string == "Use Scryfall images when available (downloads high-resolution images; needs internet once)");
+        option.IsChecked = true;
+        Assert.True(vm.UseScryfallImages);
+        Assert.False(view.GetVisualDescendants().OfType<ProgressBar>().Single().IsEffectivelyVisible); // no download yet
+
+        vm.HasDownloadProgress = true;
+        (vm.DownloadDone, vm.DownloadTotal, vm.DownloadFailed) = (3, 8, 1);
+        vm.DownloadMessage = "Scryfall couldn't be reached — using bundled images";
+        window.UpdateLayout();
+
+        var bar = view.GetVisualDescendants().OfType<ProgressBar>().Single();
+        Assert.True(bar.IsEffectivelyVisible);
+        Assert.Equal(3, bar.Value);
+        Assert.Equal(8, bar.Maximum);
+        var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+        Assert.Contains("3 / 8 · 1 failed", texts);
+        Assert.Contains("Scryfall couldn't be reached — using bundled images", texts);
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ShowsStartMenu_ThenBoardAfterNewGame()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var services = _f.Services();
+        main.ShowMenu(new StartMenuViewModel(services, _f.Links, main.ShowGame, _f.User, new FixedRandom(0)));
+        var window = new MainWindow { DataContext = main };
+        window.Show();
+        Assert.Single(window.GetVisualDescendants().OfType<StartMenuView>());
+
+        ((StartMenuViewModel)main.Current).NewGameCommand.Execute(null);
+        window.UpdateLayout();
+
+        Assert.IsType<BoardViewModel>(main.Current);
+        Assert.Empty(window.GetVisualDescendants().OfType<StartMenuView>());
+        Assert.Single(window.GetVisualDescendants().OfType<BoardView>());
+        Assert.Equal((640, 480), (window.MinWidth, window.MinHeight));
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_PhenomenaSliders_BindToChances()
+    {
+        var vm = _f.Menu();
+        vm.PhenomenonMode = Core.PhenomenonMode.Classic;
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 2;
+        window.UpdateLayout();
+        var sliders = view.GetVisualDescendants().OfType<Slider>().ToList();
+        Assert.Equal(2, sliders.Count);
+        sliders[0].Value = 35;
+        sliders[1].Value = 70;
+        Assert.Equal(35, vm.WalkChance);
+        Assert.Equal(70, vm.HellrideChance);
+
+        vm.PhenomenonMode = Core.PhenomenonMode.Off;
+        window.UpdateLayout();
+        Assert.All(sliders, s => Assert.False(s.IsEffectivelyVisible));
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ErrorCard_CoversTheMenu_OkCloses()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        main.ShowMenu(_f.Menu());
+        var window = new MainWindow { DataContext = main, Width = 1280, Height = 800 };
+        window.Show();
+        main.ShowNotice(EternitiesMap.App.Presentation.ErrorCards.Get("no-planes"), "No cards are enabled");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var layer = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ErrorLayer");
+        Assert.True(layer.IsEffectivelyVisible);
+        Assert.Equal(new Rect(window.ClientSize), layer.Bounds); // covers the whole window: the menu can't be clicked
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "ErrorName" && t.Text == "An Empty World");
+        Assert.Contains(window.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.Text == "No cards are enabled");
+        var quit = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ErrorQuitButton");
+        Assert.False(quit.IsVisible);
+        var ok = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ErrorOkButton");
+        Assert.True(ok.IsFocused); // focus moves to the error card, not left on the menu behind it
+        var content = window.GetVisualDescendants().OfType<ContentControl>().First(c => ReferenceEquals(c.Content, main.Current));
+        Assert.False(content.IsEnabled); // Tab/keyboard cannot reach the menu behind the card
+
+        ok.Command!.Execute(null);
+        window.UpdateLayout();
+        Assert.Null(main.Notice);
+        Assert.False(layer.IsVisible);
+        Assert.True(content.IsEnabled);
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_BoardErrorCard_BlocksBoardShortcuts()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var menu = new StartMenuViewModel(_f.Services(), _f.Links, main.ShowGame, _f.User, new FixedRandom(0));
+        main.ShowMenu(menu);
+        var window = new MainWindow { DataContext = main, Width = 1280, Height = 800 };
+        window.Show();
+        menu.NewGameCommand.Execute(null);
+        window.UpdateLayout();
+        var board = Assert.IsType<BoardViewModel>(main.Current);
+        main.ShowNotice(ErrorCards.Get(ErrorCards.Unhandled), "boom");
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        window.KeyPress(Key.C, RawInputModifiers.None, PhysicalKey.None, null);
+        window.KeyRelease(Key.C, RawInputModifiers.None, PhysicalKey.None, null);
+        window.UpdateLayout();
+
+        Assert.Null(board.Overlay); // C did not roll chaos / zoom behind the error card
+        Assert.NotNull(main.Notice);
+    }
+}

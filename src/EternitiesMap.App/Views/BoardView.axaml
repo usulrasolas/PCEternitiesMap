@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:views="using:EternitiesMap.App.Views"
+             xmlns:controls="using:EternitiesMap.App.Controls"
+             xmlns:cards="using:EternitiesMap.Core.Cards"
+             x:Class="EternitiesMap.App.Views.BoardView"
+             x:DataType="vm:BoardViewModel">
+  <!--
+    Main action buttons (panels, tracker) are Focusable=False: a mouse click must not leave the focus there, or Space
+    (Planeswalk) would press them again. Overlay and modal buttons stay focusable so Space/Enter press the focused one.
+    Spec §12. DiamondPanel places every region from one BoardLayout.Compute call (inside the outer margin); BoardView
+    adds the 25 cells (code-behind) underneath the layers below. Z-order: backdrop, board and panels, log drawer,
+    toasts (all in the DiamondPanel), then the overlay and the modal over the whole window (scrim included).
+  -->
+  <Panel>
+  <controls:VoidBackdrop />
+  <controls:DiamondPanel Name="Diamond" Inset="{DynamicResource Space.Outer}">
+    <Border controls:DiamondPanel.Region="TopBars" Classes="panel" Margin="{DynamicResource Gap.TopBars}">
+      <Grid RowDefinitions="Auto,*">
+        <Panel Grid.Row="0" IsVisible="{Binding Tracker, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <views:TrackerStrip DataContext="{Binding Tracker}" />
+        </Panel>
+        <DockPanel Grid.Row="1" Margin="{DynamicResource Pad.Bar}">
+          <Button Name="StatusCancelButton" DockPanel.Dock="Right" Content="Cancel" Focusable="False" Command="{Binding PlaneswalkCommand}"
+                  IsVisible="{Binding IsChoosingWalkTarget}" VerticalAlignment="Center" />
+          <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="{DynamicResource StatusFontSize}"
+                     VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+      </Grid>
+    </Border>
+
+    <Border controls:DiamondPanel.Region="LeftPanel" Classes="panel" Padding="{DynamicResource Pad.Panel}" Margin="{DynamicResource Gap.LeftPanel}"
+            IsVisible="{Binding PersistentPhenomena.Count, Converter={x:Static controls:Converters.IsPositive}}">
+      <ScrollViewer>
+        <StackPanel Spacing="{DynamicResource Space.S}">
+          <TextBlock Text="Persistent phenomena" Classes="title" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding PersistentPhenomena}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="cards:CardDef">
+                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="{DynamicResource Margin.Items}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <Border controls:DiamondPanel.Region="RightPanel" Classes="panel" Padding="{DynamicResource Pad.PanelTight}" Margin="{DynamicResource Gap.RightPanel}">
+      <ScrollViewer>
+        <WrapPanel Classes="side">
+          <Border Classes="explain">
+            <Button Name="PlaneswalkButton" Content="{Binding PlaneswalkLabel}" Focusable="False" Command="{Binding PlaneswalkCommand}"
+                    ToolTip.Tip="{Binding PlaneswalkDisabledReason}" ToolTip.ShowOnDisabled="True">
+              <!-- Content stays the label string; the template adds the planeswalker symbol (not on "Cancel"). -->
+              <Button.ContentTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
+                    <Path Name="PlaneswalkSymbolPath" Classes="symbol" Data="{DynamicResource PlaneswalkerSymbol}"
+                          IsVisible="{Binding, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=Cancel}" />
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </Button.ContentTemplate>
+            </Button>
+          </Border>
+          <Border Classes="explain">
+            <Button Name="ChaosButton" Content="Chaos" Focusable="False" Command="{Binding ChaosCommand}"
+                    ToolTip.Tip="{Binding ChaosDisabledReason}" ToolTip.ShowOnDisabled="True">
+              <Button.ContentTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
+                    <Path Name="ChaosSymbolPath" Classes="symbol" Data="{DynamicResource ChaosSymbol}" />
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </Button.ContentTemplate>
+            </Button>
+          </Border>
+          <Border Classes="explain">
+            <Button Name="UndoButton" Content="Undo" Focusable="False" Command="{Binding UndoCommand}"
+                    ToolTip.Tip="{Binding UndoDisabledReason}" ToolTip.ShowOnDisabled="True" />
+          </Border>
+          <Button Name="LogButton" Content="Log" Focusable="False" Command="{Binding ToggleLogCommand}" />
+          <Button Name="MenuButton" Content="Menu" Focusable="False" Command="{Binding MenuCommand}" />
+          <Border Classes="pill" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Cards left in the planar deck">
+            <TextBlock Name="CardsLeftText" Text="{Binding CardsLeft}" TextWrapping="NoWrap" />
+          </Border>
+          <ItemsControl ItemsSource="{Binding ActiveCounters}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CounterPanelItem">
+                <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Margin.Counter}">
+                  <!-- The counter name lives in the header so the value row (− value +) always fits on one line. -->
+                  <TextBlock Name="CounterLabel" TextWrapping="Wrap">
+                    <Run Text="{Binding Name}" FontWeight="Bold" Foreground="{DynamicResource Gold.Text}" /><Run Text=" · " /><Run Text="{Binding CounterName}" />
+                  </TextBlock>
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Grid.Column="0" Classes="explain">
+                      <Button Content="−" Command="{Binding Minus}" Focusable="False"
+                              ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
+                    </Border>
+                    <Border Grid.Column="1" Classes="pill" HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <TextBlock Name="CounterValue" Text="{Binding Value}" TextWrapping="NoWrap" />
+                    </Border>
+                    <Border Grid.Column="2" Classes="explain">
+                      <Button Content="+" Command="{Binding Plus}" Focusable="False"
+                              ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
+                    </Border>
+                  </Grid>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </WrapPanel>
+      </ScrollViewer>
+    </Border>
+
+    <views:LogDrawer IsVisible="{Binding IsLogOpen}" Margin="{DynamicResource Margin.Outer}" />
+
+  </controls:DiamondPanel>
+
+    <views:OverlayView DataContext="{Binding Overlay}"
+                       IsVisible="{Binding $parent[views:BoardView].((vm:BoardViewModel)DataContext).Overlay, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <!-- Toasts sit above the overlay (an action there can raise one) and below the modal; ApplyScale fits this layer to the board area. -->
+    <Panel Name="ToastLayer" IsHitTestVisible="False">
+      <views:ToastHost DataContext="{Binding Toasts}" />
+    </Panel>
+
+    <Border Name="ModalLayer" Background="{DynamicResource Scrim}"
+            IsVisible="{Binding Modal, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Classes="panel strong" Padding="{DynamicResource Pad.Dialog}"
+              HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="{DynamicResource DrawerWidth}">
+        <StackPanel Spacing="{DynamicResource Space.XL}">
+          <TextBlock Name="ModalText" Classes="title" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}" />
+          <Button Name="ModalOkButton" Content="OK" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="120" />
+        </StackPanel>
+      </Border>
+    </Border>
+  </Panel>
+</UserControl>

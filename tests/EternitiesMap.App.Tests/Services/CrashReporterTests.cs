@@ -1,0 +1,109 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using EternitiesMap.App.Presentation;
+using EternitiesMap.App.Services;
+using EternitiesMap.App.Tests.TestSupport;
+using EternitiesMap.App.Tests.ViewModels;
+using EternitiesMap.App.ViewModels;
+
+namespace EternitiesMap.App.Tests.Services;
+
+public sealed class CrashReporterTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "emap-reporter-" + Guid.NewGuid().ToString("N"));
+    private readonly StartMenuFixture _f = new();
+
+    public void Dispose()
+    {
+        _f.Dispose();
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
+    }
+
+    private static Exception Thrown(string message = "boom")
+    {
+        try { throw new InvalidOperationException(message, new FormatException("inner cause")); }
+        catch (Exception ex) { return ex; }
+    }
+
+    [Fact]
+    public void Report_IncludesVersionContextAndInnerException()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Context = () => "Screen: board\nDeck: 12 cards" };
+        var text = File.ReadAllText(reporter.Report(Thrown(), fatal: false)!);
+        Assert.Contains("Version: 2.", text);
+        Assert.Contains("Deck: 12 cards", text);
+        Assert.Contains("inner cause", text);
+        Assert.Contains("FormatException", text);
+        Assert.Contains("review", text, StringComparison.OrdinalIgnoreCase); // privacy note before sending
+    }
+
+    [Fact]
+    public void Report_ContextThatThrows_StillWritesTheCrash()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Context = () => throw new NullReferenceException("ctx") };
+        var text = File.ReadAllText(reporter.Report(Thrown(), fatal: false)!);
+        Assert.Contains("boom", text);
+        Assert.Contains("state unavailable", text);
+    }
+
+    [Fact]
+    public void Fatal_SameExceptionTwice_WritesOneReport()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        var ex = Thrown();
+        reporter.Report(ex, fatal: true);   // Program.Main's catch
+        reporter.OnProcessCrash(ex);        // then the runtime's unhandled-exception event for the rethrow
+        Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
+    }
+
+    [Fact]
+    public void Log_KeepsOnlyTheNewestReports()
+    {
+        var log = new CrashLog(_dir);
+        for (var i = 0; i < CrashLog.KeepReports + 5; i++)
+        {
+            log.Write(Thrown("n" + i), fatal: false);
+            Thread.Sleep(2); // distinct millisecond stamps
+        }
+        var files = Directory.GetFiles(_dir, "crash-*.txt");
+        Assert.Equal(CrashLog.KeepReports, files.Length);
+        Assert.Contains(files, f => File.ReadAllText(f).Contains("n" + (CrashLog.KeepReports + 4)));
+    }
+
+    [AvaloniaFact]
+    public void UiThreadException_IsLogged_AndShownAsSomethingHasGoneWrong()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        main.ShowMenu(_f.Menu());
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Context = main.DescribeState };
+        var quits = 0;
+        using (reporter.WatchUiThread(main, () => quits++))
+        {
+            Dispatcher.UIThread.Post(() => throw new InvalidOperationException("ui boom"));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.Equal(ErrorCards.Unhandled, main.Notice?.Card.Id);
+        Assert.Equal("ui boom", main.Notice!.Details);
+        var text = File.ReadAllText(main.Notice.LogPath!);
+        Assert.Contains("ui boom", text);
+        Assert.Contains("Screen: start menu", text);
+        main.Notice.QuitCommand.Execute(null);
+        Assert.Equal(1, quits);
+    }
+
+    [AvaloniaFact]
+    public void UiThreadException_ThirdInARowWhileShown_IsLeftUnhandled()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        var handled = new List<bool>();
+        using (reporter.WatchUiThread(main, () => { }))
+        {
+            for (var i = 0; i < 3; i++) handled.Add(reporter.HandleUiException(new InvalidOperationException("again " + i)));
+        }
+        Assert.Equal([true, true, false], handled);
+        Assert.Equal(3, Directory.GetFiles(_dir, "crash-*.txt").Length); // every one is still logged
+        Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt")); // the last one is recorded as fatal once
+    }
+}

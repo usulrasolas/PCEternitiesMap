@@ -1,0 +1,195 @@
+{
+  "formatVersion": 1,
+  "id": "geekchase",
+  "name": "Geekchase",
+  "description": "Non-MTG fan set",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "asgard",
+      "name": "Asgard",
+      "kind": "plane",
+      "image": "images/asgard.jpg"
+    },
+    {
+      "id": "the-borg-unicomplex",
+      "name": "The Borg Unicomplex",
+      "kind": "plane",
+      "image": "images/the-borg-unicomplex.jpg"
+    },
+    {
+      "id": "the-citadel",
+      "name": "The Citadel",
+      "kind": "plane",
+      "image": "images/the-citadel.jpg"
+    },
+    {
+      "id": "the-death-star",
+      "name": "The Death Star",
+      "kind": "plane",
+      "image": "images/the-death-star.jpg"
+    },
+    {
+      "id": "the-uss-enterprise-1701-d",
+      "name": "The USS Enterprise 1701 D",
+      "kind": "plane",
+      "image": "images/the-uss-enterprise-1701-d.jpg"
+    },
+    {
+      "id": "futuristic-british-regime",
+      "name": "Futuristic British Regime",
+      "kind": "plane",
+      "image": "images/futuristic-british-regime.jpg"
+    },
+    {
+      "id": "gotham-city",
+      "name": "Gotham City",
+      "kind": "plane",
+      "image": "images/gotham-city.jpg"
+    },
+    {
+      "id": "the-holodeck",
+      "name": "The Holodeck",
+      "kind": "plane",
+      "image": "images/the-holodeck.jpg",
+      "behaviours": [
+        {
+          "type": "chaosPlaneswalkThenChaos",
+          "message": "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability"
+        }
+      ]
+    },
+    {
+      "id": "hyrule",
+      "name": "Hyrule",
+      "kind": "plane",
+      "image": "images/hyrule.jpg"
+    },
+    {
+      "id": "illium",
+      "name": "Illium",
+      "kind": "plane",
+      "image": "images/illium.jpg"
+    },
+    {
+      "id": "kanto",
+      "name": "Kanto",
+      "kind": "plane",
+      "image": "images/kanto.jpg"
+    },
+    {
+      "id": "the-matrix",
+      "name": "The Matrix",
+      "kind": "plane",
+      "image": "images/the-matrix.jpg"
+    },
+    {
+      "id": "mordor",
+      "name": "Mordor",
+      "kind": "plane",
+      "image": "images/mordor.jpg"
+    },
+    {
+      "id": "the-mysterious-land-of-toronto-canada",
+      "name": "The Mysterious Land of Toronto, Canada",
+      "kind": "plane",
+      "image": "images/the-mysterious-land-of-toronto-canada.jpg"
+    },
+    {
+      "id": "new-vegas",
+      "name": "New Vegas",
+      "kind": "plane",
+      "image": "images/new-vegas.jpg"
+    },
+    {
+      "id": "qarth",
+      "name": "Qarth",
+      "kind": "plane",
+      "image": "images/qarth.jpg"
+    },
+    {
+      "id": "oblivion",
+      "name": "Oblivion",
+      "kind": "plane",
+      "image": "images/oblivion.jpg"
+    },
+    {
+      "id": "omega",
+      "name": "Omega",
+      "kind": "plane",
+      "image": "images/omega.jpg"
+    },
+    {
+      "id": "pandora",
+      "name": "Pandora",
+      "kind": "plane",
+      "image": "images/pandora.jpg"
+    },
+    {
+      "id": "ponyville",
+      "name": "Ponyville",
+      "kind": "plane",
+      "image": "images/ponyville.jpg"
+    },
+    {
+      "id": "rivendel",
+      "name": "Rivendel",
+      "kind": "plane",
+      "image": "images/rivendel.jpg"
+    },
+    {
+      "id": "skyrim",
+      "name": "Skyrim",
+      "kind": "plane",
+      "image": "images/skyrim.jpg"
+    },
+    {
+      "id": "windows-xp",
+      "name": "Windows XP",
+      "kind": "plane",
+      "image": "images/windows-xp.jpg"
+    },
+    {
+      "id": "krypton",
+      "name": "Krypton",
+      "kind": "plane",
+      "image": "images/krypton.jpg"
+    },
+    {
+      "id": "the-shire",
+      "name": "The Shire",
+      "kind": "plane",
+      "image": "images/the-shire.jpg"
+    },
+    {
+      "id": "the-space-time-continuum",
+      "name": "The Space Time Continuum",
+      "kind": "plane",
+      "image": "images/the-space-time-continuum.jpg"
+    },
+    {
+      "id": "super-mario-world",
+      "name": "Super Mario World",
+      "kind": "plane",
+      "image": "images/super-mario-world.jpg"
+    },
+    {
+      "id": "the-t-a-r-d-i-s",
+      "name": "The T.A.R.D.I.S.",
+      "kind": "plane",
+      "image": "images/the-t-a-r-d-i-s.jpg"
+    },
+    {
+      "id": "the-wall",
+      "name": "The Wall",
+      "kind": "plane",
+      "image": "images/the-wall.jpg"
+    },
+    {
+      "id": "washington-dc-2277",
+      "name": "Washington DC, 2277",
+      "kind": "plane",
+      "image": "images/washington-dc-2277.jpg"
+    }
+  ]
+}

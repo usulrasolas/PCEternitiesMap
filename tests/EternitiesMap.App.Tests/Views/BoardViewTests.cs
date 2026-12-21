@@ -1,0 +1,935 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using EternitiesMap.App.Controls;
+using EternitiesMap.App.Layout;
+using EternitiesMap.App.Presentation;
+using EternitiesMap.App.Services;
+using EternitiesMap.App.Tests.TestSupport;
+using EternitiesMap.App.Tests.ViewModels;
+using EternitiesMap.App.ViewModels;
+using EternitiesMap.App.Views;
+using EternitiesMap.Core;
+using EternitiesMap.Core.Cards;
+using EternitiesMap.Core.Events;
+using EternitiesMap.Core.Geometry;
+using EternitiesMap.Core.State;
+using static EternitiesMap.App.Tests.TestSupport.TestCards;
+
+namespace EternitiesMap.App.Tests.Views;
+
+public class BoardViewTests
+{
+    private static readonly Coord East = new(1, 0);
+    private const double Eps = 0.5;
+    private readonly FakeClock _clock = new();
+    private readonly StartMenuFixture.FakeLinks _links = new();
+
+    private static Game Started(CardDef? origin = null, IReadOnlyList<string>? players = null) =>
+        TestGames.Create([origin ?? Plane("P0"), .. Planes(12, from: 1)], players: players, start: true);
+
+    private BoardViewModel Board(Game game, IImageSource? images = null, IReadOnlyList<GameEvent>? initial = null) =>
+        new(game, images ?? new FakeImages(), _clock, _links, () => { }, initial);
+
+    private static (Window Window, BoardView View) Show(BoardViewModel vm, double width = 1920, double height = 1080)
+    {
+        var view = new BoardView { DataContext = vm };
+        var window = new Window { Width = width, Height = height, Content = view };
+        window.Show();
+        window.UpdateLayout();
+        return (window, view);
+    }
+
+    [AvaloniaFact]
+    public void ChaosButton_ShowsTheChaosSymbol_BesideItsLabel()
+    {
+        var (_, view) = Show(Board(Started()));
+        var chaos = Named<Button>(view, "ChaosButton");
+        var path = chaos.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        Assert.True(Application.Current!.TryFindResource("ChaosSymbol", out var symbol));
+        Assert.Same(symbol, path.Data);
+        Assert.True(path.Bounds.Width > 4 && path.Bounds.Height > 4, $"symbol bounds {path.Bounds}");
+        Assert.Contains(chaos.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Chaos");
+        Assert.True(path.Bounds.Right <= chaos.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Chaos").Bounds.Left + 0.1
+                    || path.TranslatePoint(default, chaos)!.Value.X < chaos.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Chaos").TranslatePoint(default, chaos)!.Value.X);
+    }
+
+    [AvaloniaFact]
+    public void PlaneswalkButton_ShowsThePlaneswalkerSymbol_BesideItsLabel_HiddenOnCancel_SameHeightAsChaos()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        var button = Named<Button>(view, "PlaneswalkButton");
+        var path = button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        Assert.True(Application.Current!.TryFindResource("PlaneswalkerSymbol", out var symbol));
+        Assert.Same(symbol, path.Data);
+        Assert.True(path.Bounds.Width > 4 && path.Bounds.Height > 4, $"symbol bounds {path.Bounds}");
+        var label = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Planeswalk");
+        Assert.True(path.TranslatePoint(default, button)!.Value.X < label.TranslatePoint(default, button)!.Value.X);
+        var chaosPath = Named<Button>(view, "ChaosButton").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        Assert.Equal(chaosPath.Bounds.Height, path.Bounds.Height, 0.5);
+
+        vm.PlaneswalkCommand.Execute(null);
+        window.UpdateLayout();
+        Assert.Equal("Cancel", button.Content);
+        Assert.False(button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().IsVisible);
+    }
+
+    private static Rect BoundsIn(Visual control, Visual root) =>
+        new(control.TranslatePoint(default, root) ?? throw new InvalidOperationException("not in tree"), control.Bounds.Size);
+
+    private static Point Centre(Visual control, Visual root) => BoundsIn(control, root).Center;
+
+    /// <summary>The geometry DiamondPanel uses: BoardLayout for the window, inside the theme's outer margin (Space.Outer).</summary>
+    private static ScreenLayout ExpectedLayout(double width, double height) =>
+        BoardLayout.Compute(width, height, DiamondPanel.TopBarsHeight(width, height),
+            DiamondPanel.ScaledInset(Token<double>("Space.Outer"), height));
+
+    private static T Token<T>(string key) =>
+        Application.Current!.TryGetResource(key, Application.Current.ActualThemeVariant, out var v) && v is T t
+            ? t : throw new InvalidOperationException($"Theme token {key} missing");
+
+    private static List<CardView> Cards(Visual view) => view.GetVisualDescendants().OfType<CardView>().ToList();
+
+    private static CardView CardAt(Visual view, Coord at) =>
+        Cards(view).Single(c => ((CellViewModel)c.DataContext!).Coord == at);
+
+    private static T Named<T>(Visual view, string name) where T : Control =>
+        view.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    private static void Click(Window window, Point at)
+    {
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        window.UpdateLayout();
+    }
+
+    private static void Key(Window window, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPress(key, modifiers, PhysicalKey.None, null);
+        window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+        window.UpdateLayout();
+    }
+
+    private static bool Inside(Rect inner, Rect outer) =>
+        inner.X >= outer.X - Eps && inner.Y >= outer.Y - Eps && inner.Right <= outer.Right + Eps && inner.Bottom <= outer.Bottom + Eps;
+
+    private static readonly string[] MainButtons = ["PlaneswalkButton", "ChaosButton", "UndoButton", "LogButton", "MenuButton"];
+
+    [AvaloniaTheory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    [InlineData(3840, 2160)]
+    [InlineData(2560, 1080)]
+    [InlineData(800, 600)]
+    [InlineData(1080, 1920)]
+    public void Board_AllCellsInsideWindow_NoOverlap(double width, double height)
+    {
+        var (window, view) = Show(Board(Started()), width, height);
+        Assert.Equal(new Size(width, height), window.ClientSize);
+        var screen = new Rect(0, 0, width, height);
+
+        var cards = Cards(view);
+        Assert.Equal(25, cards.Count);
+        var rects = cards.Select(c => BoundsIn(c, window)).ToList();
+        Assert.All(rects, r => Assert.True(Inside(r, screen), $"{r} outside {screen}"));
+        var boardArea = ExpectedLayout(width, height).Board; // the window minus the outer margin and the panels
+        Assert.All(rects, r => Assert.True(Inside(r, boardArea), $"{r} outside the board area {boardArea}"));
+        for (var i = 0; i < rects.Count; i++)
+            for (var j = i + 1; j < rects.Count; j++)
+            {
+                var overlap = rects[i].Intersect(rects[j]);
+                Assert.True(overlap.Width < Eps || overlap.Height < Eps, $"{rects[i]} overlaps {rects[j]}");
+            }
+
+        // One source of geometry: the cells are exactly where BoardLayout puts them.
+        var layout = ExpectedLayout(width, height);
+        foreach (var card in cards)
+        {
+            var expected = layout.Cells.Single(c => c.Cell == ((CellViewModel)card.DataContext!).Coord);
+            var actual = BoundsIn(card, window);
+            Assert.Equal(expected.X, actual.X, 0.5);
+            Assert.Equal(expected.Y, actual.Y, 0.5);
+            Assert.Equal(expected.Width, actual.Width, 0.5);
+            Assert.Equal(expected.Height, actual.Height, 0.5);
+        }
+
+        // Controls stay reachable.
+        foreach (var name in MainButtons)
+        {
+            var button = Named<Button>(view, name);
+            Assert.True(button.IsEffectivelyVisible, name);
+            Assert.True(Inside(BoundsIn(button, window), screen), $"{name} at {BoundsIn(button, window)} outside {screen}");
+        }
+    }
+
+    [AvaloniaFact]
+    public void Board_Resize_RelayoutsCells()
+    {
+        var (window, view) = Show(Board(Started()), 1920, 1080);
+        var before = BoundsIn(CardAt(view, Coord.Origin), window);
+
+        window.Width = 1280;
+        window.Height = 720;
+        Dispatcher.UIThread.RunJobs(); // the headless window applies the new size on the dispatcher
+        window.UpdateLayout();
+        Assert.Equal(new Size(1280, 720), window.ClientSize);
+
+        var after = BoundsIn(CardAt(view, Coord.Origin), window);
+        Assert.True(after.Width < before.Width && after.Height < before.Height, $"{before} -> {after}");
+        var screen = new Rect(0, 0, 1280, 720);
+        Assert.All(Cards(view), c => Assert.True(Inside(BoundsIn(c, window), screen)));
+        Assert.Equal(ExpectedLayout(1280, 720).CellWidth, after.Width, 0.5);
+    }
+
+    [AvaloniaFact]
+    public void Board_TextScalesWithWindow()
+    {
+        var small = Show(Board(Started()), 1280, 720).View;
+        var large = Show(Board(Started()), 3840, 2160).View;
+        var status = (Named<TextBlock>(small, "StatusText").FontSize, Named<TextBlock>(large, "StatusText").FontSize);
+        Assert.True(status.Item2 > 2 * status.Item1, $"{status}");
+        var button = (Named<Button>(small, "PlaneswalkButton").Bounds.Height, Named<Button>(large, "PlaneswalkButton").Bounds.Height);
+        Assert.True(button.Item1 >= 48 * 720 / 1080.0 - Eps, $"touch target {button.Item1}");
+        Assert.True(button.Item2 >= 48 * 2 - Eps, $"touch target {button.Item2}");
+    }
+
+    [AvaloniaFact]
+    public void Board_StatusLine_ShowsStatusText()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        var status = Named<TextBlock>(view, "StatusText");
+        var cancel = Named<Button>(view, "StatusCancelButton");
+        Assert.Equal("Planeswalk or roll Chaos (tap a card to see it larger)", status.Text);
+        Assert.False(cancel.IsEffectivelyVisible);
+
+        vm.PlaneswalkCommand.Execute(null);
+        window.UpdateLayout();
+        Assert.Equal("Planeswalk: tap a glowing plane (diagonals = hellride)", status.Text);
+        Assert.True(cancel.IsEffectivelyVisible);
+        Assert.Equal("Cancel", Named<Button>(view, "PlaneswalkButton").Content);
+
+        Click(window, Centre(cancel, window));
+        Assert.False(vm.IsChoosingWalkTarget);
+        Assert.Equal("Planeswalk or roll Chaos (tap a card to see it larger)", status.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1080, 1920, false)]
+    [InlineData(1080, 1920, true)]
+    [InlineData(1280, 720, true)]
+    public void Board_StatusLine_WrapsInsteadOfTrimming(double width, double height, bool tracker)
+    {
+        var vm = Board(Started(players: tracker ? ["Ann", "Bob"] : null));
+        var (window, view) = Show(vm, width, height);
+        var status = Named<TextBlock>(view, "StatusText");
+
+        var lines = status.TextLayout.TextLines;
+        Assert.All(lines, l => Assert.False(l.HasCollapsed, $"status trimmed: \"{status.Text}\" in {status.Bounds}, {lines.Count} lines, bar {BoundsIn((Visual)status.Parent!, window)}"));
+        Assert.True(lines.Sum(l => l.Length) >= vm.Status.Length, "text missing"); // the last line counts the end of paragraph
+        Assert.InRange(lines.Count, 1, 2);
+        Assert.True(status.Bounds.Height >= status.TextLayout.Height - Eps, $"{status.Bounds.Height} < {status.TextLayout.Height}: clipped");
+        var bar = BoundsIn(Named<TextBlock>(view, "StatusText").FindAncestorOfType<Border>()!, window);
+        Assert.True(Inside(BoundsIn(status, window), bar), $"status at {BoundsIn(status, window)} outside its bar {bar}");
+    }
+
+    [AvaloniaFact]
+    public void Board_ClickTarget_Walks()
+    {
+        var game = Started();
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        Click(window, Centre(Named<Button>(view, "PlaneswalkButton"), window));
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+
+        Click(window, Centre(CardAt(view, East), window));
+
+        Assert.Null(game.State.Pending);
+        Assert.Equal("P3", Assert.Single(game.State.Map[Coord.Origin]).Name);
+        Assert.Contains("Planeswalked to P3", vm.Toasts.Visible.Select(m => m.Text));
+    }
+
+    [AvaloniaFact]
+    public void Board_ClickIdleCell_ZoomsIt_OverlayCentredWithinWindow()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm, 1280, 720);
+
+        Click(window, Centre(CardAt(view, East), window));
+
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        var panel = Named<Border>(view, "OverlayPanel");
+        var rect = BoundsIn(panel, window);
+        Assert.True(rect.Width <= 0.9 * 1280 + Eps && rect.Height <= 0.9 * 720 + Eps, $"{rect}");
+        Assert.Equal(640, rect.Center.X, 1.0);
+        Assert.Equal(360, rect.Center.Y, 1.0);
+        var image = Named<Border>(view, "OverlayCardFrame");
+        Assert.Equal(BoardLayout.PlaneAspect, image.Bounds.Width / image.Bounds.Height, 0.02);
+        Assert.True(Inside(BoundsIn(image, window), rect));
+
+        Click(window, Centre(view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Close"), window));
+        Assert.Null(vm.Overlay);
+    }
+
+    [AvaloniaFact]
+    public void Board_RevealOverlay_DoneButtonResolves()
+    {
+        var game = Started(Plane("Pools", null, B("chaosRevealResolve", ("count", "2"))));
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        Click(window, Centre(Named<Button>(view, "ChaosButton"), window));
+        Assert.IsType<RevealOverlay>(vm.Overlay);
+        Assert.Equal(2, view.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "OverlayCardFrame"));
+        // Inert overlay cards are not keyboard focus stops.
+        Assert.All(view.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("card")),
+            b => Assert.False(b.Focusable));
+
+        Click(window, Centre(view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Done"), window));
+
+        Assert.Null(vm.Overlay);
+        Assert.Null(game.State.Pending);
+    }
+
+    [AvaloniaFact]
+    public void Board_RevealOverlay_UndoButtonRestoresPreviousChoice()
+    {
+        // Merged planes: Scry's choice comes first, then Reveal's. Undo on the Reveal overlay brings back the Scry.
+        var merge = Phen("Merge", B("phenomenonMergePlanes"));
+        var settings = new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100, PhenomenonHellrideChance = 0 };
+        var scry = Plane("A", null, B("chaosScryTop", ("count", "1")));
+        var reveal = Plane("B", null, B("chaosRevealResolve", ("count", "1")));
+        var game = TestGames.Create([.. Planes(5), scry, reveal, .. Planes(6, from: 7), merge], settings, start: true);
+        var vm = Board(game);
+        vm.PlaneswalkCommand.Execute(null);
+        vm.CellCommand.Execute(East);
+        vm.ChooseCommand.Execute("continue");
+        vm.ChaosCommand.Execute(null);
+        Assert.IsType<ScryOverlay>(vm.Overlay);
+        vm.ChooseCommand.Execute("top");
+        Assert.IsType<RevealOverlay>(vm.Overlay);
+        var (window, view) = Show(vm);
+
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Click(window, Centre(overlay.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Undo"), window));
+
+        var restored = Assert.IsType<ScryTop>(game.State.Pending);
+        var shown = Assert.IsType<ScryOverlay>(vm.Overlay);
+        Assert.Equal(restored.Card.Name, Assert.Single(shown.Cards).Name);
+        Assert.Equal(vm.Status, shown.Title);
+        Assert.Contains("Undid: Choice", vm.Toasts.Visible.Select(m => m.Text));
+        Assert.Contains(overlay.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Keep on top" && b.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
+    public void Board_PickOverlay_TapACard_ChosenOnTopAndWalkResumes()
+    {
+        var pick = Phen("Interplanar Tunnel", B("phenomenonPickToTop", ("reveal", "3")));
+        var settings = new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100, PhenomenonHellrideChance = 0 };
+        var game = TestGames.Create([.. Planes(12), pick], settings, start: true);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        Click(window, Centre(Named<Button>(view, "PlaneswalkButton"), window));
+        Click(window, Centre(CardAt(view, East), window));
+
+        var pending = Assert.IsType<PickOne>(game.State.Pending);
+        var overlay = Assert.IsType<PickOverlay>(vm.Overlay);
+        Assert.Equal(pending.Options.Select(c => c.Name), overlay.Cards.Select(c => c.Name));
+        Assert.All(overlay.Cards, c => Assert.True(c.IsPickable));
+        Assert.All(view.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("card")),
+            b => Assert.True(b.Focusable));
+        Assert.Equal(["Undo"], overlay.Buttons.Select(b => b.Label));
+        Assert.Equal("Interplanar Tunnel: Choose the plane to put on top of the planar deck", overlay.Title);
+        var frames = view.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "OverlayCardFrame").ToList();
+        Assert.Equal(3, frames.Count);
+
+        var chosen = pending.Options[1];
+        Click(window, Centre(frames[1], window));
+
+        Assert.Null(game.State.Pending);
+        Assert.Null(vm.Overlay);
+        Assert.Equal("P3", Assert.Single(game.State.Map[Coord.Origin]).Name); // the walk resumed
+        Assert.Contains($"{chosen.Name} put on top of the planar deck", vm.Toasts.Log.Select(m => m.Text));
+        // On top, so it is the first plane drawn when the walk fills in the new neighbours.
+        Assert.Contains(game.State.Map.Values.SelectMany(c => c), c => c.Name == chosen.Name);
+    }
+
+    [AvaloniaFact]
+    public void Board_NextTurn_UpkeepCounter_ToastAndBadge()
+    {
+        var game = Started(Plane("Clock Tower", "time", B("counterOnUpkeep", ("amount", "1"))), players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        Assert.Null(((CellViewModel)CardAt(view, Coord.Origin).DataContext!).Badge);
+
+        Click(window, Centre(Named<Button>(view, "NextTurnButton"), window));
+
+        Assert.Equal("Bob", game.State.Turns!.Active);
+        Assert.Contains("Clock Tower: 1 time", vm.Toasts.Visible.Select(m => m.Text));
+        Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Clock Tower: 1 time" && t.FindAncestorOfType<ToastHost>() is not null);
+        var cell = CardAt(view, Coord.Origin);
+        Assert.Equal("1 time", ((CellViewModel)cell.DataContext!).Badge);
+        Assert.Contains(cell.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "1 time" && t.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
+    public void Board_ModalBlocksBoard()
+    {
+        var game = Started();
+        var vm = Board(game, initial: [new Reminder(Plane("P0"), "Read this first", true)]);
+        var (window, view) = Show(vm);
+
+        var modal = Named<Border>(view, "ModalLayer");
+        Assert.True(modal.IsEffectivelyVisible);
+        Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Read this first" && t.IsEffectivelyVisible);
+        foreach (var name in new[] { "PlaneswalkButton", "ChaosButton", "MenuButton" })
+            Assert.False(Named<Button>(view, name).IsEffectivelyEnabled, name);
+
+        Click(window, Centre(CardAt(view, East), window)); // under the modal
+        Key(window, Avalonia.Input.Key.C); // board shortcuts are refused (Space/Enter would acknowledge)
+        Assert.Equal("Read this first", vm.Modal?.Text);
+        Assert.Null(vm.Overlay);
+        Assert.Null(game.State.Pending);
+
+        Click(window, Centre(Named<Button>(view, "ModalOkButton"), window));
+        Assert.Null(vm.Modal);
+        Assert.False(modal.IsEffectivelyVisible);
+        Assert.True(Named<Button>(view, "PlaneswalkButton").IsEffectivelyEnabled);
+    }
+
+    [AvaloniaFact]
+    public void Board_ModalScrim_LetsTheBoardShowThrough()
+    {
+        var vm = Board(Started(), initial: [new Reminder(Plane("P0"), "Read this first", true)]);
+        var (_, view) = Show(vm);
+        var scrim = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(Named<Border>(view, "ModalLayer").Background);
+        Assert.InRange(scrim.Color.A / 255.0 * scrim.Opacity, 0.55, 0.65);
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.Same(Named<Border>(view, "ModalLayer").Background, overlay.Background);
+    }
+
+    [AvaloniaFact]
+    public void Board_PortraitPanelsAtBottom()
+    {
+        var (window, view) = Show(Board(Started()), 1080, 1920);
+        var lowestCell = Cards(view).Max(c => BoundsIn(c, window).Bottom);
+        foreach (var name in MainButtons)
+        {
+            var rect = BoundsIn(Named<Button>(view, name), window);
+            Assert.True(rect.Top >= lowestCell - Eps, $"{name} at {rect} is not below the board ({lowestCell})");
+            Assert.True(Inside(rect, new Rect(0, 0, 1080, 1920)), $"{name} at {rect}");
+        }
+        Assert.Contains("portrait", view.Classes);
+    }
+
+    [AvaloniaFact]
+    public void Board_PortraitPersistentPhenomena_SideItemsUseRightPanelShare()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm, 1080, 1920);
+        var full = (double)view.Resources["SideItemWidth"]!;
+        vm.PersistentPhenomena = [Phen("Storm")];
+        window.UpdateLayout();
+
+        var layout = ExpectedLayout(1080, 1920);
+        var ui = 1920.0 / 1080.0;
+        var expected = Math.Max(3 * 48 * ui,
+            (layout.BottomBar.Width * (1 - DiamondPanel.PortraitLeftShare) - 3 * 24) / 3);
+        var narrowed = (double)view.Resources["SideItemWidth"]!;
+        Assert.True(narrowed < full, $"side items should shrink when the left panel appears ({narrowed} vs {full})");
+        Assert.Equal(expected, narrowed, 0.5);
+    }
+
+    /// <summary>The visual contract of choosing a walk target, stated in theme tokens (Theme.axaml), not numbers.</summary>
+    [AvaloniaFact]
+    public void Board_ChoosingWalk_TargetsGlow_OthersDim()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm, 1920, 1080);
+        Assert.All(Cards(view), c => Assert.Equal(1.0, c.Opacity));
+
+        vm.PlaneswalkCommand.Execute(null);
+        window.UpdateLayout();
+
+        var target = CardAt(view, East);
+        var hellride = CardAt(view, new Coord(1, 1));
+        var other = CardAt(view, new Coord(2, 0));
+        var dim = Token<double>("Opacity.Dim");
+        Assert.Equal(1.0, target.Opacity);
+        Assert.Equal(1.0, hellride.Opacity);
+        Assert.Equal(dim, other.Opacity, 3);
+        Assert.Equal(dim, CardAt(view, Coord.Origin).Opacity, 3);
+
+        // Walk targets glow gold, hellride targets violet, everything else has neither.
+        var walk = Named<Border>(target, "Frame").BoxShadow;
+        var hell = Named<Border>(hellride, "Frame").BoxShadow;
+        Assert.Equal(Token<Avalonia.Media.Color>("Glow.Walk.Color"), walk[0].Color);
+        Assert.Equal(Token<Avalonia.Media.Color>("Glow.Hellride.Color"), hell[0].Color);
+        Assert.NotEqual(walk[0].Color, hell[0].Color);
+        Assert.Equal(Resource<Avalonia.Media.BoxShadows>(view, "Glow.Walk"), walk);
+        Assert.Equal(Resource<Avalonia.Media.BoxShadows>(view, "Glow.Hellride"), hell);
+        Assert.True(walk[0].Blur > 0 && walk[0].Spread > 0);
+        var otherFrame = Named<Border>(other, "Frame").BoxShadow;
+        Assert.DoesNotContain(Enumerable.Range(0, otherFrame.Count).Select(i => otherFrame[i].Color), c => c == walk[0].Color || c == hell[0].Color);
+
+        // The thin edge repeats the glow colour (an opaque, bright line even where the halo is hidden by a neighbour).
+        Assert.Same(Token<object>("Glow.Walk.Edge"), Named<Border>(target, "Glow").BorderBrush);
+        Assert.Same(Token<object>("Glow.Hellride.Edge"), Named<Border>(hellride, "Glow").BorderBrush);
+        Assert.NotEqual(Named<Border>(other, "Glow").BorderBrush, Named<Border>(target, "Glow").BorderBrush);
+
+        // Glow size follows the window: twice the blur at 2160p.
+        var big = Show(vm, 3840, 2160).View;
+        Assert.Equal(2 * walk[0].Blur, Named<Border>(CardAt(big, East), "Frame").BoxShadow[0].Blur, 2);
+    }
+
+    /// <summary>Keyboard focus on an overlay / modal button is visible: the gold focus glow (touch/mouse focus is not).</summary>
+    [AvaloniaFact]
+    public void Board_ModalOkButton_FocusShowsGoldGlow()
+    {
+        var vm = Board(Started(), initial: [new Reminder(Plane("P0"), "Read this first", true)]);
+        var (window, view) = Show(vm);
+        var ok = Named<Button>(view, "ModalOkButton");
+        ok.Focus(Avalonia.Input.NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var presenter = ok.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+        Assert.Equal(Token<Avalonia.Media.BoxShadows>("Glow.Focus"), presenter.BoxShadow);
+        Assert.Same(Token<Avalonia.Media.IBrush>("Gold.Bright"), presenter.BorderBrush);
+    }
+
+    /// <summary>Cards float inside the window: nothing (cells, panels) touches the window edge, and the margins are even.</summary>
+    [AvaloniaTheory]
+    [InlineData(1920, 1080)]
+    [InlineData(1080, 1920)]
+    [InlineData(3840, 2160)]
+    public void Board_KeepsAnOuterMarginToTheWindowEdge(double width, double height)
+    {
+        const double Px = 1;
+        var vm = Board(Started(Plane("P0", "scroll"), players: ["Ann", "Bob"]));
+        var (window, view) = Show(vm, width, height);
+        for (var i = 0; i < 3; i++) vm.ShowReason($"Toast {i}");
+        vm.ToggleLogCommand.Execute(null);
+        window.UpdateLayout();
+        var inset = DiamondPanel.ScaledInset(Token<double>("Space.Outer"), height);
+        Assert.True(inset >= 8, $"inset {inset}");
+        var cells = Cards(view).Select(c => BoundsIn(c, window)).ToList();
+        var regions = view.GetVisualDescendants().OfType<Control>()
+            .Where(c => c.Parent is DiamondPanel && c.IsEffectivelyVisible && DiamondPanel.GetRegion(c) is DiamondRegion.TopBars or DiamondRegion.LeftPanel or DiamondRegion.RightPanel)
+            .ToDictionary(c => DiamondPanel.GetRegion(c), c => BoundsIn(c, window));
+        var toasts = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("toast")).Select(t => BoundsIn(t, window)).ToList();
+        Assert.Equal(3, toasts.Count);
+        var drawer = view.GetVisualDescendants().OfType<LogDrawer>().Single();
+        Assert.True(drawer.IsEffectivelyVisible);
+        var named = new[] { "PlaneswalkButton", "StatusText" }.Select(n => BoundsIn(Named<Control>(view, n), window));
+        foreach (var r in cells.Concat(regions.Values).Concat(toasts).Concat(named).Append(BoundsIn(drawer, window)))
+            // Layout rounding snaps a control's position and size separately (each by ≤ 0.5 px), so an edge may drift by ≤ 1 px.
+            Assert.True(r.Left >= inset - Px && r.Top >= inset - Px && r.Right <= width - inset + Px && r.Bottom <= height - inset + Px,
+                $"{r} is closer than {inset} px to the window edge");
+        // Even margins: the outermost content is the same distance from opposite window edges.
+        var all = cells.Concat(regions.Values).ToList();
+        Assert.InRange(all.Min(r => r.Left) - (width - all.Max(r => r.Right)), -Px, Px);
+        Assert.InRange(all.Min(r => r.Top) - (height - all.Max(r => r.Bottom)), -Px, Px);
+        if (width < height) // portrait: the diamond itself is centred left-right
+            Assert.Equal(cells.Min(r => r.Left), width - cells.Max(r => r.Right), 1);
+    }
+
+    /// <summary>Layering: overlay over the board, toasts over the overlay (its actions raise them), the modal over everything.</summary>
+    [AvaloniaFact]
+    public void Board_Toasts_AboveOverlay_BelowModal()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        Key(window, Avalonia.Input.Key.C);
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        vm.ShowReason("Raised while the overlay is open");
+        window.UpdateLayout();
+
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var toastHost = view.GetVisualDescendants().OfType<ToastHost>().Single();
+        var modal = Named<Border>(view, "ModalLayer");
+        Assert.True(overlay.IsEffectivelyVisible && toastHost.IsEffectivelyVisible);
+        // Painted in child order (equal ZIndex) of their common parent.
+        var root = (Panel)overlay.Parent!;
+        int Order(Visual v) { while (v.GetVisualParent() != root) v = v.GetVisualParent()!; return root.Children.IndexOf((Control)v); }
+        Assert.All(root.Children, c => Assert.Equal(0, c.ZIndex));
+        Assert.True(Order(toastHost) > Order(overlay), "toasts must paint above the overlay");
+        Assert.True(Order(toastHost) < Order(modal), "the modal must paint above the toasts");
+        // The toast stays in the board area and never takes clicks meant for the overlay.
+        var toast = BoundsIn(view.GetVisualDescendants().OfType<Border>()
+            .Single(b => b.Classes.Contains("toast") && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Raised while the overlay is open")), window);
+        Assert.True(Inside(toast, ExpectedLayout(1920, 1080).Board), $"toast {toast} outside the board area");
+        Assert.False(toastHost.IsHitTestVisible);
+    }
+
+    private static T Resource<T>(Control view, string key) =>
+        view.TryFindResource(key, view.ActualThemeVariant, out var v) && v is T t
+            ? t : throw new InvalidOperationException($"{key} missing");
+
+    [AvaloniaFact]
+    public void Board_Keyboard_Shortcuts()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, _) = Show(vm);
+
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Null(game.State.Pending);
+        Key(window, Avalonia.Input.Key.Space);
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.Null(game.State.Pending);
+
+        Key(window, Avalonia.Input.Key.C);
+        Assert.IsType<ZoomOverlay>(vm.Overlay); // P0 has no automated chaos
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.Null(vm.Overlay);
+
+        Key(window, Avalonia.Input.Key.N);
+        Assert.Equal("Bob", game.State.Turns!.Active);
+
+        Key(window, Avalonia.Input.Key.Z, RawInputModifiers.Control);
+        Assert.Equal("Ann", game.State.Turns!.Active);
+        Assert.Contains("Undid: Next turn", vm.Toasts.Visible.Select(m => m.Text));
+
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.FullScreen, window.WindowState);
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.Normal, window.WindowState);
+    }
+
+    [AvaloniaFact]
+    public void Board_Keyboard_ArrowsSelectTarget_EnterWalks()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        Assert.Null(vm.KeyboardTarget);
+        Key(window, Avalonia.Input.Key.Right);
+        Assert.Equal(East, vm.KeyboardTarget);
+        Assert.Contains("focus", CardAt(view, East).Classes);
+        Assert.Equal(1.0, CardAt(view, East).Opacity);
+
+        Key(window, Avalonia.Input.Key.Enter);
+        Assert.Null(game.State.Pending);
+        Assert.Equal("P3", game.State.Active.Single().Name); // east was the P3 neighbour
+        Assert.Null(vm.KeyboardTarget);
+    }
+
+    [AvaloniaFact]
+    public void Board_Space_OnFocusedButtonOrMenuItem_PressesItNotPlaneswalk()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+
+        vm.CellCommand.Execute(East); // zoom: its Close button can take the focus
+        window.UpdateLayout();
+        var close = view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Close");
+        Assert.True(close.Focus());
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Null(game.State.Pending); // no planeswalk
+        Assert.Null(vm.Overlay); // the focused button was pressed
+
+        var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
+        var bob = strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == "Bob");
+        window.MouseDown(Centre(bob, window), MouseButton.Right);
+        window.MouseUp(Centre(bob, window), MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        var item = strip.PlayerMenu!.Items.Cast<MenuItem>().First();
+        Assert.True(item.Focus());
+        Assert.True(item.IsFocused);
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Null(game.State.Pending);
+        strip.PlayerMenu!.Close();
+
+        // Focus on something that isn't a button: Space still planeswalks.
+        view.Focusable = true;
+        Assert.True(view.Focus());
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+    }
+
+    [AvaloniaFact]
+    public void Board_MouseClickOnMainButton_LeavesSpaceToPlaneswalk()
+    {
+        var game = Started(Plane("P0", "scroll", B("counterOnChaos", ("amount", "1"))), players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+
+        Click(window, Centre(Named<Button>(view, "ChaosButton"), window));
+        Assert.Equal(1, vm.ActiveCounters[0].Value);
+        Assert.Null(vm.Overlay);
+
+        Key(window, Avalonia.Input.Key.Space);
+
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending); // Space planeswalked
+        Assert.Equal(1, vm.ActiveCounters[0].Value); // and didn't roll Chaos again
+        Key(window, Avalonia.Input.Key.Escape);
+
+        // The board's main buttons never take keyboard focus; overlay/modal buttons do.
+        var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
+        var main = MainButtons.Append("StatusCancelButton").Select(n => Named<Button>(view, n))
+            .Concat([Named<Button>(strip, "NextTurnButton"), Named<Button>(strip, "ExtraTurnButton")])
+            .Concat(strip.GetVisualDescendants().OfType<Button>().Where(b => b.CommandParameter is "Ann" or "Bob"))
+            .Concat(view.GetVisualDescendants().OfType<Button>().Where(b => b.Content as string is "+" or "−"))
+            .ToList();
+        Assert.Equal(12, main.Count);
+        Assert.All(main, b => Assert.False(b.Focusable, b.Name ?? b.Content?.ToString() ?? b.CommandParameter?.ToString()));
+        Assert.True(Named<Button>(view, "ModalOkButton").Focusable);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1080, 1920)]
+    [InlineData(1920, 1080)]
+    public void Board_CounterValue_OneLineBetweenButtons(double width, double height)
+    {
+        var vm = Board(Started(Plane("P0", "scroll")));
+        var (_, view) = Show(vm, width, height);
+        var label = Named<TextBlock>(view, "CounterLabel");
+        var value = Named<TextBlock>(view, "CounterValue");
+        Assert.Equal("P0 · scroll", label.Inlines!.Text);
+        Assert.Equal("0", value.Text);
+        Assert.Single(value.TextLayout.TextLines);
+        var minus = BoundsIn(view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "−"), view);
+        var plus = BoundsIn(view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "+"), view);
+        var shown = BoundsIn(value, view);
+        Assert.True(shown.Left >= minus.Right - Eps && shown.Right <= plus.Left + Eps, $"{shown} not between {minus} and {plus}");
+        Assert.Equal(minus.Center.Y, shown.Center.Y, 1.0);
+        Assert.True(BoundsIn(label, view).Bottom <= minus.Top + Eps, "the label sits above the value row");
+    }
+
+    [AvaloniaFact]
+    public void Board_DisabledButton_TooltipAndTapShowReason()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        var undo = Named<Button>(view, "UndoButton");
+        Assert.False(undo.IsEffectivelyEnabled);
+        Assert.Equal("Nothing to undo", ToolTip.GetTip(undo));
+
+        Click(window, Centre(undo, window));
+
+        Assert.Equal(new PlayerMessage("Nothing to undo", MessageKind.Warning), vm.Toasts.Visible.Last());
+
+        Click(window, Centre(Named<Button>(view, "ChaosButton"), window)); // enabled: no reason toast, it acts
+        Assert.Null(ToolTip.GetTip(Named<Button>(view, "ChaosButton")));
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+    }
+
+    [AvaloniaFact]
+    public void Board_Toasts_BottomRight_MaxThree()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm, 1920, 1080);
+        for (var i = 0; i < 5; i++) vm.ShowReason("Message " + i);
+        window.UpdateLayout();
+
+        var toasts = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("toast")).ToList();
+        Assert.Equal(3, toasts.Count);
+        foreach (var toast in toasts)
+        {
+            var rect = BoundsIn(toast, window);
+            Assert.True(rect.Left > 1920 / 2.0 && rect.Top > 1080 / 2.0, $"{rect} not bottom-right");
+            Assert.True(Inside(rect, new Rect(0, 0, 1920, 1080)));
+        }
+        var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.FindAncestorOfType<ToastHost>() is not null)
+            .Select(t => t.Text).ToList();
+        Assert.Equal(["Message 2", "Message 3", "Message 4"], texts);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1080, 1920)]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    public void Board_Toasts_NeverCoverPanelButtons(double width, double height)
+    {
+        var vm = Board(Started(Plane("P0", "scroll"), players: ["Ann", "Bob"]));
+        var (window, view) = Show(vm, width, height);
+        for (var i = 0; i < 3; i++) vm.ShowReason($"A fairly long warning message number {i} that wraps onto a second line");
+        window.UpdateLayout();
+
+        var toasts = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("toast")).ToList();
+        Assert.Equal(3, toasts.Count);
+        var panels = view.GetVisualDescendants().OfType<Control>()
+            .Where(c => DiamondPanel.GetRegion(c) is DiamondRegion.TopBars or DiamondRegion.LeftPanel or DiamondRegion.RightPanel
+                        && c.Parent is DiamondPanel);
+        var buttons = panels.SelectMany(p => p.GetVisualDescendants().OfType<Button>()).Where(b => b.IsEffectivelyVisible).ToList();
+        Assert.Contains(buttons, b => b.Name == "PlaneswalkButton");
+        Assert.Contains(buttons, b => b.Content as string == "+");
+        var newest = BoundsIn(toasts[^1], window);
+        var area = ExpectedLayout(width, height).Board;
+        Assert.True(newest.Bottom >= area.Bottom - 40, $"newest toast {newest} not at the bottom of {area}");
+        foreach (var toast in toasts)
+        {
+            var rect = BoundsIn(toast, window);
+            Assert.True(Inside(rect, new Rect(0, 0, width, height)), $"{rect} off screen");
+            // Their own region: the bottom-right of the board area (in portrait, just above the bottom bar).
+            Assert.True(Inside(rect, area), $"toast {rect} outside the board area {area}");
+            Assert.True(rect.Right >= area.Right - 40, $"toast {rect} not right-aligned in {area}");
+            foreach (var button in buttons)
+            {
+                var overlap = rect.Intersect(BoundsIn(button, window));
+                Assert.True(overlap.Width < Eps || overlap.Height < Eps,
+                    $"toast {rect} covers {button.Name ?? button.Content as string} at {BoundsIn(button, window)}");
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void Board_LogDrawer_ShowsLogNewestFirst()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        vm.ShowReason("First");
+        vm.ShowReason("Second");
+        var drawer = view.GetVisualDescendants().OfType<LogDrawer>().Single();
+        Assert.False(drawer.IsEffectivelyVisible);
+
+        Click(window, Centre(Named<Button>(view, "LogButton"), window));
+
+        Assert.True(drawer.IsEffectivelyVisible);
+        var texts = drawer.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Where(t => t is "First" or "Second");
+        Assert.Equal(["Second", "First"], texts);
+    }
+
+    [AvaloniaFact]
+    public void Board_PlaceholderImage_ShowsCardName()
+    {
+        var vm = Board(Started(), new FakeImages("t:P3"));
+        var (_, view) = Show(vm);
+
+        TextBlock? NameOn(CardView card) => card.GetVisualDescendants().OfType<TextBlock>()
+            .SingleOrDefault(t => t.Name == "PlaceholderName" && t.IsEffectivelyVisible);
+        Assert.Equal("P3", NameOn(CardAt(view, East))?.Text);
+        Assert.Null(NameOn(CardAt(view, Coord.Origin)));
+    }
+
+    [AvaloniaFact]
+    public void Board_MergedCell_ShowsBothCardsSideBySide()
+    {
+        var merge = Phen("Merge", B("phenomenonMergePlanes"));
+        var settings = new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100, PhenomenonHellrideChance = 0 };
+        var game = TestGames.Create([.. Planes(5), Plane("A"), Plane("B"), .. Planes(6, from: 7), merge], settings, start: true);
+        var vm = Board(game, new FakeImages("t:A", "t:B"));
+        vm.PlaneswalkCommand.Execute(null);
+        vm.CellCommand.Execute(East);
+        vm.ChooseCommand.Execute("continue");
+        var (window, view) = Show(vm);
+
+        var centre = CardAt(view, Coord.Origin);
+        var tiles = centre.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "Tile").Select(t => BoundsIn(t, window)).ToList();
+        Assert.Equal(2, tiles.Count);
+        Assert.True(tiles[0].Right <= tiles[1].Left + Eps, $"{tiles[0]} / {tiles[1]}");
+        Assert.Equal(tiles[0].Width, tiles[1].Width, 0.5);
+    }
+
+    [AvaloniaFact]
+    public void Board_TrackerStrip_HiddenWithoutPlayers_ShownWithPlayers()
+    {
+        var (_, plain) = Show(Board(Started()));
+        Assert.False(plain.GetVisualDescendants().OfType<TrackerStrip>().Single().IsEffectivelyVisible);
+
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
+        Assert.True(strip.IsEffectivelyVisible);
+        Assert.Contains(strip.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Bob");
+
+        Click(window, Centre(Named<Button>(strip, "NextTurnButton"), window));
+        Assert.Equal("Bob", game.State.Turns!.Active);
+        Click(window, Centre(Named<Button>(strip, "ExtraTurnButton"), window));
+        Assert.Equal("Bob", game.State.Turns!.NextOverride);
+
+        // Tap a name: they become active. Its context menu: extra turn / remove (the tooltip says how to open it).
+        Button Ann() => strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == "Ann");
+        Assert.Equal("Right-click or long-press for more", ToolTip.GetTip(Ann()));
+        Click(window, Centre(Ann(), window));
+        Assert.Equal("Ann", game.State.Turns!.Active);
+        var ann = Ann(); // the strip re-reads the players after every action
+        List<MenuItem> MenuFor(Button player)
+        {
+            window.MouseDown(Centre(player, window), MouseButton.Right);
+            window.MouseUp(Centre(player, window), MouseButton.Right);
+            var menu = strip.PlayerMenu!;
+            Assert.True(menu.IsOpen);
+            Assert.Null(player.ContextMenu); // built fresh on every request, never left on the button
+            return menu.Items.Cast<MenuItem>().ToList();
+        }
+        var bobItems = MenuFor(strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == "Bob"));
+        Assert.All(bobItems, i => Assert.Equal("Bob", i.CommandParameter));
+        strip.PlayerMenu!.Close();
+
+        var items = MenuFor(ann);
+        Assert.Equal(["Takes the next turn", "Remove from the game"], items.Select(i => i.Header as string));
+        Assert.All(items, i => Assert.Equal("Ann", i.CommandParameter));
+        items[1].Command!.Execute(items[1].CommandParameter);
+        strip.PlayerMenu!.Close();
+        Assert.Equal(["Bob"], game.State.Turns!.Players);
+    }
+
+    [AvaloniaFact]
+    public void Board_Modal_OkFocused_SpaceAndEnterAcknowledge()
+    {
+        var game = Started();
+        var vm = Board(game, initial: [new Reminder(Plane("P0"), "First", true), new Reminder(Plane("P0"), "Second", true)]);
+        var (window, view) = Show(vm);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Named<Button>(view, "ModalOkButton").IsFocused);
+
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Equal("Second", vm.Modal?.Text);
+        Assert.Null(game.State.Pending); // Space acknowledged instead of planeswalking
+
+        Key(window, Avalonia.Input.Key.Enter);
+        Assert.Null(vm.Modal);
+        Assert.Null(game.State.Pending);
+        Assert.Single(vm.Toasts.Log, m => m.Text == "First");
+
+        // A modal opened later by an action also takes the focus.
+        BehaviourDef leave = B("onLeaveReminder", ("message", "Bye"), ("onlyIfCounters", "false"), ("resetAfter", "false"));
+        var game2 = Started(Plane("Mount", null, leave));
+        var vm2 = Board(game2);
+        var (window2, view2) = Show(vm2);
+        Key(window2, Avalonia.Input.Key.Space);
+        Click(window2, Centre(CardAt(view2, East), window2));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Bye", vm2.Modal?.Text);
+        Assert.True(Named<Button>(view2, "ModalOkButton").IsFocused);
+    }
+
+    [AvaloniaFact]
+    public void Board_DisabledCounterButtons_TooltipAndTapShowReason()
+    {
+        var vm = Board(Started(Plane("P0", "scroll")));
+        var (window, view) = Show(vm);
+        Button Plus() => view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "+");
+        Assert.Null(ToolTip.GetTip(Plus()));
+
+        vm.PlaneswalkCommand.Execute(null); // pending: counters can't change
+        window.UpdateLayout();
+
+        Assert.False(Plus().IsEffectivelyEnabled);
+        Assert.Equal("Finish the current step first", ToolTip.GetTip(Plus()));
+        Click(window, Centre(Plus(), window));
+        Assert.Equal(new PlayerMessage("Finish the current step first", MessageKind.Warning), vm.Toasts.Visible.Last());
+        Assert.Equal(0, vm.ActiveCounters[0].Value);
+
+        // The zoom overlay's counter buttons get the same treatment.
+        vm.PlaneswalkCommand.Execute(null);
+        vm.CellCommand.Execute(Coord.Origin);
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var zoomButtons = overlay.GetVisualDescendants().OfType<Button>().Where(b => b.Content as string is "+" or "−").ToList();
+        Assert.Equal(2, zoomButtons.Count);
+        Assert.All(zoomButtons, b => Assert.Contains("explain", ((Border)b.Parent!).Classes));
+    }
+}

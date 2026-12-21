@@ -1,0 +1,66 @@
+using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
+using EternitiesMap.Core.Cards;
+
+namespace EternitiesMap.App.ViewModels;
+
+/// <summary>A button on an overlay; the view binds Command with Parameter as its CommandParameter.</summary>
+public sealed record OverlayButton(string Label, ICommand Command, string? Parameter = null);
+
+/// <summary>A card shown on an overlay; pickable when it has a command.</summary>
+public sealed record OverlayCard(CardDef Card, object Image, ICommand? Command = null, string? Parameter = null)
+{
+    public string Name => Card.Name;
+    public bool IsPickable => Command is not null;
+
+    /// <summary>True when <see cref="Image"/> is the placeholder; the view draws the name over it.</summary>
+    public bool IsPlaceholder { get; init; }
+}
+
+/// <summary>Full-screen layer over the board: a pending choice, a zoomed card or a confirmation.</summary>
+public abstract class OverlayViewModel(string title, IReadOnlyList<OverlayCard> cards, IReadOnlyList<OverlayButton> buttons)
+    : ViewModelBase
+{
+    public string Title { get; } = title;
+    public IReadOnlyList<OverlayCard> Cards { get; } = cards;
+    public IReadOnlyList<OverlayButton> Buttons { get; } = buttons;
+
+    /// <summary>Zoomed cards with their counters; empty except on <see cref="ZoomOverlay"/>.</summary>
+    public virtual IReadOnlyList<ZoomCard> Items => [];
+}
+
+/// <summary>PickOne: tap one of the cards (the buttons are only Undo).</summary>
+public sealed class PickOverlay(string title, IReadOnlyList<OverlayCard> cards, IReadOnlyList<OverlayButton> buttons)
+    : OverlayViewModel(title, cards, buttons);
+
+/// <summary>RevealResolve: the revealed cards and Done.</summary>
+public sealed class RevealOverlay(string title, IReadOnlyList<OverlayCard> cards, IReadOnlyList<OverlayButton> buttons)
+    : OverlayViewModel(title, cards, buttons);
+
+/// <summary>ScryTop: the top card with "Keep on top" / "Put on bottom".</summary>
+public sealed class ScryOverlay(string title, IReadOnlyList<OverlayCard> cards, IReadOnlyList<OverlayButton> buttons)
+    : OverlayViewModel(title, cards, buttons);
+
+/// <summary>AcknowledgePhenomenon: the phenomenon (and planes it reveals) with Continue.</summary>
+public sealed class AcknowledgeOverlay(string title, IReadOnlyList<OverlayCard> cards, IReadOnlyList<OverlayButton> buttons)
+    : OverlayViewModel(title, cards, buttons);
+
+/// <summary>A yes/no question that is not an engine choice (e.g. leaving the game).</summary>
+public sealed class ConfirmOverlay(string title, IReadOnlyList<OverlayButton> buttons) : OverlayViewModel(title, [], buttons);
+
+/// <summary>One zoomed card: its counters and, when it has a Scryfall id, a "Card details" link.</summary>
+public sealed record ZoomCard(CardDef Card, object Image, CounterPanelItem Counter, IRelayCommand? CardDetailsCommand)
+{
+    public string Name => Card.Name;
+    public bool HasCardDetails => CardDetailsCommand is not null;
+
+    /// <summary>True when <see cref="Image"/> is the placeholder; the view draws the name over it.</summary>
+    public bool IsPlaceholder { get; init; }
+}
+
+/// <summary>The card(s) of a tapped cell shown large; merged cells show both.</summary>
+public sealed class ZoomOverlay(string title, IReadOnlyList<ZoomCard> items, IReadOnlyList<OverlayButton> buttons)
+    : OverlayViewModel(title, [], buttons)
+{
+    public override IReadOnlyList<ZoomCard> Items { get; } = items;
+}

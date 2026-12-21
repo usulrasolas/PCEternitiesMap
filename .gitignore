@@ -710,3 +710,12 @@ EternitiesMap/obj/RC/EternitiesMap.TrustInfo.xml
 EternitiesMap/obj/RC/EternitiesMap.vbproj.CopyComplete
 EternitiesMap/obj/RC/EternitiesMap.vbproj.FileListAbsolute.txt
 EternitiesMap/obj/RC/EternitiesMap.xml
+
+# .NET rewrite build output
+src/**/bin/
+src/**/obj/
+tests/**/bin/
+tests/**/obj/
+tools/**/bin/
+tools/**/obj/
+artifacts/

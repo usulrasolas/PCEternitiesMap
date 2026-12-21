@@ -1,0 +1,52 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using EternitiesMap.Packs.Manifest;
+
+namespace EternitiesMap.App.ViewModels;
+
+/// <summary>A declared pack setting: bool → checkbox, int → numeric up-down within the declared range. Saves "packId/settingId".</summary>
+public sealed partial class PackSettingItemViewModel : ViewModelBase
+{
+    private readonly string _key;
+    private readonly SettingsUpdate _update;
+
+    /// <param name="value">The resolved value text ("true"/"false" or an invariant integer).</param>
+    public PackSettingItemViewModel(string packId, PackSettingDecl decl, string? value, SettingsUpdate update)
+    {
+        Id = decl.Id;
+        Label = decl.Label;
+        IsBool = decl.Type == PackSettingType.Bool;
+        IsInt = decl.Type == PackSettingType.Int;
+        Minimum = decl.Min ?? int.MinValue;
+        Maximum = decl.Max ?? int.MaxValue;
+        _key = packId + "/" + decl.Id;
+        _update = update;
+        if (IsBool) _boolValue = value == "true";
+        if (IsInt && int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n)) _intValue = n;
+    }
+
+    public string Id { get; }
+    public string Label { get; }
+    public bool IsBool { get; }
+    public bool IsInt { get; }
+    public decimal Minimum { get; }
+    public decimal Maximum { get; }
+
+    [ObservableProperty]
+    private bool _boolValue;
+
+    /// <summary>Nullable because NumericUpDown clears to null; a null is not saved.</summary>
+    [ObservableProperty]
+    private decimal? _intValue;
+
+    partial void OnBoolValueChanged(bool value) => Save(value ? "true" : "false");
+
+    partial void OnIntValueChanged(decimal? value)
+    {
+        if (value is not { } v) return;
+        var n = (int)Math.Clamp(Math.Round(v), Minimum, Maximum);
+        Save(n.ToString(CultureInfo.InvariantCulture));
+    }
+
+    private void Save(string text) => _update(s => s with { PackSettings = SettingsMaps.With(s.PackSettings, _key, text) });
+}

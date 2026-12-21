@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "id": "theros-me",
+  "name": "Multiverse Expansion: Theros",
+  "description": "Multiverse Expansion fan set",
+  "defaultEnabled": false,
+  "cards": [
+    {
+      "id": "akros",
+      "name": "Akros",
+      "kind": "plane",
+      "image": "images/akros.jpg"
+    },
+    {
+      "id": "meletis",
+      "name": "Meletis",
+      "kind": "plane",
+      "image": "images/meletis.jpg"
+    },
+    {
+      "id": "nyx",
+      "name": "Nyx",
+      "kind": "plane",
+      "image": "images/nyx.jpg"
+    },
+    {
+      "id": "setessa",
+      "name": "Setessa",
+      "kind": "plane",
+      "image": "images/setessa.jpg"
+    },
+    {
+      "id": "the-underworld",
+      "name": "The Underworld",
+      "kind": "plane",
+      "image": "images/the-underworld.jpg"
+    }
+  ]
+}
