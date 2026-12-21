@@ -62,6 +62,17 @@ public class RegistryTests
     }
 
     [Fact]
+    public void TryCreate_FactoryReturnsNull_ReturnsError()
+    {
+        var registry = new BehaviourRegistry();
+        registry.Register("nothing", _ => null!);
+        var ok = registry.TryCreate(B("nothing"), out var b, out var error);
+        Assert.False(ok);
+        Assert.Null(b);
+        Assert.Equal("Behaviour \"nothing\" returned null", error);
+    }
+
+    [Fact]
     public void TryCreate_MissingParam_ReturnsError()
     {
         var ok = TestRegistry().TryCreate(B("amount"), out var b, out var error);
@@ -214,6 +225,20 @@ public class RegistryTests
         var ctxPending = Assert.IsType<ChoosingWalkTarget>(viaContext);
         Assert.Equal(viaBegin.Targets, ctxPending.Targets);
         Assert.Equal(viaBegin.HellrideTargets, ctxPending.HellrideTargets);
+    }
+
+    [Fact]
+    public void Context_RequestPlaneswalk_WhilePendingOpen_IsNoOp()
+    {
+        var game = GameFactory.Create([Plane("a"), Plane("b"), Plane("c"), Plane("d"), Plane("e"), Plane("f")]);
+        game.Start();
+        var reveal = new RevealResolve(game.State.Active[0], []);
+        var ctx = game.CreateContext([]);
+        ctx.SetPending(reveal);
+
+        ctx.RequestPlaneswalk();
+
+        Assert.Same(reveal, game.State.Pending);
     }
 
     [Fact]

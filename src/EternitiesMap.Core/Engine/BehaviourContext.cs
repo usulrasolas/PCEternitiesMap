@@ -69,6 +69,7 @@ internal sealed partial class BehaviourContext(
 
     public void RequestPlaneswalk()
     {
+        if (state.Pending is not null) return;
         var (targets, hellride) = WalkEngine.ComputeTargets(state);
         if (targets.Count == 0 && hellride.Count == 0) return;
         state.Pending = new ChoosingWalkTarget(targets, hellride);

@@ -1,6 +1,6 @@
 # Eternities Map 2.0 — .NET 10 / Avalonia Rework
 
-Status: for owner approval (builder check done; phenomenon model decided) · Date: 2026-12-19
+Status: implemented in the 2.0 rework (reference spec; kept in sync with the code) · Date: 2026-12-19
 
 ## 1. Intent
 
@@ -157,7 +157,7 @@ How the Plan 1 engine realises the table above:
 
 - **Must-acknowledge reminders** are a `Reminder` event with `MustAcknowledge = true`. The UI shows the blocking dialog; the engine holds no `Pending` for it.
 - **Merged planes** are not a `Pending`: they are simply `State.Active.Count == 2`. Chaos on merged planes runs each card in order; when one sets a `Pending`, the rest wait until it resolves (a completed planeswalk drops them).
-- **Events** as implemented (`GameEvent` subtypes): `PlaneRevealed`, `Planeswalked(To, Hellride)`, `PhenomenonEncountered`, `CountersChanged`, `CountersReset`, `CardsReturned`, `DeckShuffled`, `ForcedPlaneswalk`, `Reminder(Source, Text, MustAcknowledge)`, `ChaosRolled(Card, Automated)`, `TurnAdvanced(Player, Extra)`, `PlayerRemoved`, `ExtraTurnGranted`, `ActivePlayerSet`, `CardMovedInDeck(Card, ToTop)`, `WalkCancelled`, `UndoPerformed(Description)`.
+- **Events** as implemented (`GameEvent` subtypes): `PlaneRevealed`, `Planeswalked(To, Hellride)`, `PhenomenonEncountered`, `CountersChanged`, `CountersReset`, `CardsReturned`, `DeckShuffled`, `DeckEmptied`, `ForcedPlaneswalk`, `Reminder(Source, Text, MustAcknowledge)`, `ChaosRolled(Card, Automated)`, `TurnAdvanced(Player, Extra)`, `PlayerRemoved`, `ExtraTurnGranted`, `ActivePlayerSet`, `CardMovedInDeck(Card, ToTop)`, `WalkCancelled`, `UndoPerformed(Description)`.
 - **A hellride** is reported as `Planeswalked` with `Hellride = true`.
 - **The UI re-reads `Game.State` after every action** (including undo); it must not cache sub-objects such as `State.Turns`, which undo may replace with a new instance.
 
@@ -208,6 +208,7 @@ Rules:
 - `settings` (optional, top level): card-specific settings a pack declares, e.g. `{ "id": "aretopolisMax", "label": "Maximum scroll counters on Aretopolis", "type": "int", "default": 10, "min": 1, "max": 99 }` or `type: "bool"`. The start menu generates controls from them under the pack's entry; behaviours reference them as `"setting:<id>"` (resolved within the same pack). This keeps card names out of C# and lets mods add settings. (Builder-check item, my call.) The 1.x Aretopolis max/reset and Naar Isle reset settings move into the `pca` pack this way; only card-independent settings (finite mode, distance reset, pre-translate reset, reset on return, phenomenon mode and chances §6.3) remain global.
 - `image` and/or `scryfallId` — at least one required.
 - `options[].parent` (optional): id of another option in the same pack; a child option is off whenever an ancestor or the pack itself is off, and its checkbox is disabled in the Card sets UI while preserving its saved value. Unknown parents, self-parents and cycles produce a pack warning and are ignored.
+- Every pack also gets the standard kind toggles `includePlanes` ("Include planes") and `includePhenomena` ("Include phenomena"), both default on, synthesized by the loader when the pack does not declare them. Their ids are reserved for kind filtering: a pack that declares one with a different label/default/parent gets the canonical toggle plus a pack warning. Cards of each kind are included only when the pack and that kind toggle (and any `requiresOption` chain) are on.
 - `requiresOption`: card is included only if that pack option is on. Replaces 1.x's hard-coded ExpPC2019ixgame/throne/workshop/commander toggles.
 - `status: "unsupported"` excludes a card (used for the not-yet-implemented cards so they stay in the data).
 - Unknown behaviour `type`, bad parameters, missing image file, duplicate id → the **card** is skipped and the pack shows a warning in the start menu; a malformed `pack.json` skips the **pack**. Never a crash.
@@ -227,7 +228,7 @@ Each behaviour is a C# class in Core implementing a small interface (`OnChaos`, 
 | `counterOnUpkeep` | amount, `message` template e.g. "{card}: {counters} {counterName} — deals {counters} damage to {player}" | (new; e.g. Naar Isle, Mount Keralia) |
 | `counterOnEnter` | amount, optional `message` template (Reminder after adding) | (new; e.g. Aretopolis) |
 | `thresholdPlaneswalk` | count, resetAfter | flag 5 Aretopolis (max/reset settings) |
-| `onLeaveReset` | when (`always` / `setting:…`) | flag 6 Naar Isle reset |
+| `onLeaveReset` | enabled (true/false or `setting:…`, default true) | flag 6 Naar Isle reset |
 | `onLeaveReminder` | message template, `onlyIfCounters`, `resetAfter` | flag 7 Mount Keralia damage |
 | `chaosReminder` | message template | flag 5 Aretopolis chaos reminder |
 | `chaosRevealResolve` | count | flag 9 Pools of Becoming (3), flag 257 Fertile Lands of Saulvinia (1) |
@@ -305,11 +306,11 @@ Found while reading the code; the new engine's tests cover each.
 
 ## 13. Player tracker
 
-- New Game dialog: optional list of player names (2–12), drag to reorder, "Random first player". Skipping it disables tracker features and the board works like 1.x (manual counters).
+- New Game dialog: optional list of player names (2–12), reorderable with Up/Down buttons, "Random first player". Skipping it disables tracker features and the board works like 1.x (manual counters).
 - **Next turn**: advances to the next player, then fires `OnUpkeep` behaviours of the active plane(s) (merged planes: both), producing toasts.
 - **Extra turn**: the chosen player (default current) takes the next turn; then order resumes from them.
 - **Set active player**: tap a name → becomes active (no upkeep fired; it's a correction).
-- **Remove player**: removes from order; if it was their turn, the next player becomes active.
+- **Remove player**: removes from order; if it was their turn, the next player becomes active and their turn (including upkeep) starts at once.
 - **Undo** (§6.4) reverses any of these.
 
 ## 14. Platforms, build and release

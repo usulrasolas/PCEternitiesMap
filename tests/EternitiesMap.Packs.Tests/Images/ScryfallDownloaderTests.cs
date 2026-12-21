@@ -45,6 +45,24 @@ public sealed class ScryfallDownloaderTests : IDisposable
         => ScryfallClientTests.Pump(_dl.DownloadMissingAsync(cards, p, ct), _time);
 
     [Fact]
+    public async Task Download_CorruptCachedFile_RefetchedAndOverwritten()
+    {
+        var id = NewId();
+        Serve(id);
+        var path = Path.Combine(_dir, Guid.Parse(id).ToString("D") + ".jpg");
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(path, "<html>not an image</html>");
+        Assert.Null(_cache.PathFor(id));
+
+        var s = await Run([Card(id)]);
+
+        Assert.Equal(new DownloadSummary(1, 0, 0, false, null), s);
+        Assert.Equal(2, _handler.Requests.Count);
+        Assert.Equal(path, _cache.PathFor(id));
+        Assert.Equal(Jpeg, File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public async Task Download_FetchesOnlyMissing_RaisesImageStored()
     {
         string cached = NewId(), missing = NewId();

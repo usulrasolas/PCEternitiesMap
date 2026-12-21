@@ -47,9 +47,20 @@ public sealed partial class PackOptionItemViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Why the checkbox is disabled: null when it can be toggled, else what to turn on first.</summary>
+    public string? DisabledReason =>
+        IsEnabled ? null
+        : !_packEnabled ? "Turn on this card set first"
+        : _parent is { } parent ? $"Turn on \"{parent.Label}\" first"
+        : "Turn on this card set first";
+
     /// <summary>False when the pack is off or an ancestor option is off; a disabled checkbox cannot be toggled.</summary>
     [ObservableProperty]
     private bool _isEnabled = true;
+
+    partial void OnIsEnabledChanged(bool value) => OnPropertyChanged(nameof(DisabledReason));
+
+    internal IReadOnlyList<PackOptionItemViewModel> Children => _children;
 
     internal void SetParent(PackOptionItemViewModel parent) => _parent = parent;
     internal void AddChild(PackOptionItemViewModel child) => _children.Add(child);
@@ -61,7 +72,12 @@ public sealed partial class PackOptionItemViewModel : ViewModelBase
         return false;
     }
 
-    internal void SetPackEnabled(bool enabled) => _packEnabled = enabled;
+    internal void SetPackEnabled(bool enabled)
+    {
+        if (_packEnabled == enabled) return;
+        _packEnabled = enabled;
+        OnPropertyChanged(nameof(DisabledReason));
+    }
 
     internal void UpdateDepth(int depth)
     {
@@ -73,7 +89,10 @@ public sealed partial class PackOptionItemViewModel : ViewModelBase
 
     internal void RefreshEnabled()
     {
+        var wasEnabled = IsEnabled;
+        var wasReason = DisabledReason;
         IsEnabled = _packEnabled && (_parent is null || (_parent.IsEnabled && _parent.IsOn));
+        if (IsEnabled == wasEnabled && DisabledReason != wasReason) OnPropertyChanged(nameof(DisabledReason));
         foreach (var child in _children) child.RefreshEnabled();
     }
 }

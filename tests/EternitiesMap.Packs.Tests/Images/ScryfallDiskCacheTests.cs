@@ -47,6 +47,39 @@ public sealed class ScryfallDiskCacheTests : IDisposable
         Assert.Empty(Files());
     }
 
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("html")]
+    [InlineData("truncated")]
+    public void Cache_CorruptCachedFile_PathForNull(string kind)
+    {
+        var path = Path.Combine(_dir, "d6dc655e-d8ef-443a-bb3e-46c7ca1555ba.jpg");
+        Directory.CreateDirectory(_dir);
+        var bytes = kind switch
+        {
+            "empty" => Array.Empty<byte>(),
+            "html" => "<html>error</html>"u8.ToArray(),
+            _ => new byte[] { 0xFF, 0xD8 },
+        };
+        File.WriteAllBytes(path, bytes);
+        var cache = new ScryfallDiskCache(_dir);
+        Assert.Null(cache.PathFor(Id));
+    }
+
+    [Fact]
+    public void Cache_OversizeCachedFile_PathForNull()
+    {
+        var path = Path.Combine(_dir, "d6dc655e-d8ef-443a-bb3e-46c7ca1555ba.jpg");
+        Directory.CreateDirectory(_dir);
+        using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write))
+        {
+            stream.Write(Jpeg, 0, Jpeg.Length);
+            stream.SetLength(ScryfallClient.MaxImageBytes + 1);
+        }
+        var cache = new ScryfallDiskCache(_dir);
+        Assert.Null(cache.PathFor(Id));
+    }
+
     [Fact]
     public void Cache_RejectsOversize()
     {

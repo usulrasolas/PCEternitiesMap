@@ -291,6 +291,74 @@ public class PhenomenonTests
     }
 
     [Fact]
+    public void Official_PickToTopReencountersPersistentPhenomenon_ListedOnce_ConservesCards()
+    {
+        var ph = Phenomenon("ph1", B("persistUntilPlaneswalk"));
+        var pick = Phenomenon("pick", B("phenomenonPickToTop", ("reveal", "3")));
+        var game = Started([.. Planes(5), ph, pick, .. Planes(7).Skip(5)], Official);
+        var total = CardCount.All(game.State).Count;
+        Assert.Equal(9, total);
+
+        var r = WalkTo(game, NorthEast);
+        Assert.Equal(ph, Assert.Single(r.Events.OfType<PhenomenonEncountered>()).Card);
+        Assert.IsType<AcknowledgePhenomenon>(game.State.Pending);
+        CardCount.AssertConserved(game, total);
+
+        var pickResult = Choose(game, "continue");
+        Assert.Equal(pick, Assert.Single(pickResult.Events.OfType<PhenomenonEncountered>()).Card);
+        var pending = Assert.IsType<PickOne>(game.State.Pending);
+        Assert.Contains(ph, pending.Options);
+        CardCount.AssertConserved(game, total);
+
+        var chosen = Choose(game, "test:ph1");
+        Assert.Equal(ph, Assert.Single(chosen.Events.OfType<PhenomenonEncountered>()).Card);
+        Assert.IsType<AcknowledgePhenomenon>(game.State.Pending);
+        CardCount.AssertConserved(game, total);
+
+        var done = Choose(game, "continue");
+        Assert.Single(done.Events.OfType<Planeswalked>());
+        Assert.Null(game.State.Pending);
+        Assert.Null(game.State.Walk);
+        Assert.Equal(ph, Assert.Single(game.State.PersistentPhenomena));
+        CardCount.AssertConserved(game, total);
+    }
+
+    [Fact]
+    public void Official_AllPhenomenaChainCancelled_PersistentPhenomenonStillListed_ConservesCards()
+    {
+        var ph1 = Phenomenon("ph1", B("persistUntilPlaneswalk"));
+        var ph2 = Phenomenon("ph2");
+        var game = Started([Plane("p1"), ph1, ph2], Official);
+        var total = CardCount.All(game.State).Count;
+        Assert.Equal(3, total);
+
+        var r = WalkTo(game, NorthEast);
+        var encounters = r.Events.OfType<PhenomenonEncountered>().Count();
+        ActionResult last = r;
+        for (var i = 0; i < 20 && game.State.Pending is AcknowledgePhenomenon; i++)
+        {
+            last = Choose(game, "continue");
+            encounters += last.Events.OfType<PhenomenonEncountered>().Count();
+            CardCount.AssertConserved(game, total);
+        }
+
+        Assert.Equal(2, encounters);
+        Assert.Null(game.State.Pending);
+        Assert.Null(game.State.Walk);
+        var reminder = Assert.Single(last.Events.OfType<Reminder>());
+        Assert.Equal("No plane could be drawn — the planeswalk is cancelled", reminder.Text);
+        Assert.Equal(ph2, reminder.Source);
+        Assert.False(reminder.MustAcknowledge);
+        Assert.DoesNotContain(last.Events, e => e is Planeswalked);
+        Assert.Equal("p1", game.State.Active.Single().Name);
+        Assert.Single(game.State.Map);
+        Assert.False(game.State.Map.ContainsKey(NorthEast));
+        Assert.Equal(ph1, Assert.Single(game.State.PersistentPhenomena));
+        Assert.Equal([ph1, ph2], game.State.Deck.Cards);
+        CardCount.AssertConserved(game, total);
+    }
+
+    [Fact]
     public void Official_MergeWithFewerThanTwoPlanes_FallsBack_ConservesCards()
     {
         var merge = Phenomenon("merge", B("phenomenonMergePlanes"));

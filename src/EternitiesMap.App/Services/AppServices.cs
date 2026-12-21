@@ -10,7 +10,7 @@ public sealed class AppServices
     private readonly string _builtInDir;
     private readonly string _userDir;
     private readonly IUserSettingsStore _store;
-    private readonly string? _settingsWarning;
+    private string? _settingsWarning;
 
     private AppServices(string builtInDir, string userDir, IUserSettingsStore store)
     {
@@ -37,6 +37,7 @@ public sealed class AppServices
         try
         {
             _store.Save(settings);
+            _settingsWarning = null;
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

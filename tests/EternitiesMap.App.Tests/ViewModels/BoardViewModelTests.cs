@@ -1,4 +1,5 @@
 using EternitiesMap.App.Presentation;
+using EternitiesMap.App.Services;
 using EternitiesMap.App.Tests.TestSupport;
 using EternitiesMap.App.ViewModels;
 using EternitiesMap.Core;
@@ -774,6 +775,52 @@ public class BoardViewModelTests
     }
 
     [Fact]
+    public void BoardVm_MergedPlanes_ManualChaosZoomsAfterPendingChoiceResolves()
+    {
+        var game = MergeGame(Plane("A"), Plane("B", null, Scry));
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(East);
+        Assert.IsType<AcknowledgeOverlay>(board.Overlay);
+        board.ChooseCommand.Execute("continue");
+
+        board.ChaosCommand.Execute(null);
+
+        Assert.IsType<ScryOverlay>(board.Overlay);
+        board.ChooseCommand.Execute("top");
+
+        var zoom = Assert.IsType<ZoomOverlay>(board.Overlay);
+        Assert.Equal(["A"], zoom.Items.Select(i => i.Name));
+
+        board.EscapeCommand.Execute(null);
+        Assert.Null(board.Overlay);
+    }
+
+    [Fact]
+    public async Task BoardVm_CardDetailsCompletesAfterDispose_DoesNotToastOrScheduleTimer()
+    {
+        var links = new DeferredLinks();
+        var game = Started(Plane("Big Plane") with { ScryfallId = "abc" });
+        var board = new BoardViewModel(game, new FakeImages(), _clock, links, () => _backToMenu++);
+        board.CellCommand.Execute(Coord.Origin);
+        var details = Assert.Single(Assert.IsType<ZoomOverlay>(board.Overlay).Items).CardDetailsCommand!;
+        details.Execute(null);
+        var logCount = board.Toasts.Log.Count;
+
+        board.Dispose();
+        links.Complete(false);
+        await Task.Yield();
+
+        Assert.Equal(logCount, board.Toasts.Log.Count);
+        Assert.Empty(board.Toasts.Visible);
+        Assert.Equal(0, _clock.PendingCount);
+
+        board.ShowReason("late warning");
+        Assert.Equal(logCount, board.Toasts.Log.Count);
+        Assert.Equal(0, _clock.PendingCount);
+    }
+
+    [Fact]
     public void BoardVm_ToggleLog_AndShowReason()
     {
         var board = Board(Started());
@@ -785,5 +832,14 @@ public class BoardViewModelTests
 
         board.ShowReason("Nothing to undo");
         Assert.Equal(new PlayerMessage("Nothing to undo", MessageKind.Warning), board.Toasts.Visible.Last());
+    }
+
+    private sealed class DeferredLinks : ILinkOpener
+    {
+        private readonly TaskCompletionSource<bool> _open = new();
+
+        public Task<bool> OpenAsync(Uri uri) => _open.Task;
+        public Task<bool> OpenFolderAsync(string path) => Task.FromResult(true);
+        public void Complete(bool opened) => _open.TrySetResult(opened);
     }
 }

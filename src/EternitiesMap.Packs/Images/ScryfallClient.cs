@@ -19,10 +19,13 @@ public sealed class ScryfallClient
     private readonly RequestGate _gate;
     private readonly TimeProvider _time;
 
-    /// <param name="handler">Should be created with <c>AllowAutoRedirect = false</c>; redirects are treated as errors,
-    /// and a response whose final URI is not the expected host is refused either way.</param>
+    /// <param name="handler">Must have <c>AllowAutoRedirect = false</c>; a redirect-following handler is rejected.
+    /// Redirects are treated as errors, and a response whose final URI is not the expected host is refused either way.</param>
     public ScryfallClient(HttpMessageHandler handler, RequestGate gate, TimeProvider? time = null)
     {
+        if (handler is SocketsHttpHandler { AllowAutoRedirect: true }
+            or HttpClientHandler { AllowAutoRedirect: true })
+            throw new ArgumentException("ScryfallClient needs a handler with redirects disabled.", nameof(handler));
         _time = time ?? TimeProvider.System;
         _http = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
         _gate = gate;
@@ -82,7 +85,8 @@ public sealed class ScryfallClient
             }
             if (code is >= 300 and < 400) return (null, isImage ? "unexpected image host" : $"Scryfall returned {code}");
             var final = resp.RequestMessage?.RequestUri ?? uri;
-            if (final.Scheme != Uri.UriSchemeHttps || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase))
+            if (final.Scheme != Uri.UriSchemeHttps || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase)
+                || !final.IsDefaultPort || final.UserInfo.Length > 0)
                 return (null, "unexpected image host");
             if (!resp.IsSuccessStatusCode) return (null, $"Scryfall returned {code}");
 

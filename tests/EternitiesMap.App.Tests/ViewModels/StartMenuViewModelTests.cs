@@ -349,6 +349,20 @@ public sealed class StartMenuViewModelTests : IDisposable
     }
 
     [Fact]
+    public void StartMenu_Players_BlankAddAvoidsDuplicateOfEditedPlaceholderName()
+    {
+        var p = _f.Menu().Players;
+        p.AddCommand.Execute(null);
+        p.AddCommand.Execute(null);
+        p.RemoveCommand.Execute(p.Names[0]); // leaves "Player 2"
+        p.Names[0].Name = "Player 2 ";        // edited with trailing blank
+        p.AddCommand.Execute(null);           // blank -> next placeholder must skip trimmed "Player 2"
+
+        Assert.Equal(["Player 2 ", "Player 3"], p.Names.Select(n => n.Name));
+        Assert.Null(p.Validation);
+    }
+
+    [Fact]
     public void StartMenu_NewGame_StartsGameWithPlayersInOrder()
     {
         OnePlayablePack();
@@ -480,6 +494,26 @@ public sealed class StartMenuViewModelTests : IDisposable
         Assert.Equal("Settings couldn't be saved: disk full", vm.Banner);
 
         _f.Store.SaveError = null;
+        vm.DistanceReset = !vm.DistanceReset;
+
+        Assert.Null(vm.Banner);
+    }
+
+    [Fact]
+    public void StartMenu_SuccessfulSave_ClearsStaleTransientBanner()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        _f.Store.SaveError = new IOException("disk full");
+        vm.DistanceReset = !vm.DistanceReset;
+        Assert.Equal("Settings couldn't be saved: disk full", vm.Banner);
+
+        _f.Links.Succeeds = false;
+        vm.OpenModsFolderCommand.Execute(null);
+        Assert.Equal("Couldn't open the mods folder", vm.Banner); // stale transient notice over the save error
+
+        _f.Store.SaveError = null;
+        _f.Links.Succeeds = true;
         vm.DistanceReset = !vm.DistanceReset;
 
         Assert.Null(vm.Banner);

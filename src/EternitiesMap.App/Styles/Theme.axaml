@@ -246,6 +246,7 @@
   <Style Selector="Button:not(.card):disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Button.FillDisabled}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Gold.EdgeFaint}" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
   </Style>
   <!-- Keyboard focus: a gold ring and halo (the board's main buttons are never focused, only overlay / modal ones). -->
@@ -523,7 +524,7 @@
   </Style>
   <Style Selector="TextBlock.errorfooter">
     <Setter Property="FontSize" Value="14" />
-    <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="Margin" Value="0,6,4,0" />
   </Style>

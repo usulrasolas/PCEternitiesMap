@@ -20,6 +20,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private PackCatalog? _imagesCatalog;
     private bool _imagesUseScryfall;
     private IImageSource? _images;
+    private readonly object _downloadGate = new();
     private CancellationTokenSource? _download;
     private StartMenuViewModel? _menu;
 
@@ -121,16 +122,34 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     private void StartDownload(ScryfallDownloader downloader, IReadOnlyList<Core.Cards.CardDef> cards)
     {
-        var cts = _download = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        lock (_downloadGate) _download = cts;
         // Task.Run: even the first (synchronous) part of a request must not hold up showing the board.
-        BackgroundDownload = Task.Run(() => downloader.DownloadMissingAsync(cards, null, cts.Token));
+        var download = Task.Run(() => downloader.DownloadMissingAsync(cards, null, cts.Token));
+        BackgroundDownload = download;
+        // Dispose only after the download finishes: it may still read the token while running.
+        _ = download.ContinueWith(_ =>
+        {
+            lock (_downloadGate)
+            {
+                if (ReferenceEquals(_download, cts)) _download = null;
+                cts.Dispose();
+            }
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
     private void CancelDownload()
     {
-        // Not disposed: the running download may still be reading the token; the source holds no timer.
-        _download?.Cancel();
-        _download = null;
+        CancellationTokenSource? cts;
+        lock (_downloadGate)
+        {
+            cts = _download;
+            _download = null;
+        }
+        if (cts is null) return;
+        // Cancel only: the running download may still be reading the token; its continuation disposes the source.
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { /* the download finished and its continuation already disposed it */ }
     }
 
     /// <summary>On the downloading thread: the cache is touched on the UI thread only.</summary>

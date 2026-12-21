@@ -91,12 +91,16 @@ public static partial class ManifestReader
         Str(e, "image", path + ".image", w), Str(e, "scryfallId", path + ".scryfallId", w),
         Str(e, "counterName", path + ".counterName", w), RawIfWrongType(e, "requiresOption", path + ".requiresOption", w),
         RawIfWrongType(e, "status", path + ".status", w), Items(e, "behaviours", w, ReadBehaviour, path + "."),
-        BehavioursMalformed(e), index);
+        BehavioursMalformed(e), index, RequiresOptionMalformed(e));
 
     /// <summary>Present (not null) but not a list whose every entry is an object.</summary>
     private static bool BehavioursMalformed(JsonElement card) =>
         Present(card, "behaviours", out var b)
         && (b.ValueKind != JsonValueKind.Array || b.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.Object));
+
+    /// <summary>Present (not null) but not a string.</summary>
+    private static bool RequiresOptionMalformed(JsonElement card) =>
+        Present(card, "requiresOption", out var r) && r.ValueKind != JsonValueKind.String;
 
     private static BehaviourEntry ReadBehaviour(JsonElement e, string path, List<string> w)
     {

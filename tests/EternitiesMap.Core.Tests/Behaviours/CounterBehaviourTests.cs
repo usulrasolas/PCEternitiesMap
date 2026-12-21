@@ -398,6 +398,25 @@ public class CounterBehaviourTests
     // ---- fixes carried from the Task 6 review ----
 
     [Fact]
+    public void ThresholdPlaneswalk_CounterChangeWhilePendingOpen_DoesNotOverwritePending()
+    {
+        var card = Special("A", "charge",
+            B("counterOnUpkeep", ("amount", "1")),
+            B("thresholdPlaneswalk", ("count", "1")));
+        var game = StartedWith(card);
+        var events = new List<GameEvent>();
+        var reveal = new RevealResolve(card, game.State.Deck.Cards.Take(2).ToList());
+        var ctx = Ctx(game, events);
+        ctx.SetPending(reveal);
+
+        Make(card.Behaviours[0]).OnUpkeep(ctx, card);
+
+        Assert.Equal(1, game.State.GetCounters(card));
+        Assert.Same(reveal, game.State.Pending);
+        Assert.DoesNotContain(events, e => e is ForcedPlaneswalk);
+    }
+
+    [Fact]
     public void RequestPlaneswalk_NothingReachable_DoesNotSetPending()
     {
         var game = GameFactory.Create([Plane("only")]);

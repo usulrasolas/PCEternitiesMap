@@ -11,6 +11,7 @@ internal sealed class ThresholdPlaneswalk(BehaviourParams p) : IBehaviour
     /// <summary>Fires on any increase that leaves the counters at or above the threshold, if a planeswalk is possible.</summary>
     public void OnCounterChanged(IBehaviourContext ctx, CardDef self, int from, int to)
     {
+        if (ctx.State.Pending is not null) return;
         if (!ctx.State.Active.Contains(self)) return;
         var count = ctx.SettingInt(self, _count);
         if (count <= 0 || to <= from || to < count) return;

@@ -5,6 +5,7 @@ using EternitiesMap.Core.Randomness;
 using EternitiesMap.Core.Settings;
 using EternitiesMap.Packs.Loading;
 using EternitiesMap.Packs.Manifest;
+using EternitiesMap.Packs.Settings;
 using EternitiesMap.Packs.Tests.TestSupport;
 
 namespace EternitiesMap.Packs.Tests;
@@ -83,6 +84,24 @@ public class PackLoaderTests
         var p = LoadOne(Pack(Card("x", ", \"scryfallId\": \"abc\"", image: "")));
         Assert.Empty(p.Cards);
         Assert.Equal(["p/x: scryfallId is not a valid Scryfall id", "p/x: needs an image or a scryfallId"], p.Warnings);
+    }
+
+    [Fact]
+    public void Card_EmptyScryfallId_WithImage_LoadsWithoutIt_NoWarning()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"scryfallId\": \"\"")), "a.jpg");
+        var c = Assert.Single(p.Cards);
+        Assert.Null(c.ScryfallId);
+        Assert.Equal("a.jpg", c.ImagePath);
+        Assert.Empty(p.Warnings);
+    }
+
+    [Fact]
+    public void Card_EmptyScryfallId_NoImage_SkippedNeedsImageOrScryfallId()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"scryfallId\": \"\"", image: "")), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal("p/x: needs an image or a scryfallId", Assert.Single(p.Warnings));
     }
 
     [Fact]
@@ -242,6 +261,39 @@ public class PackLoaderTests
         Assert.Empty(p.Manifest.Settings);
     }
 
+    [Theory]
+    [InlineData("1abc")]
+    [InlineData("-abc")]
+    [InlineData("has space")]
+    [InlineData("a.b")]
+    [InlineData("../x")]
+    [InlineData("abc\n")]
+    public void OptionAndSetting_InvalidId_DroppedWithSafeWarning(string id)
+    {
+        var jsonId = System.Text.Json.JsonSerializer.Serialize(id);
+        var p = LoadOne(Pack(Card("x"),
+            ", \"options\": [ { \"id\": " + jsonId + ", \"label\": \"O\" } ], "
+            + "\"settings\": [ { \"id\": " + jsonId + ", \"label\": \"S\", \"type\": \"bool\", \"default\": true } ]"), "a.jpg");
+        Assert.Equal([
+            "p: option #0: id must start with a letter and use only letters, digits, '-' or '_'",
+            "p: setting #0: id must start with a letter and use only letters, digits, '-' or '_'",
+        ], p.Warnings);
+        Assert.Equal(["includePlanes", "includePhenomena"], p.Manifest.Options.Select(o => o.Id));
+        Assert.Empty(p.Manifest.Settings);
+        Assert.Single(p.Cards);
+    }
+
+    [Fact]
+    public void OptionAndSetting_CamelCaseIdsWithDigitsDashUnderscore_Retained()
+    {
+        var p = LoadOne(Pack(Card("x"),
+            ", \"options\": [ { \"id\": \"ixalan_Game-2\", \"label\": \"O\" } ], "
+            + "\"settings\": [ { \"id\": \"Aretopolis_Max-2\", \"label\": \"S\", \"type\": \"int\", \"default\": 2 } ]"), "a.jpg");
+        Assert.Empty(p.Warnings);
+        Assert.Contains(p.Manifest.Options, o => o.Id == "ixalan_Game-2");
+        Assert.Equal("Aretopolis_Max-2", Assert.Single(p.Manifest.Settings).Id);
+    }
+
     [Fact]
     public void Option_DuplicateId_SecondDropped()
     {
@@ -274,10 +326,32 @@ public class PackLoaderTests
     public void Load_PackDeclaringStandardKindOption_KeepsItWithoutDuplicating()
     {
         var p = LoadOne(Pack(Card("x"),
-            ", \"options\": [ { \"id\": \"includePlanes\", \"label\": \"Planes only\", \"default\": true } ]"), "a.jpg");
+            ", \"options\": [ { \"id\": \"includePlanes\", \"label\": \"Include planes\", \"default\": true } ]"), "a.jpg");
         Assert.Empty(p.Warnings);
         Assert.Equal(["includePlanes", "includePhenomena"], p.Manifest.Options.Select(o => o.Id));
-        Assert.Equal("Planes only", p.Manifest.Options[0].Label);
+        Assert.Equal(StandardPackOptions.IncludePlanes, p.Manifest.Options[0]);
+    }
+
+    [Fact]
+    public void Load_PackDeclaringLegacyStandardKindOption_ReplacedWithCanonicalAndWarned()
+    {
+        var json = Pack(
+            Card("plain") + "," + Card("gated", ", \"requiresOption\": \"includePlanes\""),
+            ", \"defaultEnabled\": true, \"options\": [ { \"id\": \"includePlanes\", \"label\": \"Bonus cards\", \"default\": false } ]");
+        var catalog = PackCatalog.Load(new InMemoryPackSource("built-in").Add("f", json, "a.jpg"),
+            new InMemoryPackSource("user"), Registry);
+        Assert.Empty(catalog.Failures);
+        var p = Assert.Single(catalog.Packs).Pack;
+        Assert.Equal(["includePlanes", "includePhenomena"], p.Manifest.Options.Select(o => o.Id));
+        Assert.Equal(StandardPackOptions.IncludePlanes, p.Manifest.Options[0]);
+        Assert.Equal("Include planes", p.Manifest.Options[0].Label);
+        Assert.True(p.Manifest.Options[0].Default);
+        Assert.Equal(["p: option \"includePlanes\" is reserved; using the standard kind toggle"], p.Warnings);
+        Assert.Equal(["p:plain", "p:gated"], p.Cards.Select(c => c.Id));
+        Assert.Equal("includePlanes", p.RequiredOptionByCardId["gated"]);
+        var settings = new ResolvedPackSettings(catalog, new UserSettings());
+        Assert.True(settings.IsOptionOn("p", StandardPackOptions.IncludePlanesId));
+        Assert.Equal(["p:plain", "p:gated"], DeckAssembler.EnabledCards(catalog, settings).Select(c => c.Id));
     }
 
     [Fact]
@@ -411,6 +485,29 @@ public class PackLoaderTests
             ", \"options\": [ { \"id\": \"o\", \"label\": \"O\", \"default\": true } ]"), "a.jpg");
         Assert.Empty(p.Cards);
         Assert.Equal($"p/x: requires unknown option \"{value}\"", Assert.Single(p.Warnings));
+    }
+
+    [Fact]
+    public void Card_BooleanRequiresOption_MatchingOptionIdTrue_StillSkipped()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"requiresOption\": true"),
+            ", \"options\": [ { \"id\": \"true\", \"label\": \"T\", \"default\": true } ]"), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal("p/x: requires unknown option \"true\"", Assert.Single(p.Warnings));
+        Assert.Equal(["true", "includePlanes", "includePhenomena"], p.Manifest.Options.Select(o => o.Id));
+        Assert.Empty(p.RequiredOptionByCardId);
+    }
+
+    [Fact]
+    public void Card_BooleanRequiresOption_BooleanOptionId_DroppedAndCardSkipped()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"requiresOption\": true"),
+            ", \"options\": [ { \"id\": true, \"label\": \"T\", \"default\": true } ]"), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Contains("p: options[0].id: expected text", p.Warnings);
+        Assert.Contains("p: option #0: missing id", p.Warnings);
+        Assert.Contains("p/x: requires unknown option \"true\"", p.Warnings);
+        Assert.Equal(["includePlanes", "includePhenomena"], p.Manifest.Options.Select(o => o.Id));
     }
 
     [Fact]

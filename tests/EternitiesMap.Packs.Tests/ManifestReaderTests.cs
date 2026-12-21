@@ -75,6 +75,7 @@ public class ManifestReaderTests
         Assert.Equal("phenomenon", m.Cards[1].Kind);
         Assert.Equal("persistUntilPlaneswalk", Assert.Single(m.Cards[1].Behaviours).Type);
         Assert.Equal("ixalanGame", m.Cards[2].RequiresOption);
+        Assert.False(m.Cards[2].RequiresOptionMalformed);
         Assert.Equal("unsupported", m.Cards[2].Status);
         Assert.Null(m.Cards[2].ScryfallId);
         Assert.Empty(m.Cards[2].Behaviours);
@@ -220,6 +221,7 @@ public class ManifestReaderTests
     {
         var r = ManifestReader.Read(OneCard("\"kind\": \"plane\", \"image\": \"i.jpg\", \"requiresOption\": " + json));
         Assert.Equal(marker, r.Manifest!.Cards[0].RequiresOption);
+        Assert.True(r.Manifest.Cards[0].RequiresOptionMalformed);
         Assert.Contains("cards[0].requiresOption: expected text", r.Warnings);
     }
 
@@ -230,6 +232,7 @@ public class ManifestReaderTests
             + "\"scryfallId\": null, \"counterName\": null, \"behaviours\": null"));
         var c = r.Manifest!.Cards[0];
         Assert.Null(c.RequiresOption);
+        Assert.False(c.RequiresOptionMalformed);
         Assert.Null(c.Status);
         Assert.Null(c.ScryfallId);
         Assert.Null(c.CounterName);

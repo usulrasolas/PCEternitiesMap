@@ -59,11 +59,12 @@ public sealed class CrashReporterTests : IDisposable
     [Fact]
     public void Log_KeepsOnlyTheNewestReports()
     {
-        var log = new CrashLog(_dir);
+        var now = new DateTime(2026, 1, 2, 3, 4, 5, 678);
+        var log = new CrashLog(_dir, () => now);
         for (var i = 0; i < CrashLog.KeepReports + 5; i++)
         {
             log.Write(Thrown("n" + i), fatal: false);
-            Thread.Sleep(2); // distinct millisecond stamps
+            now = now.AddMilliseconds(2); // distinct timestamps, no wall-clock sleep
         }
         var files = Directory.GetFiles(_dir, "crash-*.txt");
         Assert.Equal(CrashLog.KeepReports, files.Length);

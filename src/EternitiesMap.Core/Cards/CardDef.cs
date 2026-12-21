@@ -17,7 +17,13 @@ public sealed record CardDef(
 
     /// <summary>True when the card declares a counter or has a behaviour that reads or changes counters.</summary>
     public bool UsesCounters =>
-        !string.IsNullOrWhiteSpace(CounterName) || Behaviours.Any(b => CounterBehaviourTypes.Contains(b.Type));
+        !string.IsNullOrWhiteSpace(CounterName) || Behaviours.Any(BehaviourUsesCounters);
+
+    private static bool BehaviourUsesCounters(BehaviourDef behaviour) =>
+        CounterBehaviourTypes.Contains(behaviour.Type)
+        || behaviour.Params.Values.Any(v =>
+            v.Contains("{counters}", StringComparison.Ordinal) ||
+            v.Contains("{counterName}", StringComparison.Ordinal));
 
     /// <summary>Text before the first ':' of <see cref="Id"/>.</summary>
     public string PackId

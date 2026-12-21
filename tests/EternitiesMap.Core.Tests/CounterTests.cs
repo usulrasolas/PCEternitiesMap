@@ -43,6 +43,34 @@ public class CounterTests
         Assert.False(other.UsesCounters);
     }
 
+    [Theory]
+    [InlineData("chaosReminder", "roll at {counters}")]
+    [InlineData("chaosReminder", "roll at {counterName}")]
+    [InlineData("chaosPlaneswalkThenChaos", "walk at {counters}")]
+    [InlineData("chaosPlaneswalkThenChaos", "walk at {counterName}")]
+    public void CardDef_UsesCounters_FromPlaceholderInBehaviourParams(string type, string message)
+    {
+        var card = new CardDef("test:c", "C", CardKind.Plane, null,
+            [new BehaviourDef(type, new Dictionary<string, string> { ["message"] = message })]);
+        Assert.True(card.UsesCounters);
+    }
+
+    [Fact]
+    public void CardDef_UsesCounters_EmptyParamChaosReminder_StaysFalse()
+    {
+        var card = new CardDef("test:c", "C", CardKind.Plane, null,
+            [new BehaviourDef("chaosReminder", new Dictionary<string, string>())]);
+        Assert.False(card.UsesCounters);
+    }
+
+    [Fact]
+    public void CardDef_UsesCounters_BehaviourMessageWithoutCounterPlaceholders_StaysFalse()
+    {
+        var card = new CardDef("test:c", "C", CardKind.Plane, null,
+            [new BehaviourDef("chaosReminder", new Dictionary<string, string> { ["message"] = "{card} does a thing" })]);
+        Assert.False(card.UsesCounters);
+    }
+
     [Fact]
     public void AdjustCounter_ChangesAndEmits()
     {

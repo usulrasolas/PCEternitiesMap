@@ -34,7 +34,11 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
     /// <summary>Ids of the zoomed cards; null when nothing is zoomed.</summary>
     private IReadOnlyList<string>? _zoomed;
+
+    /// <summary>Manual chaos cards waiting for an open pending choice to resolve before they are zoomed.</summary>
+    private readonly List<string> _deferredZoom = [];
     private bool _confirmingLeave;
+    private bool _disposed;
 
     /// <param name="initialEvents">The events of <c>Game.Start()</c>, shown like an action's events.</param>
     public BoardViewModel(Game game, IImageSource images, IClock clock, ILinkOpener links, Action backToMenu,
@@ -68,6 +72,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     /// <summary>Stops listening for image changes and cancels the toast timers (the image source outlives the board).</summary>
     public void Dispose()
     {
+        _disposed = true;
         _images.ImageChanged -= OnImageChanged;
         Toasts.Dispose();
     }
@@ -183,7 +188,11 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private bool _isLogOpen;
 
     /// <summary>Shows why a control is disabled (a tap on a disabled control on a touch screen).</summary>
-    public void ShowReason(string reason) => Toasts.Add(new PlayerMessage(reason, MessageKind.Warning));
+    public void ShowReason(string reason)
+    {
+        if (_disposed) return;
+        Toasts.Add(new PlayerMessage(reason, MessageKind.Warning));
+    }
 
     /// <summary>Why every board action is disabled right now (a message to acknowledge, or the leave question); null when free.</summary>
     private string? BlockReason => Modal is not null ? AcknowledgeFirst : _confirmingLeave ? AnswerFirst : null;
@@ -207,16 +216,20 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     /// <summary>Turns events into toasts and queued modals; zooms cards whose chaos the players must resolve.</summary>
     private void Show(IEnumerable<GameEvent> events)
     {
-        var toRead = new List<string>();
         foreach (var e in events)
         {
-            // A chaos ability the engine can't automate: zoom the card so the players can read it.
-            if (e is ChaosRolled { Automated: false } chaos) toRead.Add(chaos.Card.Id);
+            if (e is UndoPerformed)
+            {
+                _deferredZoom.Clear();
+                _zoomed = null;
+            }
+            // A chaos ability the engine can't automate: zoom the card so the players can read it. While a Pending
+            // is open the zoom waits in the queue until it resolves with nothing pending.
+            if (e is ChaosRolled { Automated: false } chaos) _deferredZoom.Add(chaos.Card.Id);
             if (EventText.For(e) is not { } message) continue;
             Toasts.Add(message);
             if (message.Kind == MessageKind.MustAcknowledge) _modals.Enqueue(message);
         }
-        if (toRead.Count > 0) _zoomed = toRead;
     }
 
     private void Planeswalk() =>
@@ -339,7 +352,16 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     {
         if (_confirmingLeave)
             return new ConfirmOverlay(LeaveQuestion, [new("Leave", _leaveCommand), new("Stay", _stayCommand)]);
-        if (state.Pending is not null) _zoomed = null;
+        if (state.Pending is not null)
+        {
+            _zoomed = null;
+        }
+        else if (_deferredZoom.Count > 0)
+        {
+            // The pending choice that was open has resolved: show the cards that needed manual chaos resolution.
+            _zoomed = [.. _deferredZoom];
+            _deferredZoom.Clear();
+        }
 
         return state.Pending switch
         {
@@ -389,7 +411,9 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     /// <summary>Opens the card on Scryfall; says so when the browser couldn't be launched.</summary>
     private async Task OpenDetailsAsync(CardDef card)
     {
-        if (!await _links.OpenAsync(ScryfallSearch(card))) ShowReason($"Couldn't open {card.Name} on Scryfall");
+        var opened = await _links.OpenAsync(ScryfallSearch(card));
+        if (_disposed) return;
+        if (!opened) ShowReason($"Couldn't open {card.Name} on Scryfall");
     }
 
     /// <summary>Scryfall's exact-name search for the card (issue #6).</summary>

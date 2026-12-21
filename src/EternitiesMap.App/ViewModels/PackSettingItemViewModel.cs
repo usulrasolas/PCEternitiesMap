@@ -29,7 +29,11 @@ public sealed partial class PackSettingItemViewModel : ViewModelBase
 
     /// <summary>False while the owning card set is off; the saved value is kept for when it is enabled again.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisabledReason))]
     private bool _isEnabled;
+
+    /// <summary>Why the setting is disabled: null while the card set is on, else what to turn on first.</summary>
+    public string? DisabledReason => IsEnabled ? null : "Turn on this card set first";
 
     public string Id { get; }
     public string Label { get; }

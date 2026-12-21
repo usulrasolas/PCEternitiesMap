@@ -31,6 +31,7 @@ public partial class App : Application
             var services = AppServices.Load(AppPaths.BuiltInPacks(AppContext.BaseDirectory), AppPaths.UserPacks(),
                 new JsonUserSettingsStore(AppPaths.SettingsFile()));
             MainWindow? window = null;
+            IDisposable? uiThreadWatch = null;
             var links = new LauncherLinkOpener(() => window);
             var cardBack = BitmapLoader.CardBack();
             // One handler for the app's lifetime; redirects are refused (the client checks hosts itself).
@@ -47,6 +48,7 @@ public partial class App : Application
             window = new MainWindow { DataContext = main };
             window.Closed += (_, _) =>
             {
+                uiThreadWatch?.Dispose();
                 menu.CancelDownloadCommand.Execute(null);
                 main.Dispose();
                 http.Dispose();
@@ -58,7 +60,7 @@ public partial class App : Application
             main.CopyText = text => window.Clipboard is { } clipboard
                 ? clipboard.SetTextAsync(text)
                 : Task.FromException(new InvalidOperationException("Clipboard isn't available"));
-            crashes.WatchUiThread(main, () => desktop.Shutdown());
+            uiThreadWatch = crashes.WatchUiThread(main, () => desktop.Shutdown());
             if (crashes.Log.TakeUnseenFatal() is { } lastCrash)
                 main.ShowNotice(ErrorCards.Get(ErrorCards.CriticalLogic), "Eternities Map closed unexpectedly last time.", lastCrash);
             desktop.MainWindow = window;

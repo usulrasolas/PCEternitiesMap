@@ -38,7 +38,19 @@ public sealed partial class PackItemViewModel : ViewModelBase
         foreach (var option in options) option.SetPackEnabled(_enabled);
         foreach (var option in options.Where(o => !o.HasParent)) option.UpdateDepth(0);
         foreach (var option in options.Where(o => !o.HasParent)) option.RefreshEnabled();
-        Options = options;
+
+        // Depth-first: each option is immediately followed by its subtree; roots keep manifest order.
+        var ordered = new List<PackOptionItemViewModel>(options.Count);
+        var visited = new HashSet<PackOptionItemViewModel>();
+        void AddSubtree(PackOptionItemViewModel option)
+        {
+            if (!visited.Add(option)) return;
+            ordered.Add(option);
+            foreach (var child in option.Children) AddSubtree(child);
+        }
+        foreach (var option in options.Where(o => !o.HasParent)) AddSubtree(option);
+        foreach (var option in options) AddSubtree(option); // defensive: never drop an option in an unexpected cycle
+        Options = ordered;
 
         Settings = m.Settings.Where(s => s.Type != PackSettingType.Unknown)
             .Select(s => new PackSettingItemViewModel(Id, s, resolved.Get(Id, s.Id), update, _enabled)).ToList();

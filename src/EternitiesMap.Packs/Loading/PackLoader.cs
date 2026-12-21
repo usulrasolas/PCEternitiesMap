@@ -10,9 +10,13 @@ namespace EternitiesMap.Packs.Loading;
 public static partial class PackLoader
 {
     private const string SettingPrefix = "setting:";
+    private const string IdRule = "id must start with a letter and use only letters, digits, '-' or '_'";
 
     [GeneratedRegex(@"\A[a-z0-9][a-z0-9-]*\z")]
     private static partial Regex IdPattern();
+
+    [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9_-]*\z")]
+    private static partial Regex NamedIdPattern();
 
     /// <summary>A reader warning about a card: "cards[i]: problem" or "cards[i].field…: problem".</summary>
     [GeneratedRegex(@"^cards\[(\d+)\](?:\.([^:]+))?: (.*)$")]
@@ -62,10 +66,20 @@ public static partial class PackLoader
         {
             var o = m.Options[i];
             if (o.Id.Length == 0) warnings.Add($"{m.Id}: option #{i}: missing id");
+            else if (!NamedIdPattern().IsMatch(o.Id)) warnings.Add($"{m.Id}: option #{i}: {IdRule}");
             else if (options.Any(x => x.Id == o.Id)) warnings.Add($"{m.Id}: option \"{o.Id}\": duplicate id");
-            else options.Add(o);
+            else
+            {
+                var standard = StandardPackOptions.All.FirstOrDefault(s => s.Id == o.Id);
+                if (standard is null || o == standard) options.Add(o);
+                else
+                {
+                    warnings.Add($"{m.Id}: option \"{o.Id}\" is reserved; using the standard kind toggle");
+                    options.Add(standard);
+                }
+            }
         }
-        // Every pack offers the standard kind toggles; a pack that declares one itself keeps its declaration.
+        // Every pack offers the standard kind toggles; conflicting declarations were replaced above.
         foreach (var standard in StandardPackOptions.All)
             if (!options.Any(x => x.Id == standard.Id)) options.Add(standard);
 
@@ -76,6 +90,7 @@ public static partial class PackLoader
         {
             var s = m.Settings[i];
             if (s.Id.Length == 0) { warnings.Add($"{m.Id}: setting #{i}: missing id"); continue; }
+            if (!NamedIdPattern().IsMatch(s.Id)) { warnings.Add($"{m.Id}: setting #{i}: {IdRule}"); continue; }
             if (settings.Any(x => x.Id == s.Id)) { warnings.Add($"{m.Id}: setting \"{s.Id}\": duplicate id"); continue; }
             var problem = SettingProblem(s);
             if (problem is not null) warnings.Add($"{m.Id}: setting \"{s.Id}\": {problem}");
@@ -236,12 +251,16 @@ public static partial class PackLoader
             default: return Skip("kind must be \"plane\" or \"phenomenon\"", "kind");
         }
 
-        // A malformed id is treated as absent: the card still loads from its own image, if it has one.
+        // An empty id is treated as absent; a non-empty invalid guid is treated as absent with a warning.
         var scryfallId = e.ScryfallId;
-        if (!string.IsNullOrEmpty(scryfallId) && !Guid.TryParse(scryfallId, out _))
+        if (scryfallId is not null)
         {
-            note = "scryfallId is not a valid Scryfall id";
-            scryfallId = null;
+            if (scryfallId.Length == 0) scryfallId = null;
+            else if (!Guid.TryParse(scryfallId, out _))
+            {
+                note = "scryfallId is not a valid Scryfall id";
+                scryfallId = null;
+            }
         }
 
         var hasImage = !string.IsNullOrEmpty(e.Image);
@@ -257,8 +276,8 @@ public static partial class PackLoader
             }
         }
 
-        if (e.RequiresOption is not null && !optionIds.Contains(e.RequiresOption))
-            return Skip($"requires unknown option \"{e.RequiresOption}\"", "requiresOption");
+        if (e.RequiresOptionMalformed || e.RequiresOption is not null && !optionIds.Contains(e.RequiresOption))
+            return Skip($"requires unknown option \"{e.RequiresOption ?? ""}\"", "requiresOption");
         if (e.BehavioursMalformed) return Skip("behaviours must be a list of objects", "behaviours");
 
         var behaviours = new List<BehaviourDef>();

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using EternitiesMap.App.Layout;
+using EternitiesMap.Core.Geometry;
 
 namespace EternitiesMap.App.Controls;
 
@@ -23,6 +24,7 @@ public sealed class BoardViewport : Panel
     private ScreenLayout? _layout;
     private Rect _content;
     private bool _hasLayout;
+    private TopLevel? _topLevel;
 
     // Drag state: the press position is kept until the threshold is crossed, then the pointer is captured.
     private IPointer? _pressPointer;
@@ -46,8 +48,6 @@ public sealed class BoardViewport : Panel
         Children.Add(Surface);
         GestureRecognizers.Add(new PinchGestureRecognizer());
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
-        AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Bubble, handledEventsToo: true);
-        AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerCaptureLostEvent, OnPointerCaptureLost);
         AddHandler(PointerWheelChangedEvent, OnPointerWheelChanged, RoutingStrategies.Bubble);
         Pinch += OnPinch;
@@ -55,6 +55,28 @@ public sealed class BoardViewport : Panel
     }
 
     public BoardSurface Surface { get; }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _topLevel = TopLevel.GetTopLevel(this);
+        if (_topLevel is not { } topLevel) return;
+        // Listen in the tunnel on the window: a pending press that starts in the board and crosses into a sibling
+        // panel before the drag threshold must still pan (the board never sees moves outside itself).
+        topLevel.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        topLevel.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (_topLevel is { } topLevel)
+        {
+            topLevel.RemoveHandler(PointerMovedEvent, OnPointerMoved);
+            topLevel.RemoveHandler(PointerReleasedEvent, OnPointerReleased);
+        }
+        _topLevel = null;
+        base.OnDetachedFromVisualTree(e);
+    }
 
     /// <summary>Current zoom (1 = fit-to-window, up to <see cref="MaxZoom"/>).</summary>
     public double Zoom { get; private set; } = MinZoom;
@@ -106,6 +128,34 @@ public sealed class BoardViewport : Panel
         CancelDrag();
         _pinching = false;
         SetView(MinZoom, default);
+    }
+
+    /// <summary>Pans the view minimally so a cell is inside the board area (when its zoomed size fits).</summary>
+    public void EnsureCellVisible(Coord cell)
+    {
+        if (!_hasLayout || _layout is not { } layout) return;
+        CellRect? target = null;
+        foreach (var c in layout.Cells)
+        {
+            if (c.Cell != cell) continue;
+            target = c;
+            break;
+        }
+        if (target is not { } cellRect) return;
+        var rect = new Rect(cellRect.X - layout.Board.X, cellRect.Y - layout.Board.Y, cellRect.Width, cellRect.Height);
+        var viewport = layout.Board.Size;
+        var pan = new Vector(
+            EnsureAxisVisible(Pan.X, rect.X, rect.Right, Zoom, viewport.Width),
+            EnsureAxisVisible(Pan.Y, rect.Y, rect.Bottom, Zoom, viewport.Height));
+        if (pan != Pan) SetView(Zoom, pan);
+    }
+
+    private static double EnsureAxisVisible(double pan, double start, double end, double zoom, double viewport)
+    {
+        var scaledStart = start * zoom;
+        var scaledEnd = end * zoom;
+        if (scaledEnd - scaledStart >= viewport) return viewport / 2 - (scaledStart + scaledEnd) / 2;
+        return Math.Clamp(pan, -scaledStart, viewport - scaledEnd);
     }
 
     private void SetView(double zoom, Vector pan)

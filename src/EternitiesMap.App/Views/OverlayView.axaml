@@ -5,6 +5,7 @@
              xmlns:controls="using:EternitiesMap.App.Controls"
              x:Class="EternitiesMap.App.Views.OverlayView"
              x:DataType="vm:OverlayViewModel"
+             KeyboardNavigation.TabNavigation="Cycle"
              Background="{DynamicResource Scrim}">
   <!-- A pending choice, a zoomed card or a confirmation, centred over the board (at most 90% of the window). -->
   <UserControl.Styles>

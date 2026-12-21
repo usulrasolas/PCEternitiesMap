@@ -1351,4 +1351,198 @@ public class BoardViewTests
             .Where(b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible).ToList();
         Assert.Equal(2, zoomButtons.Count);
     }
+
+    [AvaloniaFact]
+    public void Board_ZoomOverlay_BlocksBoardShortcuts_EscapeCloses()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        var viewport = Viewport(view);
+        Wheel(window, VisualRect(viewport, window).Center, 3);
+        var zoom = viewport.Zoom;
+        var pan = viewport.Pan;
+        Assert.True(zoom > 1.3, $"zoom {zoom}");
+
+        Key(window, Avalonia.Input.Key.C); // P0 has no automated chaos: opens the zoom overlay
+        var overlay = Assert.IsType<ZoomOverlay>(vm.Overlay);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        // Focused overlay buttons still take Space normally; move the focus away so Space tests the blocked shortcut.
+        view.Focusable = true;
+        Assert.True(view.Focus());
+
+        var active = game.State.Turns!.Active;
+        Key(window, Avalonia.Input.Key.C);
+        Assert.Same(overlay, vm.Overlay);
+        Key(window, Avalonia.Input.Key.N);
+        Assert.Equal(active, game.State.Turns.Active);
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Null(game.State.Pending);
+        Assert.Same(overlay, vm.Overlay);
+        Key(window, Avalonia.Input.Key.Z, RawInputModifiers.Control);
+        Assert.Equal(active, game.State.Turns.Active);
+        Key(window, Avalonia.Input.Key.R);
+        Assert.Equal(zoom, viewport.Zoom, 3);
+        Assert.Equal(pan.X, viewport.Pan.X, 3);
+        Assert.Equal(pan.Y, viewport.Pan.Y, 3);
+        Key(window, Avalonia.Input.Key.L);
+        Assert.False(vm.IsLogOpen);
+        Key(window, Avalonia.Input.Key.M);
+        Assert.Same(overlay, vm.Overlay);
+
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.Null(vm.Overlay);
+    }
+
+    [AvaloniaFact]
+    public void Board_RShortcut_BlockedWhileModalOrConfirmOpen()
+    {
+        var game = Started();
+        var vm = Board(game, initial: [new Reminder(Plane("P0"), "Read this first", true)]);
+        var (window, view) = Show(vm);
+        var viewport = Viewport(view);
+        viewport.ZoomAt(new Point(400, 300), 3);
+        window.UpdateLayout();
+        var zoom = viewport.Zoom;
+        var pan = viewport.Pan;
+        Assert.True(zoom > 1.5 && (Math.Abs(pan.X) > 0.5 || Math.Abs(pan.Y) > 0.5), $"zoom {zoom} pan {pan}");
+
+        Key(window, Avalonia.Input.Key.R);
+        Assert.Equal(zoom, viewport.Zoom, 3);
+        Assert.Equal(pan.X, viewport.Pan.X, 3);
+        Assert.Equal(pan.Y, viewport.Pan.Y, 3);
+        Assert.NotNull(vm.Modal);
+
+        Key(window, Avalonia.Input.Key.Enter); // acknowledges the modal
+        Assert.Null(vm.Modal);
+
+        vm.MenuCommand.Execute(null);
+        window.UpdateLayout();
+        Assert.IsType<ConfirmOverlay>(vm.Overlay);
+        Key(window, Avalonia.Input.Key.R);
+        Assert.Equal(zoom, viewport.Zoom, 3);
+        Assert.Equal(pan.X, viewport.Pan.X, 3);
+        Assert.Equal(pan.Y, viewport.Pan.Y, 3);
+        Assert.IsType<ConfirmOverlay>(vm.Overlay);
+
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.Null(vm.Overlay);
+    }
+
+    [AvaloniaFact]
+    public void Board_Overlay_FocusesButton_AndKeepsFocusAcrossCounterRebuild()
+    {
+        var vm = Board(Started(Plane("P0", "scroll")));
+        var (window, view) = Show(vm);
+
+        vm.CellCommand.Execute(Coord.Origin);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.Equal(KeyboardNavigationMode.Cycle, KeyboardNavigation.GetTabNavigation(overlay));
+        var focused = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Same(overlay, focused.FindAncestorOfType<OverlayView>());
+
+        var plus = overlay.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "+");
+        Assert.True(plus.Focus());
+        Click(window, Centre(plus, window));
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.Equal(1, vm.ActiveCounters[0].Value);
+        var rebuilt = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var kept = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Same(rebuilt, kept.FindAncestorOfType<OverlayView>());
+        Assert.Equal("+", kept.Content as string);
+    }
+
+    [AvaloniaFact]
+    public void Board_ArrowTargetOffScreen_PansTargetIntoView()
+    {
+        var game = Started();
+        var vm = Board(game);
+        var (window, view) = Show(vm, 1920, 1080);
+        var viewport = Viewport(view);
+        var viewportRect = VisualRect(viewport, window);
+        Wheel(window, viewportRect.Center, 50);
+        Assert.Equal(BoardViewport.MaxZoom, viewport.Zoom, 3);
+        viewport.PanBy(new Vector(-10000, -10000));
+        window.UpdateLayout();
+        Assert.False(Inside(VisualRect(CardAt(view, East), window), viewportRect), "target should start off-screen");
+
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        Key(window, Avalonia.Input.Key.Right);
+
+        Assert.Equal(East, vm.KeyboardTarget);
+        var targetRect = VisualRect(CardAt(view, East), window);
+        Assert.True(Inside(targetRect, viewportRect), $"selected target {targetRect} outside viewport {viewportRect}");
+    }
+
+    [AvaloniaFact]
+    public void Board_F11_RestoresPreviousWindowState()
+    {
+        var vm = Board(Started());
+        var (window, _) = Show(vm);
+        Assert.Equal(WindowState.Normal, window.WindowState);
+
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.FullScreen, window.WindowState);
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.Normal, window.WindowState);
+
+        window.WindowState = WindowState.Maximized;
+        Assert.Equal(WindowState.Maximized, window.WindowState);
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.FullScreen, window.WindowState);
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.Maximized, window.WindowState);
+    }
+
+    [AvaloniaFact]
+    public void Board_DragNearViewportEdge_ContinuesIntoRightPanel()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm, 1920, 1080);
+        var viewport = Viewport(view);
+        var rect = VisualRect(viewport, window);
+        Wheel(window, rect.Center, 50);
+        Assert.Equal(BoardViewport.MaxZoom, viewport.Zoom, 3);
+        var before = viewport.Pan;
+
+        var from = new Point(rect.Right - 3, rect.Center.Y);
+        var to = new Point(rect.Right + 80, rect.Center.Y + 20);
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(to, MouseButton.Left);
+        window.UpdateLayout();
+
+        Assert.True(Math.Abs(viewport.Pan.X - before.X) > Eps || Math.Abs(viewport.Pan.Y - before.Y) > Eps,
+            $"drag across the board edge did not pan: {before} -> {viewport.Pan}");
+        Assert.Null(vm.Overlay);
+        Assert.False(vm.IsChoosingWalkTarget);
+    }
+
+    [AvaloniaFact]
+    public void Board_Keyboard_LTogglesLog_AndMOpensMenu()
+    {
+        var vm = Board(Started(players: ["Ann", "Bob"]));
+        var (window, _) = Show(vm);
+        Assert.False(vm.IsLogOpen);
+
+        Key(window, Avalonia.Input.Key.L);
+        Assert.True(vm.IsLogOpen);
+        Key(window, Avalonia.Input.Key.L);
+        Assert.False(vm.IsLogOpen);
+
+        Key(window, Avalonia.Input.Key.M);
+        Assert.IsType<ConfirmOverlay>(vm.Overlay);
+        Assert.Equal(BoardViewModel.LeaveQuestion, vm.Overlay.Title);
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.Null(vm.Overlay);
+    }
 }
