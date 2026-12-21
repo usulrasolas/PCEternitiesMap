@@ -42,14 +42,15 @@ public sealed class BitmapLoaderTests : IDisposable
 
     private static Color PixelAt(Bitmap bitmap, int x, int y)
     {
-        var size = bitmap.PixelSize;
-        var stride = size.Width * 4;
-        var bytes = new byte[stride * size.Height];
-        var handle = System.Runtime.InteropServices.GCHandle.Alloc(bytes, System.Runtime.InteropServices.GCHandleType.Pinned);
-        try { bitmap.CopyPixels(new PixelRect(size), handle.AddrOfPinnedObject(), bytes.Length, stride); }
-        finally { handle.Free(); }
-        var i = y * stride + x * 4;
-        return Color.FromRgb(bytes[i + 2], bytes[i + 1], bytes[i]);
+        // Copy through a known BGRA8888 target: the source bitmap's native channel order differs across platforms
+        // (RGBA on macOS, BGRA on Windows/Linux).
+        using var bgra = new WriteableBitmap(bitmap.PixelSize, bitmap.Dpi, PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var locked = bgra.Lock();
+        bitmap.CopyPixels(locked);
+        var pixel = new byte[4];
+        System.Runtime.InteropServices.Marshal.Copy(
+            IntPtr.Add(locked.Address, y * locked.RowBytes + x * 4), pixel, 0, 4);
+        return Color.FromRgb(pixel[2], pixel[1], pixel[0]);
     }
 
     [AvaloniaFact]
