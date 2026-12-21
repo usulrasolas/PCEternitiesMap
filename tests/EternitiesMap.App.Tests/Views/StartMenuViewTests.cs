@@ -100,6 +100,55 @@ public sealed class StartMenuViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_NestedAndPackOptionsDisableInUi()
+    {
+        _f.WritePack(_f.BuiltIn, "nested", StartMenuFixture.Pack("nested", extra: """
+            , "options": [
+              { "id": "parent", "label": "Parent option", "default": true },
+              { "id": "child", "label": "Child option", "default": true, "parent": "parent" },
+              { "id": "grandchild", "label": "Grandchild option", "default": true, "parent": "child" } ]
+            """));
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        CheckBox Box(string label) => view.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Content as string == label);
+        var pack = Box("Pack nested");
+        var parent = Box("Parent option");
+        var child = Box("Child option");
+        var grandchild = Box("Grandchild option");
+        Assert.True(parent.IsEffectivelyEnabled && child.IsEffectivelyEnabled && grandchild.IsEffectivelyEnabled);
+
+        parent.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(parent.IsEffectivelyEnabled);
+        Assert.False(child.IsEffectivelyEnabled);
+        Assert.False(grandchild.IsEffectivelyEnabled);
+        Assert.True(child.IsChecked);
+
+        parent.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(child.IsEffectivelyEnabled && grandchild.IsEffectivelyEnabled);
+        Assert.True(child.IsChecked);
+
+        pack.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.False(parent.IsEffectivelyEnabled);
+        Assert.False(child.IsEffectivelyEnabled);
+        Assert.False(grandchild.IsEffectivelyEnabled);
+        Assert.True(child.IsChecked);
+
+        pack.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(parent.IsEffectivelyEnabled && child.IsEffectivelyEnabled && grandchild.IsEffectivelyEnabled);
+    }
+
+    [AvaloniaFact]
     public void StartMenuView_CardSetsTab_ScryfallControls()
     {
         var vm = _f.Menu();

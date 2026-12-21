@@ -24,9 +24,24 @@ public sealed partial class PackItemViewModel : ViewModelBase
         _enabled = resolved.IsPackEnabled(Id);
         _toggled = saved.PackEnabled.ContainsKey(Id);
         _defaultEnabled = m.DefaultEnabled;
-        Options = m.Options.Select(o => new PackOptionItemViewModel(Id, o, resolved.IsOptionOn(Id, o.Id), update)).ToList();
+
+        var options = m.Options.Select(o => new PackOptionItemViewModel(Id, o,
+            saved.Options.TryGetValue(Id + "/" + o.Id, out var on) ? on : o.Default, update)).ToList();
+        var byId = options.ToDictionary(o => o.Id, StringComparer.Ordinal);
+        foreach (var option in options)
+        {
+            if (option.ParentId is not { } parentId || !byId.TryGetValue(parentId, out var parent)) continue;
+            if (ReferenceEquals(parent, option) || parent.IsDescendantOf(option.Id)) continue; // defensive cycle guard
+            option.SetParent(parent);
+            parent.AddChild(option);
+        }
+        foreach (var option in options) option.SetPackEnabled(_enabled);
+        foreach (var option in options.Where(o => !o.HasParent)) option.UpdateDepth(0);
+        foreach (var option in options.Where(o => !o.HasParent)) option.RefreshEnabled();
+        Options = options;
+
         Settings = m.Settings.Where(s => s.Type != PackSettingType.Unknown)
-            .Select(s => new PackSettingItemViewModel(Id, s, resolved.Get(Id, s.Id), update)).ToList();
+            .Select(s => new PackSettingItemViewModel(Id, s, resolved.Get(Id, s.Id), update, _enabled)).ToList();
     }
 
     public string Id { get; }
@@ -52,6 +67,9 @@ public sealed partial class PackItemViewModel : ViewModelBase
     {
         _toggled = true;
         OnPropertyChanged(nameof(ShowOverrideHint));
+        foreach (var option in Options) option.SetPackEnabled(value);
+        foreach (var option in Options.Where(o => !o.HasParent)) option.RefreshEnabled();
+        foreach (var setting in Settings) setting.IsEnabled = value;
         _update(s => s with { PackEnabled = SettingsMaps.With(s.PackEnabled, Id, value) });
     }
 }

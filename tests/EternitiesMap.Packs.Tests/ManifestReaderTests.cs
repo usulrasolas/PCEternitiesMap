@@ -322,4 +322,32 @@ public class ManifestReaderTests
         Assert.Null(r.Error);
         Assert.Equal(1, r.Manifest!.FormatVersion);
     }
+
+    [Fact]
+    public void Read_OptionParent_ParsesAndDefaultsToNull()
+    {
+        var r = ManifestReader.Read("""
+            { "formatVersion": 1, "id": "a", "name": "A", "options": [
+              { "id": "parent", "label": "P", "default": true },
+              { "id": "child", "label": "C", "default": false, "parent": "parent" },
+              { "id": "other", "label": "O", "default": false, "parent": null } ] }
+            """);
+        Assert.Null(r.Error);
+        Assert.Empty(r.Warnings);
+        Assert.Null(r.Manifest!.Options[0].Parent);
+        Assert.Equal("parent", r.Manifest.Options[1].Parent);
+        Assert.Null(r.Manifest.Options[2].Parent);
+    }
+
+    [Fact]
+    public void Read_WrongTypedOptionParent_WarnsAndIsAbsent()
+    {
+        var r = ManifestReader.Read("""
+            { "formatVersion": 1, "id": "a", "name": "A", "options": [
+              { "id": "child", "label": "C", "default": false, "parent": 5 } ] }
+            """);
+        Assert.Null(r.Error);
+        Assert.Null(r.Manifest!.Options[0].Parent);
+        Assert.Contains("options[0].parent: expected text", r.Warnings);
+    }
 }

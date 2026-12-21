@@ -544,6 +544,83 @@ public sealed class StartMenuViewModelTests : IDisposable
         Assert.False(_f.Store.Saved!.PackEnabled["two"]);
     }
 
+    private const string NestedOptions = """
+        , "options": [
+          { "id": "parent", "label": "Parent option", "default": true },
+          { "id": "child", "label": "Child option", "default": true, "parent": "parent" },
+          { "id": "grandchild", "label": "Grandchild option", "default": true, "parent": "child" } ]
+        """;
+
+    [Fact]
+    public void StartMenu_NestedOptions_DisableCascadeAndRestorePreservedValues()
+    {
+        _f.WritePack(_f.BuiltIn, "nested", StartMenuFixture.Pack("nested", extra: NestedOptions));
+        var vm = _f.Menu();
+        var pack = Assert.Single(vm.Packs);
+        var parent = pack.Options.Single(o => o.Id == "parent");
+        var child = pack.Options.Single(o => o.Id == "child");
+        var grandchild = pack.Options.Single(o => o.Id == "grandchild");
+        Assert.True(parent.IsEnabled && child.IsEnabled && grandchild.IsEnabled);
+        Assert.Equal([0, 1, 2], new[] { parent.Depth, child.Depth, grandchild.Depth });
+
+        parent.IsOn = false;
+        Assert.True(parent.IsEnabled);
+        Assert.False(child.IsEnabled);
+        Assert.False(grandchild.IsEnabled);
+        Assert.True(child.IsOn);
+        Assert.True(grandchild.IsOn);
+        Assert.False(_f.Store.Saved!.Options.ContainsKey("nested/child"));
+        Assert.False(_f.Store.Saved.Options.ContainsKey("nested/grandchild"));
+
+        parent.IsOn = true;
+        Assert.True(parent.IsEnabled && child.IsEnabled && grandchild.IsEnabled);
+        Assert.True(child.IsOn && grandchild.IsOn);
+
+        child.IsOn = false;
+        Assert.True(child.IsEnabled);
+        Assert.False(grandchild.IsEnabled);
+        Assert.True(grandchild.IsOn);
+
+        child.IsOn = true;
+        Assert.True(grandchild.IsEnabled);
+        Assert.True(grandchild.IsOn);
+    }
+
+    [Fact]
+    public void StartMenu_PackOff_DisablesOptionsAndSettings_PreservingValues()
+    {
+        _f.Store = new StartMenuFixture.FakeStore(new UserSettings
+        {
+            Options = new Dictionary<string, bool> { ["nested/child"] = true },
+            PackSettings = new Dictionary<string, string> { ["nested/flag"] = "true" },
+        });
+        _f.WritePack(_f.BuiltIn, "nested", StartMenuFixture.Pack("nested", defaultEnabled: false,
+            extra: NestedOptions + ", \"settings\": [ { \"id\": \"flag\", \"label\": \"A flag\", \"type\": \"bool\", \"default\": true } ]"));
+        var vm = _f.Menu();
+        var pack = Assert.Single(vm.Packs);
+        var parent = pack.Options.Single(o => o.Id == "parent");
+        var child = pack.Options.Single(o => o.Id == "child");
+        var grandchild = pack.Options.Single(o => o.Id == "grandchild");
+        var setting = Assert.Single(pack.Settings);
+        Assert.False(pack.Enabled);
+        Assert.All(pack.Options, o => Assert.False(o.IsEnabled));
+        Assert.False(setting.IsEnabled);
+        Assert.True(child.IsOn);
+        Assert.True(setting.BoolValue);
+
+        pack.Enabled = true;
+        Assert.True(parent.IsEnabled && child.IsEnabled && grandchild.IsEnabled);
+        Assert.True(setting.IsEnabled);
+        Assert.True(child.IsOn);
+        Assert.True(setting.BoolValue);
+
+        pack.Enabled = false;
+        Assert.All(pack.Options, o => Assert.False(o.IsEnabled));
+        Assert.False(setting.IsEnabled);
+        Assert.True(child.IsOn);
+        Assert.True(setting.BoolValue);
+    }
+
     [Fact]
     public void StartMenu_Banner_SummarisesStartupWarnings()
     {

@@ -82,6 +82,25 @@ public class BuiltInPacksTests
     }
 
     [Fact]
+    public void BuiltInPacks_Pc2019Options_AreTopLevelAndOffWhilePackOff()
+    {
+        var catalog = Catalog.Value;
+        var pc2019 = catalog.Find("pc2019")!;
+        Assert.Equal(["ixalanGame", "monarch", "contraption", "commanderCards"],
+            pc2019.Manifest.Options.Select(o => o.Id));
+        Assert.All(pc2019.Manifest.Options, o => Assert.Null(o.Parent));
+        var saved = new UserSettings
+        {
+            Options = pc2019.Manifest.Options.ToDictionary(o => "pc2019/" + o.Id, _ => true),
+        };
+        var settings = new ResolvedPackSettings(catalog, saved);
+        Assert.False(settings.IsPackEnabled("pc2019"));
+        Assert.All(pc2019.Manifest.Options, o => Assert.False(settings.IsOptionOn("pc2019", o.Id)));
+        var deck = DeckAssembler.EnabledCards(catalog, settings);
+        Assert.DoesNotContain(deck, c => c.PackId == "pc2019");
+    }
+
+    [Fact]
     public void BuiltInPacks_UnsupportedCards_AreExcluded_AndImagesResolve()
     {
         var pc2019 = Catalog.Value.Find("pc2019")!;

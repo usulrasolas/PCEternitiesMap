@@ -124,14 +124,15 @@
                     <ItemsControl ItemsSource="{Binding Options}" Margin="32,0,0,0">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:PackOptionItemViewModel">
-                          <CheckBox Content="{Binding Label}" IsChecked="{Binding IsOn}" />
+                          <CheckBox Content="{Binding Label}" IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}"
+                                    Margin="{Binding Indent}" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <ItemsControl ItemsSource="{Binding Settings}" Margin="32,0,0,0">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:PackSettingItemViewModel">
-                          <StackPanel>
+                          <StackPanel IsEnabled="{Binding IsEnabled}">
                             <CheckBox Content="{Binding Label}" IsChecked="{Binding BoolValue}" IsVisible="{Binding IsBool}" />
                             <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsInt}">
                               <NumericUpDown Value="{Binding IntValue}" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
