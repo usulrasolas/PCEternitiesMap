@@ -68,7 +68,8 @@ public partial class BoardView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        foreach (var cell in _cells) Diamond.Children.Remove(cell);
+        BoardViewport.ResetView(); // a new game/board starts fit to the window
+        foreach (var cell in _cells) BoardViewport.Surface.Children.Remove(cell);
         _cells.Clear();
         if (Vm is not { } vm) return;
         foreach (var cellVm in vm.Cells)
@@ -78,7 +79,7 @@ public partial class BoardView : UserControl
             DiamondPanel.SetCell(card, cellVm.Coord);
             _cells.Add(card);
         }
-        Diamond.Children.InsertRange(0, _cells); // under the panels; the overlay, toasts and modal are later siblings of the Diamond
+        BoardViewport.Surface.Children.AddRange(_cells); // under the panels, log drawer and overlays (later siblings of the Diamond)
     }
 
     private void ApplyScale(ScreenLayout layout, Size size)
@@ -91,6 +92,7 @@ public partial class BoardView : UserControl
         Resources["Size.Symbol"] = Math.Max(16, 30 * ui);
         ApplyGlowTokens(ui);
         var inset = DiamondPanel.ScaledInset(Diamond.Inset, size.Height);
+        BoardViewport.Layout = layout;
         Resources["Margin.Outer"] = new Thickness(inset); // full-height layers (the log drawer) float like the panels
         Resources["DrawerWidth"] = Math.Max(0, Math.Min(size.Width - 2 * inset, Math.Max(320, 0.3 * size.Width)));
         // Toasts live in the board area (DiamondRegion.Board); 30% of the long side, so portrait toasts aren't a narrow column.
@@ -134,7 +136,7 @@ public partial class BoardView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>While a message is open, Space/Enter = OK. Otherwise: Space = Planeswalk/Cancel (unless a button or menu item has the focus), C = Chaos, N = Next turn, Ctrl+Z = Undo, Esc = close zoom/cancel walk, F11 = full screen.</summary>
+    /// <summary>While a message is open, Space/Enter = OK. Otherwise: Space = Planeswalk/Cancel (unless a button or menu item has the focus), C = Chaos, N = Next turn, Ctrl+Z = Undo, R = reset board zoom/pan, Esc = close zoom/cancel walk, F11 = full screen.</summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (Vm is not { } vm) return;
@@ -164,6 +166,7 @@ public partial class BoardView : UserControl
             case Key.C when !ctrl: Invoke(vm, vm.ChaosCommand, vm.ChaosDisabledReason); break;
             case Key.N when !ctrl && vm.Tracker is { } tracker: Invoke(vm, tracker.NextTurnCommand, tracker.TurnDisabledReason); break;
             case Key.Z when ctrl: Invoke(vm, vm.UndoCommand, vm.UndoDisabledReason); break;
+            case Key.R when !ctrl: ResetView(); break;
             case Key.Escape: vm.EscapeCommand.Execute(null); break;
             case Key.F11: ToggleFullScreen(); break;
             default: return;
@@ -185,6 +188,10 @@ public partial class BoardView : UserControl
         if (_topLevel is Window window)
             window.WindowState = window.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
     }
+
+    private void ResetView() => BoardViewport.ResetView();
+
+    private void OnResetViewClick(object? sender, RoutedEventArgs e) => ResetView();
 
     /// <summary>Disabled buttons take no input, so a tap lands on their "explain" wrapper: show the tooltip reason.</summary>
     private void ExplainDisabled(object? sender, PointerPressedEventArgs e)

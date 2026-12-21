@@ -10,12 +10,14 @@
     Main action buttons (panels, tracker) are Focusable=False: a mouse click must not leave the focus there, or Space
     (Planeswalk) would press them again. Overlay and modal buttons stay focusable so Space/Enter press the focused one.
     Spec §12. DiamondPanel places every region from one BoardLayout.Compute call (inside the outer margin); BoardView
-    adds the 25 cells (code-behind) underneath the layers below. Z-order: backdrop, board and panels, log drawer,
-    toasts (all in the DiamondPanel), then the overlay and the modal over the whole window (scrim included).
+    adds the 25 cells (code-behind) inside BoardViewport, the clipped board region that zooms and pans them. Z-order:
+    backdrop, board and panels, log drawer, toasts (all in the DiamondPanel), then the overlay and the modal over the
+    whole window (scrim included). Panels, toasts and overlays are siblings of the board viewport and stay fixed.
   -->
   <Panel>
   <controls:VoidBackdrop />
   <controls:DiamondPanel Name="Diamond" Inset="{DynamicResource Space.Outer}">
+    <controls:BoardViewport Name="BoardViewport" controls:DiamondPanel.Region="Board" />
     <Border controls:DiamondPanel.Region="TopBars" Classes="panel" Margin="{DynamicResource Gap.TopBars}">
       <Grid RowDefinitions="Auto,*">
         <Panel Grid.Row="0" IsVisible="{Binding Tracker, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -83,6 +85,8 @@
           </Border>
           <Button Name="LogButton" Content="Log" Focusable="False" Command="{Binding ToggleLogCommand}" />
           <Button Name="MenuButton" Content="Menu" Focusable="False" Command="{Binding MenuCommand}" />
+          <Button Name="ResetViewButton" Content="Reset view" Focusable="False" Click="OnResetViewClick"
+                  ToolTip.Tip="Fit the board to the window (R)" />
           <Border Classes="pill" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Cards left in the planar deck">
             <TextBlock Name="CardsLeftText" Text="{Binding CardsLeft}" TextWrapping="NoWrap" />
           </Border>
