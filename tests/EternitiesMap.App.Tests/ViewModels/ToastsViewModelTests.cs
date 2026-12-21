@@ -63,4 +63,21 @@ public class ToastsViewModelTests
         Assert.Empty(toasts.Visible);
         Assert.Equal("Take 3 damage", Assert.Single(toasts.Log).Text);
     }
+
+    [Fact]
+    public void Toasts_Dispose_CancelsVisibleTimers()
+    {
+        var clock = new FakeClock();
+        var toasts = new ToastsViewModel(clock);
+        toasts.Add(Info("one"));
+        toasts.Add(Info("two"));
+        Assert.Equal(2, clock.PendingCount);
+
+        toasts.Dispose();
+
+        Assert.Equal(0, clock.PendingCount);
+        Assert.Empty(toasts.Visible);
+        clock.Advance(TimeSpan.FromSeconds(10)); // nothing fires after dispose
+        Assert.Empty(toasts.Visible);
+    }
 }

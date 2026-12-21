@@ -246,6 +246,16 @@ public sealed class StartMenuViewModelTests : IDisposable
         p.RemoveCommand.Execute(p.Names[0]);
         Assert.Equal(11, p.Names.Count);
         Assert.True(p.AddCommand.CanExecute(null));
+
+        // Removing a player then adding a blank name still picks a unique placeholder.
+        var q = _f.Menu().Players;
+        q.AddCommand.Execute(null);
+        q.AddCommand.Execute(null);
+        Assert.Equal(["Player 1", "Player 2"], q.Names.Select(n => n.Name));
+        q.RemoveCommand.Execute(q.Names[0]);
+        q.AddCommand.Execute(null);
+        Assert.Equal(["Player 2", "Player 3"], q.Names.Select(n => n.Name));
+        Assert.Null(q.Validation);
     }
 
     [Fact]

@@ -5,8 +5,8 @@ namespace EternitiesMap.Core.Behaviours.Builtin;
 /// <summary>Forces a planeswalk when the active card's counters reach <c>count</c>; a count of 0 or less disables it.</summary>
 internal sealed class ThresholdPlaneswalk(BehaviourParams p) : IBehaviour
 {
-    private readonly string _count = p.Required("count");
-    private readonly string _resetAfter = p.Optional("resetAfter", "true");
+    private readonly string _count = p.RequiredIntOrSetting("count");
+    private readonly string _resetAfter = p.OptionalBoolOrSetting("resetAfter", "true");
 
     /// <summary>Fires on any increase that leaves the counters at or above the threshold, if a planeswalk is possible.</summary>
     public void OnCounterChanged(IBehaviourContext ctx, CardDef self, int from, int to)

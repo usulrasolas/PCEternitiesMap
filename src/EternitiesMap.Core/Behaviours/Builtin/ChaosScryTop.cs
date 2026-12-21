@@ -8,12 +8,15 @@ internal sealed class ChaosScryTop : IBehaviour
 {
     public ChaosScryTop(BehaviourParams p)
     {
-        if (p.RequiredInt("count") != 1)
-            throw new ArgumentException("\"count\" must be 1");
+        var count = p.RequiredInt("count");
+        if (p.Errors.Count == 0 && count != 1) p.Reject("\"count\" must be 1");
     }
 
     public int RequiredDeckCards => 1;
+    public bool SetsPendingOnChaos => true;
 
-    public void OnChaos(IBehaviourContext ctx, CardDef self) =>
-        ctx.SetPending(new ScryTop(self, ctx.State.Deck.Peek()!));
+    public void OnChaos(IBehaviourContext ctx, CardDef self)
+    {
+        if (ctx.State.Deck.Peek() is { } card) ctx.SetPending(new ScryTop(self, card));
+    }
 }

@@ -42,6 +42,7 @@ public class GameStartTests
     [InlineData(PhenomenonMode.Off, 4, 0)]
     [InlineData(PhenomenonMode.Classic, 4, 2)]
     [InlineData(PhenomenonMode.Official, 6, 0)]
+    [InlineData(PhenomenonMode.OnMap, 6, 0)]
     public void Constructor_PhenomenaRouting_ByMode(PhenomenonMode mode, int deckCount, int poolCount)
     {
         var cards = Enumerable.Range(1, 4).Select(i => TestCards.Plane($"p{i}"))
@@ -145,5 +146,29 @@ public class GameStartTests
         var r = game.Start();
         Assert.False(r.Ok);
         Assert.Equal("The game has already started", r.Reason);
+    }
+
+    private sealed class ThrowAfter(int calls) : Randomness.IRandom
+    {
+        private int _calls;
+        public int NextInt(int maxExclusive)
+        {
+            if (++_calls > calls) throw new InvalidOperationException("shuffle failed");
+            return 0;
+        }
+    }
+
+    [Fact]
+    public void Start_Throws_RollsBackState()
+    {
+        var game = GameFactory.Create(SixPlanes(), random: new ThrowAfter(2));
+        var before = game.State.Clone();
+
+        var ex = Assert.Throws<InvalidOperationException>(() => game.Start());
+        Assert.Equal("shuffle failed", ex.Message);
+        GameStateAssert.Equal(before, game.State);
+        Assert.Empty(game.State.Map);
+        Assert.Null(game.State.Pending);
+        Assert.Equal("Nothing to undo", game.UndoBlockedReason);
     }
 }

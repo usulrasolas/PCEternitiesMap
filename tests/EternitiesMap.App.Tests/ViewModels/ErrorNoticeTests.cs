@@ -67,10 +67,31 @@ public sealed class ErrorNoticeTests : IDisposable
         Assert.Equal("the report", copied);
         Assert.Equal("Report copied — paste it into your bug report", main.Notice.CopyStatus);
 
-        main.Notice.ReportOnGitHubCommand.Execute(null);
+        await main.Notice!.ReportOnGitHubCommand.ExecuteAsync(null);
         var uri = Assert.Single(_f.Links.Opened);
         Assert.StartsWith("https://github.com/usulrasolas/PCEternitiesMap/issues/new", uri.ToString());
         Assert.Contains("ui%20boom", uri.AbsoluteUri);
+
+        _f.Links.Succeeds = false;
+        await main.Notice.OpenLogFolderCommand.ExecuteAsync(null);
+        Assert.Equal("Couldn't open the log folder", main.Notice.CopyStatus);
+        await main.Notice.ReportOnGitHubCommand.ExecuteAsync(null);
+        Assert.Equal("Couldn't open GitHub in your browser", main.Notice.CopyStatus);
+        File.Delete(log);
+    }
+
+    [Fact]
+    public async Task CopyReport_ClipboardFailure_ShowsMessage()
+    {
+        var log = Path.Combine(Path.GetTempPath(), $"emap-crash-test-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(log, "the report");
+        var main = Main();
+        main.CopyText = _ => Task.FromException(new InvalidOperationException("no clipboard"));
+        main.ShowNotice(ErrorCards.Get(ErrorCards.Unhandled), "ui boom", log);
+
+        await main.Notice!.CopyReportCommand.ExecuteAsync(null);
+
+        Assert.Contains("Couldn't copy the report", main.Notice.CopyStatus);
         File.Delete(log);
     }
 

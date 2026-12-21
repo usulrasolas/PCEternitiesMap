@@ -9,6 +9,7 @@ internal sealed class ChaosRevealResolve(BehaviourParams p) : IBehaviour
     private readonly int _count = p.AtLeast("count", p.RequiredInt("count"), 1);
 
     public int RequiredDeckCards => _count;
+    public bool SetsPendingOnChaos => true;
 
     public void OnChaos(IBehaviourContext ctx, CardDef self)
     {

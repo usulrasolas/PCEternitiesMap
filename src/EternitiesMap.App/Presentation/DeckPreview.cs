@@ -15,6 +15,7 @@ public static class DeckPreview
         if (cards.Count == 0) return "Planar deck: no cards — turn on at least one card set";
         var planes = cards.Count(c => c.Kind == CardKind.Plane);
         var phenomena = cards.Count - planes;
+        if (planes == 0) return "Planar deck: no planes — turn on at least one card set with planes";
         return mode switch
         {
             PhenomenonMode.Official or PhenomenonMode.OnMap =>

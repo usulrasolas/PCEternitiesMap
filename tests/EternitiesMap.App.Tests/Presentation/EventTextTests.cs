@@ -24,6 +24,7 @@ public class EventTextTests
     [Fact] public void Planeswalked_One() => Is("Planeswalked to Alpha", MessageKind.Info, new Planeswalked([A], false));
     [Fact] public void Planeswalked_Hellride() => Is("Hellrode to Alpha", MessageKind.Info, new Planeswalked([A], true));
     [Fact] public void Planeswalked_Two() => Is("Planeswalked to Alpha and Beta", MessageKind.Info, new Planeswalked([A, B], false));
+    [Fact] public void Planeswalked_HellrideTwo() => Is("Hellrode to Alpha and Beta", MessageKind.Info, new Planeswalked([A, B], true));
     [Fact] public void PhenomenonEncountered() => Is("Phenomenon: Storm", MessageKind.Info, new PhenomenonEncountered(TestCards.Phen("Storm")));
     [Fact] public void CountersChanged_Named() => Is("Alpha: 3 time counters", MessageKind.Info, new CountersChanged(TestCards.Plane("Alpha", "time counters"), 2, 3));
     [Fact] public void CountersChanged_Unnamed() => Is("Alpha: 3 counters", MessageKind.Info, new CountersChanged(A, 2, 3));

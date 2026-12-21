@@ -248,6 +248,28 @@ public class PhenomenonTests
     }
 
     [Fact]
+    public void Official_PickToTop_RevealsExactTopCardsIncludingPhenomena()
+    {
+        var pick = Phenomenon("pick", B("phenomenonPickToTop", ("reveal", "3")));
+        var ph = Phenomenon("ph");
+        var game = Started([.. Planes(5), pick, Plane("p6"), ph, Plane("p7"), Plane("p8"), Plane("p9"), Plane("p10")], Official);
+        var total = CardCount.All(game.State).Count;
+
+        WalkTo(game, NorthEast);
+        var pending = Assert.IsType<PickOne>(game.State.Pending);
+        Assert.Equal(["p6", "ph", "p7"], pending.Options.Select(c => c.Name));
+        Assert.Equal(["p8", "p9", "p10"], game.State.Deck.Cards.Select(c => c.Name));
+        CardCount.AssertConserved(game, total);
+
+        var done = Choose(game, "test:p6");
+        Assert.Single(done.Events.OfType<Planeswalked>());
+        Assert.Equal("p6", game.State.Active.Single().Name);
+        // Filling the new neighbours drew p8 and p9; the rest stay in the deck with the bottomed cards.
+        Assert.Equal(["p10", "ph", "p7", "pick"], game.State.Deck.Cards.Select(c => c.Name));
+        CardCount.AssertConserved(game, total);
+    }
+
+    [Fact]
     public void Official_RedrawChain_EveryPersistingPhenomenonPersists_ConservesCards()
     {
         var ph1 = Phenomenon("ph1", B("persistUntilPlaneswalk"));
@@ -285,6 +307,32 @@ public class PhenomenonTests
         ContinueAll(game, total);
         Assert.Equal("p6", game.State.Active.Single().Name);
         Assert.Null(game.State.Walk);
+    }
+
+    [Fact]
+    public void Classic_BrokenEncounterBehaviour_FallsBackToAcknowledge()
+    {
+        var registry = Core.Behaviours.BehaviourRegistry.CreateDefault();
+        registry.Register("claimsWithoutPending", _ => new ClaimsWithoutPending());
+        var ph = Phenomenon("ph", B("claimsWithoutPending"));
+        var cards = Planes(12).Append(ph).ToList();
+        var settings = Classic(hellride: 100);
+        var identity = Enumerable.Range(1, 11).Reverse();
+        var game = GameFactory.Create(cards, settings, new ScriptedRandom([.. identity, 0, 0]), registry: registry);
+        Assert.True(game.Start().Ok);
+
+        var r = WalkTo(game, NorthEast);
+        Assert.Equal(ph, Assert.Single(r.Events.OfType<PhenomenonEncountered>()).Card);
+        var ack = Assert.IsType<AcknowledgePhenomenon>(game.State.Pending);
+        Assert.Equal(ph, ack.Phenomenon);
+        Assert.True(game.Choose("continue").Ok);
+        Assert.Null(game.State.Pending);
+        Assert.Null(game.State.Walk);
+    }
+
+    private sealed class ClaimsWithoutPending : Core.Behaviours.IBehaviour
+    {
+        public bool OnEncounteredAsPhenomenon(Core.Behaviours.IBehaviourContext ctx, CardDef self) => true;
     }
 
     // ---- pick to top ----

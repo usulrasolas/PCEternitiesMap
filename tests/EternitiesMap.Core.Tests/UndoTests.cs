@@ -208,6 +208,16 @@ public class UndoTests
         game.Undo();
         GameStateAssert.Equal(before, game.State);
     }
+
+    [Fact]
+    public void Undo_NoOpActions_PushNothing()
+    {
+        var game = Started(Planes(20), null, Names);
+        Assert.True(game.RollChaos().Ok); // plain plane: only the manual-chaos event, no state change
+        Assert.Equal("Nothing to undo", game.UndoBlockedReason);
+        Assert.True(game.SetActivePlayer("Ann").Ok); // already active
+        Assert.Equal("Nothing to undo", game.UndoBlockedReason);
+    }
 }
 
 public class UndoFailureTests

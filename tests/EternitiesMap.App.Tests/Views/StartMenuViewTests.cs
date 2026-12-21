@@ -1,8 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using EternitiesMap.App.Presentation;
 using EternitiesMap.App.Tests.TestSupport;
 using EternitiesMap.App.Tests.ViewModels;
 using EternitiesMap.App.ViewModels;
@@ -181,10 +185,39 @@ public sealed class StartMenuViewTests : IDisposable
         Assert.Contains(window.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.Text == "No cards are enabled");
         var quit = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ErrorQuitButton");
         Assert.False(quit.IsVisible);
+        var ok = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ErrorOkButton");
+        Assert.True(ok.IsFocused); // focus moves to the error card, not left on the menu behind it
+        var content = window.GetVisualDescendants().OfType<ContentControl>().First(c => ReferenceEquals(c.Content, main.Current));
+        Assert.False(content.IsEnabled); // Tab/keyboard cannot reach the menu behind the card
 
-        window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ErrorOkButton").Command!.Execute(null);
+        ok.Command!.Execute(null);
         window.UpdateLayout();
         Assert.Null(main.Notice);
         Assert.False(layer.IsVisible);
+        Assert.True(content.IsEnabled);
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_BoardErrorCard_BlocksBoardShortcuts()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var menu = new StartMenuViewModel(_f.Services(), _f.Links, main.ShowGame, _f.User, new FixedRandom(0));
+        main.ShowMenu(menu);
+        var window = new MainWindow { DataContext = main, Width = 1280, Height = 800 };
+        window.Show();
+        menu.NewGameCommand.Execute(null);
+        window.UpdateLayout();
+        var board = Assert.IsType<BoardViewModel>(main.Current);
+        main.ShowNotice(ErrorCards.Get(ErrorCards.Unhandled), "boom");
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        window.KeyPress(Key.C, RawInputModifiers.None, PhysicalKey.None, null);
+        window.KeyRelease(Key.C, RawInputModifiers.None, PhysicalKey.None, null);
+        window.UpdateLayout();
+
+        Assert.Null(board.Overlay); // C did not roll chaos / zoom behind the error card
+        Assert.NotNull(main.Notice);
     }
 }

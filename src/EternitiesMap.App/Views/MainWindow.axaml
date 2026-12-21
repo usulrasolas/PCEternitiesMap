@@ -8,7 +8,8 @@
         Title="Eternities Map"
         WindowState="Maximized" Width="1280" Height="800" MinWidth="640" MinHeight="480">
   <Panel>
-  <ContentControl Content="{Binding Current}">
+  <ContentControl Content="{Binding Current}"
+                  IsEnabled="{Binding Notice, Converter={x:Static ObjectConverters.IsNull}}">
     <ContentControl.DataTemplates>
       <DataTemplate DataType="vm:StartMenuViewModel">
         <views:StartMenuView />

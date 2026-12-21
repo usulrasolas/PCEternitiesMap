@@ -285,6 +285,9 @@ public class BoardViewTests
         Click(window, Centre(Named<Button>(view, "ChaosButton"), window));
         Assert.IsType<RevealOverlay>(vm.Overlay);
         Assert.Equal(2, view.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "OverlayCardFrame"));
+        // Inert overlay cards are not keyboard focus stops.
+        Assert.All(view.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("card")),
+            b => Assert.False(b.Focusable));
 
         Click(window, Centre(view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Done"), window));
 
@@ -337,6 +340,8 @@ public class BoardViewTests
         var overlay = Assert.IsType<PickOverlay>(vm.Overlay);
         Assert.Equal(pending.Options.Select(c => c.Name), overlay.Cards.Select(c => c.Name));
         Assert.All(overlay.Cards, c => Assert.True(c.IsPickable));
+        Assert.All(view.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("card")),
+            b => Assert.True(b.Focusable));
         Assert.Equal(["Undo"], overlay.Buttons.Select(b => b.Label));
         Assert.Equal("Interplanar Tunnel: Choose the plane to put on top of the planar deck", overlay.Title);
         var frames = view.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "OverlayCardFrame").ToList();
@@ -419,6 +424,24 @@ public class BoardViewTests
             Assert.True(Inside(rect, new Rect(0, 0, 1080, 1920)), $"{name} at {rect}");
         }
         Assert.Contains("portrait", view.Classes);
+    }
+
+    [AvaloniaFact]
+    public void Board_PortraitPersistentPhenomena_SideItemsUseRightPanelShare()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm, 1080, 1920);
+        var full = (double)view.Resources["SideItemWidth"]!;
+        vm.PersistentPhenomena = [Phen("Storm")];
+        window.UpdateLayout();
+
+        var layout = ExpectedLayout(1080, 1920);
+        var ui = 1920.0 / 1080.0;
+        var expected = Math.Max(3 * 48 * ui,
+            (layout.BottomBar.Width * (1 - DiamondPanel.PortraitLeftShare) - 3 * 24) / 3);
+        var narrowed = (double)view.Resources["SideItemWidth"]!;
+        Assert.True(narrowed < full, $"side items should shrink when the left panel appears ({narrowed} vs {full})");
+        Assert.Equal(expected, narrowed, 0.5);
     }
 
     /// <summary>The visual contract of choosing a walk target, stated in theme tokens (Theme.axaml), not numbers.</summary>
@@ -577,6 +600,27 @@ public class BoardViewTests
         Assert.Equal(WindowState.FullScreen, window.WindowState);
         Key(window, Avalonia.Input.Key.F11);
         Assert.Equal(WindowState.Normal, window.WindowState);
+    }
+
+    [AvaloniaFact]
+    public void Board_Keyboard_ArrowsSelectTarget_EnterWalks()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        Assert.Null(vm.KeyboardTarget);
+        Key(window, Avalonia.Input.Key.Right);
+        Assert.Equal(East, vm.KeyboardTarget);
+        Assert.Contains("focus", CardAt(view, East).Classes);
+        Assert.Equal(1.0, CardAt(view, East).Opacity);
+
+        Key(window, Avalonia.Input.Key.Enter);
+        Assert.Null(game.State.Pending);
+        Assert.Equal("P3", game.State.Active.Single().Name); // east was the P3 neighbour
+        Assert.Null(vm.KeyboardTarget);
     }
 
     [AvaloniaFact]

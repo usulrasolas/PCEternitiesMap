@@ -17,4 +17,7 @@ public interface IBehaviour
     bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self) => false;
 
     bool PersistsUntilPlaneswalk => false;
+
+    /// <summary>True when <see cref="OnChaos"/> may set a Pending (so it must not run over another pending step).</summary>
+    bool SetsPendingOnChaos => false;
 }

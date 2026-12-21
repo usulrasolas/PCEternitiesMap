@@ -9,7 +9,7 @@ public static partial class ManifestReader
 {
     private const int SupportedFormat = 1;
 
-    [GeneratedRegex("^[a-z0-9][a-z0-9-]*$")]
+    [GeneratedRegex(@"\A[a-z0-9][a-z0-9-]*\z")]
     private static partial Regex IdPattern();
 
     public static ManifestReadResult Read(string json)
@@ -73,7 +73,7 @@ public static partial class ManifestReader
             _ => PackSettingType.Unknown,
         };
         var def = "";
-        if (e.TryGetProperty("default", out var d))
+        if (Present(e, "default", out var d))
         {
             var sc = Scalar(d);
             if (sc is null) w.Add(path + ".default: expected a single value"); else def = sc;
@@ -158,7 +158,7 @@ public static partial class ManifestReader
 
     private static bool Bool(JsonElement e, string name, string path, List<string> w)
     {
-        if (!e.TryGetProperty(name, out var v)) return false;
+        if (!Present(e, name, out var v)) return false;
         if (v.ValueKind is JsonValueKind.True or JsonValueKind.False) return v.GetBoolean();
         w.Add(path + ": expected true or false");
         return false;
@@ -166,7 +166,7 @@ public static partial class ManifestReader
 
     private static int? Int(JsonElement e, string name, string path, List<string> w)
     {
-        if (!e.TryGetProperty(name, out var v)) return null;
+        if (!Present(e, name, out var v)) return null;
         if (v.ValueKind == JsonValueKind.Number && TryWhole(v, out var i)) return i;
         w.Add(path + ": expected a whole number");
         return null;

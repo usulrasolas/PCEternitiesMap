@@ -424,6 +424,10 @@
   <Style Selector="controls|CardView.dimmed">
     <Setter Property="Opacity" Value="{DynamicResource Opacity.Dim}" />
   </Style>
+  <Style Selector="controls|CardView.focus Border#Glow">
+    <Setter Property="BorderThickness" Value="3" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Bright}" />
+  </Style>
   <!-- Cards in the overlay: a drop shadow with a faint gold halo around the clipped card. -->
   <Style Selector="Border.cardshadow">
     <Setter Property="Background" Value="Transparent" />

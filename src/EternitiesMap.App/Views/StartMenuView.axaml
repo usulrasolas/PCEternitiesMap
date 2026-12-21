@@ -72,14 +72,15 @@
             <StackPanel Spacing="8">
               <CheckBox Content="Use Scryfall images when available (downloads high-resolution images; needs internet once)"
                         IsChecked="{Binding UseScryfallImages}" />
-              <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button Content="Download images now" Command="{Binding DownloadImagesCommand}" />
+              <WrapPanel Orientation="Horizontal">
+                <Button Content="Download images now" Command="{Binding DownloadImagesCommand}" Margin="0,0,12,4" />
                 <ProgressBar Minimum="0" Maximum="{Binding DownloadTotal}" Value="{Binding DownloadDone}" Width="320"
-                             VerticalAlignment="Center" IsVisible="{Binding HasDownloadProgress}" />
-                <TextBlock Text="{Binding DownloadProgressText}" VerticalAlignment="Center"
+                             VerticalAlignment="Center" Margin="0,0,12,4" IsVisible="{Binding HasDownloadProgress}" />
+                <TextBlock Text="{Binding DownloadProgressText}" VerticalAlignment="Center" Margin="0,0,12,4"
                            IsVisible="{Binding HasDownloadProgress}" />
-                <Button Content="Cancel" Command="{Binding CancelDownloadCommand}" IsVisible="{Binding IsDownloading}" />
-              </StackPanel>
+                <Button Content="Cancel" Command="{Binding CancelDownloadCommand}" Margin="0,0,0,4"
+                        IsVisible="{Binding IsDownloading}" />
+              </WrapPanel>
               <TextBlock Text="{Binding DownloadMessage}" TextWrapping="Wrap" IsVisible="{Binding HasDownloadMessage}" />
             </StackPanel>
             <Border Classes="banner" IsVisible="{Binding HasFailures}">

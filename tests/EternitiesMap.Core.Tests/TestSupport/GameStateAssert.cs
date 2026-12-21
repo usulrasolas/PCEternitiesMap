@@ -28,8 +28,24 @@ public static class GameStateAssert
     private static string CounterText(GameState s)
     {
         var cards = s.Map.Values.SelectMany(l => l).Concat(s.Deck.Cards).Concat(s.PhenomenonPool)
-            .Concat(s.PersistentPhenomena).DistinctBy(c => c.Id).OrderBy(c => c.Id);
+            .Concat(s.PersistentPhenomena).Concat(PendingCards(s)).DistinctBy(c => c.Id).OrderBy(c => c.Id);
         return string.Join(";", cards.Select(c => $"{c.Id}={s.GetCounters(c)}"));
+    }
+
+    private static IEnumerable<CardDef> PendingCards(GameState s)
+    {
+        var pending = s.Pending switch
+        {
+            RevealResolve r => r.Cards,
+            AcknowledgePhenomenon a => a.Revealed.Prepend(a.Phenomenon),
+            PickOne p => p.Options.Append(p.Source),
+            ScryTop t => [t.Card, t.Source],
+            _ => Enumerable.Empty<CardDef>(),
+        };
+        var walk = s.Walk is { } w
+            ? (w.Phenomenon is null ? [] : new[] { w.Phenomenon }).Concat(w.EarlierPhenomena ?? [])
+            : Enumerable.Empty<CardDef>();
+        return pending.Concat(walk);
     }
 
     private static string TurnsText(GameState s) =>

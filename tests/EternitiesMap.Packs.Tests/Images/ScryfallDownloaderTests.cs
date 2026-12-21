@@ -72,7 +72,7 @@ public sealed class ScryfallDownloaderTests : IDisposable
 
         Assert.Equal(2, s.Downloaded);
         Assert.Equal(1, s.Failed);
-        Assert.Equal([1, 2, 3], p.Items.Select(i => i.Done).ToArray());
+        Assert.Equal([0, 1, 2, 3], p.Items.Select(i => i.Done).ToArray());
         Assert.All(p.Items, i => Assert.Equal(3, i.Total));
         Assert.Equal(1, p.Items[^1].Failed);
         Assert.NotNull(p.Items[^1].LastError);
@@ -167,6 +167,32 @@ public sealed class ScryfallDownloaderTests : IDisposable
         Assert.True(s.Cancelled);
         Assert.Equal(0, s.Downloaded);
         Assert.Empty(_handler.Requests);
+    }
+
+    [Fact]
+    public async Task Download_EmptyAndAlreadyCancelled_ReturnsCancelled()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var s = await _dl.DownloadMissingAsync([], null, cts.Token);
+        Assert.True(s.Cancelled);
+        Assert.Equal(0, s.Downloaded + s.AlreadyCached + s.Failed);
+    }
+
+    private sealed class ThrowingProgress : IProgress<DownloadProgress>
+    {
+        public void Report(DownloadProgress value) => throw new InvalidOperationException("progress boom");
+    }
+
+    [Fact]
+    public async Task Download_ProgressThrows_StillFinishes()
+    {
+        string a = NewId();
+        Serve(a);
+        var s = await Run([Card(a)], new ThrowingProgress());
+        Assert.Equal(1, s.Downloaded);
+        Assert.False(s.Cancelled);
+        Assert.NotNull(_cache.PathFor(a));
     }
 
     [Fact]

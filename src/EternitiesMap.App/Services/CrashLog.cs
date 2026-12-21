@@ -69,8 +69,15 @@ public sealed class CrashLog(string folder)
         try
         {
             if (!Directory.Exists(Folder)) return null;
-            var newest = Directory.GetFiles(Folder, "crash-*-fatal.txt").OrderDescending(StringComparer.Ordinal).FirstOrDefault();
-            if (newest is null) return null;
+            var fatals = Directory.GetFiles(Folder, "crash-*-fatal.txt").OrderDescending(StringComparer.Ordinal).ToList();
+            if (fatals.Count == 0) return null;
+            // Older fatal reports from the same crash loop must not surface on later launches as new crashes.
+            foreach (var old in fatals.Skip(1))
+            {
+                try { File.Move(old, Path.ChangeExtension(old, null) + "-seen.txt", overwrite: true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            var newest = fatals[0];
             var seen = Path.ChangeExtension(newest, null) + "-seen.txt";
             File.Move(newest, seen, overwrite: true);
             return seen;

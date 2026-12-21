@@ -113,4 +113,13 @@ public sealed class ScryfallDiskCacheTests : IDisposable
         Assert.Single(files);
         Assert.EndsWith(".png", files[0]);
     }
+
+    [Fact]
+    public void Cache_ConcurrentStoresSameId_LeaveOneFile()
+    {
+        var cache = new ScryfallDiskCache(_dir);
+        Parallel.For(0, 40, i => cache.Store(Id, i % 2 == 0 ? Jpeg : Png));
+        Assert.NotNull(cache.PathFor(Id));
+        Assert.Single(Files());
+    }
 }

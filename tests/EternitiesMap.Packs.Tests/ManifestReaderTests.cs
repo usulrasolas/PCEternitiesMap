@@ -282,6 +282,32 @@ public class ManifestReaderTests
     }
 
     [Fact]
+    public void Read_NullOptionalBoolAndIntFields_AreAbsent_NoWarnings()
+    {
+        var r = ManifestReader.Read("""
+            { "formatVersion": 1, "id": "x", "name": "A", "defaultEnabled": null,
+              "options": [ { "id": "o", "label": "O", "default": null } ],
+              "settings": [ { "id": "s", "label": "S", "type": "bool", "default": null, "min": null, "max": null } ],
+              "cards": [] }
+            """);
+        Assert.Null(r.Error);
+        Assert.Empty(r.Warnings);
+        Assert.False(r.Manifest!.DefaultEnabled);
+        Assert.False(Assert.Single(r.Manifest.Options).Default);
+        var setting = Assert.Single(r.Manifest.Settings);
+        Assert.Null(setting.Min);
+        Assert.Null(setting.Max);
+    }
+
+    [Fact]
+    public void Read_TrailingNewlineInId_Rejected()
+    {
+        var r = ManifestReader.Read("{ \"formatVersion\": 1, \"id\": \"abc\\n\", \"name\": \"A\" }");
+        Assert.Null(r.Manifest);
+        Assert.Equal("Pack id \"abc\n\" may only use lowercase letters, digits and dashes", r.Error);
+    }
+
+    [Fact]
     public void Read_Null_ReturnsError()
     {
         var r = ManifestReader.Read(null!);

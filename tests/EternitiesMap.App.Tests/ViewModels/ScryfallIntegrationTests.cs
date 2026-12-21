@@ -142,13 +142,13 @@ public sealed class ScryfallIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task StartMenu_DownloadThrows_StillFinishes()
+    public async Task StartMenu_DownloadProgressThrows_StillFinishes()
     {
         var ids = NewIds(2);
         WritePack("one", ids);
         _handler.Serve(ids);
         var menu = Menu();
-        // A failing progress subscriber makes the run throw part-way (on the downloading thread, with the inline dispatcher).
+        // A throwing progress subscriber must not abort the download.
         menu.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(StartMenuViewModel.DownloadDone) && menu.DownloadDone > 0)
@@ -158,7 +158,7 @@ public sealed class ScryfallIntegrationTests : IDisposable
         await menu.DownloadImagesCommand.ExecuteAsync(null);
 
         Assert.False(menu.IsDownloading);
-        Assert.Equal("Download failed: boom", menu.DownloadMessage);
+        Assert.Equal("Done: 2 downloaded, 0 already saved, 0 failed", menu.DownloadMessage);
         Assert.True(menu.DownloadImagesCommand.CanExecute(null));
         Assert.False(menu.CancelDownloadCommand.CanExecute(null));
     }
@@ -175,6 +175,7 @@ public sealed class ScryfallIntegrationTests : IDisposable
         var run = menu.DownloadImagesCommand.ExecuteAsync(null);
         await _handler.Entered.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.True(menu.IsDownloading);
+        Assert.Equal(2, menu.DownloadTotal);
         Assert.False(menu.DownloadImagesCommand.CanExecute(null));
         Assert.True(menu.CancelDownloadCommand.CanExecute(null));
 
@@ -182,6 +183,7 @@ public sealed class ScryfallIntegrationTests : IDisposable
         await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.False(menu.IsDownloading);
+        Assert.Equal(2, menu.DownloadTotal);
         Assert.Equal("Download cancelled", menu.DownloadMessage);
         Assert.Null(_cache.PathFor(ids[0]));
         Assert.True(menu.DownloadImagesCommand.CanExecute(null));

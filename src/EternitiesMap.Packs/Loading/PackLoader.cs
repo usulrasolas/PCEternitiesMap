@@ -11,7 +11,7 @@ public static partial class PackLoader
 {
     private const string SettingPrefix = "setting:";
 
-    [GeneratedRegex("^[a-z0-9][a-z0-9-]*$")]
+    [GeneratedRegex(@"\A[a-z0-9][a-z0-9-]*\z")]
     private static partial Regex IdPattern();
 
     /// <summary>A reader warning about a card: "cards[i]: problem" or "cards[i].field…: problem".</summary>
@@ -43,7 +43,11 @@ public static partial class PackLoader
                 failures.Add(new PackLoadFailure(source.Name, folder, read.Error ?? "pack.json could not be read"));
                 continue;
             }
-            packs.Add(Build(source, folder, read, registry));
+            try { packs.Add(Build(source, folder, read, registry)); }
+            catch (Exception ex)
+            {
+                failures.Add(new PackLoadFailure(source.Name, folder, $"pack couldn't be loaded: {ex.Message}"));
+            }
         }
         return (packs, failures);
     }
@@ -221,5 +225,5 @@ public static partial class PackLoader
 
     private static bool StaysInsidePack(string path) =>
         !path.Contains('\\') && !Path.IsPathRooted(path) && !(path.Length >= 2 && path[1] == ':')
-        && !path.Split('/').Contains("..");
+        && !path.Any(char.IsControl) && !path.Split('/').Contains("..");
 }

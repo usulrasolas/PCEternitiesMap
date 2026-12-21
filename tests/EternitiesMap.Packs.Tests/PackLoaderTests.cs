@@ -89,6 +89,14 @@ public class PackLoaderTests
         AssertSkipped(Card("Bad Id"), "p/Bad Id: card id may only use lowercase letters, digits and dashes");
 
     [Fact]
+    public void Card_IdWithTrailingNewline_Skipped()
+    {
+        var p = LoadOne(Pack("{ \"id\": \"x\\n\", \"name\": \"N\", \"kind\": \"plane\", \"image\": \"a.jpg\" }"), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Contains("card id may only use lowercase letters, digits and dashes", Assert.Single(p.Warnings));
+    }
+
+    [Fact]
     public void Card_MissingId_Skipped()
     {
         var p = LoadOne(Pack("{ \"name\": \"N\", \"kind\": \"plane\", \"image\": \"a.jpg\" }"), "a.jpg");
@@ -118,6 +126,19 @@ public class PackLoaderTests
     [Fact]
     public void Card_NoImageNoScryfall_Skipped() =>
         AssertSkipped(Card("x", image: ""), "p/x: needs an image or a scryfallId");
+
+    [Theory]
+    [InlineData("\"thresholdPlaneswalk\", \"count\": \"ten\"", "Behaviour \"thresholdPlaneswalk\": \"count\" must be a whole number")]
+    [InlineData("\"thresholdPlaneswalk\", \"count\": 2, \"resetAfter\": \"maybe\"", "Behaviour \"thresholdPlaneswalk\": \"resetAfter\" must be true or false")]
+    [InlineData("\"onLeaveReset\", \"enabled\": \"yes\"", "Behaviour \"onLeaveReset\": \"enabled\" must be true or false")]
+    public void Behaviour_BadLiteralParameter_SkippedWithWarning(string behaviour, string error) =>
+        AssertSkipped(Card("x", ", \"behaviours\": [ { \"type\": " + behaviour + " } ]"), "p/x: " + error);
+
+    [Theory]
+    [InlineData("a\\u0000b.jpg")]
+    [InlineData("a\\u0001b.jpg")]
+    public void Card_ImagePathWithControlCharacter_SkippedWithoutThrowing(string image) =>
+        AssertSkipped(Card("x", image: "\"image\": \"" + image + "\""), "p/x: image path must stay inside the pack folder");
 
     [Theory]
     [InlineData("../a.jpg")]

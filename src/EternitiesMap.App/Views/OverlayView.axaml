@@ -32,7 +32,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:OverlayCard">
               <Button Classes="card" Command="{Binding Command}" CommandParameter="{Binding Parameter}"
-                      IsHitTestVisible="{Binding IsPickable}">
+                      IsHitTestVisible="{Binding IsPickable}" Focusable="{Binding IsPickable}">
                 <Border Classes="cardshadow"><Border Name="OverlayCardFrame" Classes="cardframe">
                   <Panel>
                     <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />

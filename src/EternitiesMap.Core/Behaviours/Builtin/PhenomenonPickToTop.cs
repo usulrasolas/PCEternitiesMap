@@ -4,8 +4,8 @@ using EternitiesMap.Core.State;
 namespace EternitiesMap.Core.Behaviours.Builtin;
 
 /// <summary>
-/// Reveals <c>reveal</c> planes (held out of the deck); the players pick one to go on top, the rest go
-/// to the bottom in revealed order. The engine resolves the PickOne and resumes the planeswalk.
+/// Reveals the top <c>reveal</c> cards of the planar deck (held out of the deck); the players pick one to
+/// go on top, the rest go to the bottom in revealed order. The engine resolves the PickOne and resumes the planeswalk.
 /// </summary>
 internal sealed class PhenomenonPickToTop(BehaviourParams p) : IBehaviour
 {
@@ -15,9 +15,10 @@ internal sealed class PhenomenonPickToTop(BehaviourParams p) : IBehaviour
 
     public bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self)
     {
-        var planes = ctx.State.Deck.DrawPlanes(_reveal);
-        if (planes.Count == 0) return false;
-        ctx.SetPending(new PickOne(self, "Choose the plane to put on top of the planar deck", planes));
+        var cards = new List<CardDef>();
+        for (var i = 0; i < _reveal && ctx.State.Deck.Count > 0; i++) cards.Add(ctx.State.Deck.Draw());
+        if (cards.Count == 0) return false;
+        ctx.SetPending(new PickOne(self, "Choose the plane to put on top of the planar deck", cards));
         return true;
     }
 }

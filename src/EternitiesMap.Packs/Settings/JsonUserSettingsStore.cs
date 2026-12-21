@@ -89,9 +89,18 @@ public sealed class JsonUserSettingsStore(string path) : IUserSettingsStore
                 PhenomenonHellrideChance = Math.Clamp(s.Game.PhenomenonHellrideChance, 0, 100),
             },
         };
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(clamped, WriteOptions));
-        File.Move(temp, path, overwrite: true);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(clamped, WriteOptions));
+            File.Move(temp, path, overwrite: true);
+        }
+        catch
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
     }
 
     private static GameSettings ReadGame(JsonElement root, ref bool bad)

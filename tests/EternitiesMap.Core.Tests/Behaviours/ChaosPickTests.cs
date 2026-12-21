@@ -125,6 +125,34 @@ public class ChaosPickTests
     }
 
     [Fact]
+    public void ChaosScry_MissingOrNonNumericCount_UsesStandardParameterErrors()
+    {
+        var registry = EternitiesMap.Core.Behaviours.BehaviourRegistry.CreateDefault();
+        Assert.False(registry.TryCreate(B("chaosScryTop"), out _, out var missing));
+        Assert.Equal("Behaviour \"chaosScryTop\" needs parameter \"count\"", missing);
+        Assert.False(registry.TryCreate(B("chaosScryTop", ("count", "lots")), out _, out var bad));
+        Assert.Equal("Behaviour \"chaosScryTop\": \"count\" must be a whole number", bad);
+    }
+
+    [Fact]
+    public void Chaos_TwoPendingBehavioursOnOneCard_FirstPendingKept_CardsConserved()
+    {
+        var card = Special(B("chaosRevealResolve", ("count", "2")), B("chaosScryTop", ("count", "1")));
+        var game = StartedWith(card, 2);
+        var total = CardCount.All(game.State).Count;
+
+        var r = game.RollChaos();
+        Assert.True(r.Ok, r.Reason);
+        var reveal = Assert.IsType<RevealResolve>(game.State.Pending);
+        Assert.Equal(2, reveal.Cards.Count);
+        CardCount.AssertConserved(game, total);
+
+        Assert.True(game.Choose("done").Ok);
+        Assert.Null(game.State.Pending);
+        CardCount.AssertConserved(game, total);
+    }
+
+    [Fact]
     public void Holodeck_SetsChoosingWalkTarget()
     {
         var card = Special(B("chaosPlaneswalkThenChaos", ("message", "{card}: planeswalk, then chaos again")));

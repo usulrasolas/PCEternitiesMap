@@ -104,5 +104,6 @@ public sealed class CrashReporterTests : IDisposable
         }
         Assert.Equal([true, true, false], handled);
         Assert.Equal(3, Directory.GetFiles(_dir, "crash-*.txt").Length); // every one is still logged
+        Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt")); // the last one is recorded as fatal once
     }
 }

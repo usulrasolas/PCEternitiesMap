@@ -60,46 +60,46 @@ public sealed class ScryfallClient
 
     private static FetchResult Fail(string error) => new(null, error);
 
-    private async Task<(byte[]? Bytes, string? Error)> GetAsync(Uri uri, string expectedHost, string accept, int limit, CancellationToken ct)
-    {
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
-        // The timeout covers the whole exchange: headers and body.
-        using var timeout = new CancellationTokenSource(RequestTimeout, _time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
-        var token = linked.Token;
-
-        using var req = new HttpRequestMessage(HttpMethod.Get, uri);
-        req.Headers.UserAgent.Add(new ProductInfoHeaderValue("EternitiesMap", "2.0"));
-        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
-        using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-
-        var isImage = limit == MaxImageBytes;
-        var code = (int)resp.StatusCode;
-        if (resp.StatusCode == HttpStatusCode.TooManyRequests)
+    private Task<(byte[]? Bytes, string? Error)> GetAsync(Uri uri, string expectedHost, string accept, int limit, CancellationToken ct) =>
+        _gate.RunAsync<(byte[]? Bytes, string? Error)>(async token =>
         {
-            _gate.Pause(TimeSpan.FromSeconds(1));
-            return (null, "Scryfall asked us to slow down");
-        }
-        if (code is >= 300 and < 400) return (null, isImage ? "unexpected image host" : $"Scryfall returned {code}");
-        var final = resp.RequestMessage?.RequestUri ?? uri;
-        if (final.Scheme != Uri.UriSchemeHttps || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase))
-            return (null, "unexpected image host");
-        if (!resp.IsSuccessStatusCode) return (null, $"Scryfall returned {code}");
+            // The timeout covers the whole exchange: headers and body.
+            using var timeout = new CancellationTokenSource(RequestTimeout, _time);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
+            var requestToken = linked.Token;
 
-        var tooLarge = isImage ? "image too large" : "Scryfall couldn't be reached";
-        if (resp.Content.Headers.ContentLength > limit) return (null, tooLarge);
+            using var req = new HttpRequestMessage(HttpMethod.Get, uri);
+            req.Headers.UserAgent.Add(new ProductInfoHeaderValue("EternitiesMap", "2.0"));
+            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
+            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, requestToken).ConfigureAwait(false);
 
-        await using var stream = await resp.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-        using var ms = new MemoryStream();
-        var buf = new byte[16 * 1024];
-        int n;
-        while ((n = await stream.ReadAsync(buf, token).ConfigureAwait(false)) > 0)
-        {
-            if (ms.Length + n > limit) return (null, tooLarge);
-            ms.Write(buf, 0, n);
-        }
-        return (ms.ToArray(), null);
-    }
+            var isImage = limit == MaxImageBytes;
+            var code = (int)resp.StatusCode;
+            if (resp.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                _gate.Pause(TimeSpan.FromSeconds(1));
+                return (null, "Scryfall asked us to slow down");
+            }
+            if (code is >= 300 and < 400) return (null, isImage ? "unexpected image host" : $"Scryfall returned {code}");
+            var final = resp.RequestMessage?.RequestUri ?? uri;
+            if (final.Scheme != Uri.UriSchemeHttps || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase))
+                return (null, "unexpected image host");
+            if (!resp.IsSuccessStatusCode) return (null, $"Scryfall returned {code}");
+
+            var tooLarge = isImage ? "image too large" : "Scryfall couldn't be reached";
+            if (resp.Content.Headers.ContentLength > limit) return (null, tooLarge);
+
+            await using var stream = await resp.Content.ReadAsStreamAsync(requestToken).ConfigureAwait(false);
+            using var ms = new MemoryStream();
+            var buf = new byte[16 * 1024];
+            int n;
+            while ((n = await stream.ReadAsync(buf, requestToken).ConfigureAwait(false)) > 0)
+            {
+                if (ms.Length + n > limit) return (null, tooLarge);
+                ms.Write(buf, 0, n);
+            }
+            return (ms.ToArray(), null);
+        }, ct);
 
     private static string? ExtractImageUrl(byte[] json)
     {

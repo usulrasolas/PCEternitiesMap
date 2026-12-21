@@ -33,7 +33,13 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
         string? lastError = null, message = null;
         var total = ids.Count;
 
-        void Report() => progress?.Report(new DownloadProgress(done, total, failed, lastError));
+        void Report()
+        {
+            try { progress?.Report(new DownloadProgress(done, total, failed, lastError)); }
+            catch (Exception) { /* a faulty progress sink must not stop the download */ }
+        }
+        Report();
+        if (ct.IsCancellationRequested) return new DownloadSummary(0, 0, 0, true, null);
 
         for (var i = 0; i < ids.Count; i++)
         {

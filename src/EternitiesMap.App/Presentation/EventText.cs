@@ -10,8 +10,8 @@ public static class EventText
     {
         PlaneRevealed { Card.Kind: CardKind.Phenomenon } r => Info($"Phenomenon {r.Card.Name} is on the map"),
         PlaneRevealed r => Info($"{r.Card.Name} revealed"),
-        Planeswalked { To.Count: 2 } w => Info($"Planeswalked to {w.To[0].Name} and {w.To[1].Name}"),
         Planeswalked { Hellride: true } w => Info($"Hellrode to {string.Join(" and ", w.To.Select(c => c.Name))}"),
+        Planeswalked { To.Count: 2 } w => Info($"Planeswalked to {w.To[0].Name} and {w.To[1].Name}"),
         Planeswalked w => Info($"Planeswalked to {string.Join(" and ", w.To.Select(c => c.Name))}"),
         PhenomenonEncountered p => Info($"Phenomenon: {p.Card.Name}"),
         CountersChanged c => Info($"{c.Card.Name}: {c.To} {c.Card.CounterName ?? "counters"}"),

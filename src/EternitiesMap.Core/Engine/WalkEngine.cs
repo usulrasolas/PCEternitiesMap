@@ -49,9 +49,9 @@ internal sealed class WalkEngine(
         {
             state.AddToCell(Coord.Origin, origin);
             events.Add(new PlaneRevealed(origin, Coord.Origin));
-            OnEnterPlanes(events);
             Fill(events);
-            // An enter hook ran before the map was filled; refresh any walk it requested.
+            OnEnterPlanes(events);
+            // Enter hooks see the filled map, like a completed walk.
             if (state.Pending is ChoosingWalkTarget)
             {
                 var (targets, hellride) = ComputeTargets(state);

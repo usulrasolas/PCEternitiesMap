@@ -77,10 +77,20 @@ public sealed class CrashReporter(CrashLog log)
     /// </summary>
     internal bool HandleUiException(Exception exception)
     {
-        var path = Report(exception, fatal: false);
-        if (_main is not { } main) return false;
+        if (_main is not { } main)
+        {
+            Report(exception, fatal: false);
+            return false;
+        }
         _repeats = main.Notice?.Card.Id == ErrorCards.Unhandled ? _repeats + 1 : 0;
-        if (_repeats >= 2) return false;
+        if (_repeats >= 2)
+        {
+            // Leave it unhandled (the process ends): record it as fatal now so the process handler's
+            // duplicate for the same exception is suppressed.
+            Report(exception, fatal: true);
+            return false;
+        }
+        var path = Report(exception, fatal: false);
         main.ShowNotice(ErrorCards.Get(ErrorCards.Unhandled), exception.Message, path, _quit);
         return true;
     }

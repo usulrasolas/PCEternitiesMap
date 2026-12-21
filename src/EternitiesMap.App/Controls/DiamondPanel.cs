@@ -36,7 +36,7 @@ public sealed class DiamondPanel : Panel
         AvaloniaProperty.RegisterAttached<DiamondPanel, Control, Coord>("Cell");
 
     /// <summary>Share of the portrait bottom bar given to a visible left panel.</summary>
-    private const double PortraitLeftShare = 0.35;
+    public const double PortraitLeftShare = 0.35;
 
     /// <summary>Margin between the window edge and the board and panels, in px at the 1080p reference height (Space.Outer).</summary>
     public static readonly StyledProperty<double> InsetProperty =
@@ -81,6 +81,7 @@ public sealed class DiamondPanel : Panel
 
     private Size _laidOutFor;
     private double _insetFor = double.NaN;
+    private bool _leftShownFor;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -101,9 +102,19 @@ public sealed class DiamondPanel : Panel
 
     private ScreenLayout LayoutFor(Size size)
     {
-        if (Layout is not null && size == _laidOutFor && Inset == _insetFor) return Layout;
+        if (Layout is not null && size == _laidOutFor && Inset == _insetFor)
+        {
+            var leftShown = LeftPanelShown();
+            if (leftShown != _leftShownFor)
+            {
+                _leftShownFor = leftShown;
+                LayoutChanged?.Invoke(Layout, size);
+            }
+            return Layout;
+        }
         _laidOutFor = size;
         _insetFor = Inset;
+        _leftShownFor = LeftPanelShown();
         Layout = BoardLayout.Compute(size.Width, size.Height, TopBarsHeight(size.Width, size.Height), ScaledInset(Inset, size.Height));
         LayoutChanged?.Invoke(Layout, size);
         return Layout;

@@ -11,9 +11,9 @@ public sealed class CrashLogTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
     }
 
-    private static Exception Thrown()
+    private static Exception Thrown(string message = "boom")
     {
-        try { throw new InvalidOperationException("boom"); }
+        try { throw new InvalidOperationException(message); }
         catch (Exception ex) { return ex; }
     }
 
@@ -40,6 +40,20 @@ public sealed class CrashLogTests : IDisposable
         Assert.True(File.Exists(seen));
         Assert.False(File.Exists(written)); // renamed so it isn't reported again
         Assert.Contains("boom", File.ReadAllText(seen!));
+        Assert.Null(new CrashLog(_dir).TakeUnseenFatal());
+    }
+
+    [Fact]
+    public void Fatal_MultipleUnseen_OnlyNewestIsReturned_AllMarkedSeen()
+    {
+        var log = new CrashLog(_dir);
+        log.Write(Thrown("old"), fatal: true);
+        Thread.Sleep(2);
+        var newest = log.Write(Thrown("new"), fatal: true);
+        var seen = new CrashLog(_dir).TakeUnseenFatal();
+        Assert.NotNull(seen);
+        Assert.False(File.Exists(newest));
+        Assert.Contains("new", File.ReadAllText(seen!));
         Assert.Null(new CrashLog(_dir).TakeUnseenFatal());
     }
 

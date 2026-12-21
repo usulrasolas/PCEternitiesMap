@@ -149,6 +149,16 @@ public sealed class UserSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Store_FailedMove_CleansUpTempFile()
+    {
+        Directory.CreateDirectory(FilePath); // the target is a directory, so File.Move fails
+        var store = new JsonUserSettingsStore(FilePath);
+        try { store.Save(new UserSettings { UseScryfallImages = true }); Assert.Fail("save should have failed"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(FilePath)!, "*.tmp"));
+    }
+
+    [Fact]
     public void Store_UnknownProperties_Ignored()
     {
         var (s, warning) = new JsonUserSettingsStore(Write("{ \"future\": 1, \"useScryfallImages\": true }")).Load();

@@ -36,6 +36,41 @@ public sealed class BehaviourParams(string type, IReadOnlyDictionary<string, str
         return value;
     }
 
+    /// <summary>Records a caller-formatted behaviour error.</summary>
+    public void Reject(string message) => _errors.Add($"Behaviour \"{type}\": {message}");
+
+    /// <summary>A whole number or a <c>setting:</c> reference; validates the literal at load time.</summary>
+    public string RequiredIntOrSetting(string key)
+    {
+        if (!values.TryGetValue(key, out var v))
+        {
+            _errors.Add($"Behaviour \"{type}\" needs parameter \"{key}\"");
+            return "";
+        }
+        return CheckIntOrSetting(key, v);
+    }
+
+    public string OptionalIntOrSetting(string key, string fallback) =>
+        values.TryGetValue(key, out var v) ? CheckIntOrSetting(key, v) : fallback;
+
+    /// <summary>true/false or a <c>setting:</c> reference; validates the literal at load time.</summary>
+    public string OptionalBoolOrSetting(string key, string fallback)
+    {
+        if (!values.TryGetValue(key, out var v)) return fallback;
+        if (v.StartsWith("setting:", StringComparison.Ordinal)) return v;
+        if (v is not ("true" or "false")) _errors.Add($"Behaviour \"{type}\": \"{key}\" must be true or false");
+        return v;
+    }
+
+    private string CheckIntOrSetting(string key, string v)
+    {
+        if (v.StartsWith("setting:", StringComparison.Ordinal)) return v;
+        if (!int.TryParse(v, System.Globalization.NumberStyles.AllowLeadingSign,
+                System.Globalization.CultureInfo.InvariantCulture, out _))
+            _errors.Add($"Behaviour \"{type}\": \"{key}\" must be a whole number");
+        return v;
+    }
+
     private int ParseInt(string key, string v)
     {
         if (int.TryParse(v, System.Globalization.NumberStyles.AllowLeadingSign,

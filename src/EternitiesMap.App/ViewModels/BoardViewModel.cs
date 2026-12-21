@@ -65,8 +65,12 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         _images.ImageChanged += OnImageChanged;
     }
 
-    /// <summary>Stops listening for image changes (the image source outlives the board).</summary>
-    public void Dispose() => _images.ImageChanged -= OnImageChanged;
+    /// <summary>Stops listening for image changes and cancels the toast timers (the image source outlives the board).</summary>
+    public void Dispose()
+    {
+        _images.ImageChanged -= OnImageChanged;
+        Toasts.Dispose();
+    }
 
     /// <summary>A card's image changed (e.g. its Scryfall image arrived): only the cells and overlay showing it are rebuilt.</summary>
     private void OnImageChanged(string cardId)
@@ -152,6 +156,29 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
     /// <summary>True while a planeswalk target is being chosen (status line shows Cancel; non-targets dim).</summary>
     [ObservableProperty] private bool _isChoosingWalkTarget;
+
+    /// <summary>The walk target highlighted for keyboard/remote use; null until an arrow key selects one.</summary>
+    [ObservableProperty] private Coord? _keyboardTarget;
+
+    /// <summary>Selects the next legal walk target in the pressed direction (falling back to cycling all).</summary>
+    public void SelectKeyboardTarget(int dx, int dy)
+    {
+        if (_game.State.Pending is not ChoosingWalkTarget walk) return;
+        var all = walk.Targets.Concat(walk.HellrideTargets).ToList();
+        if (all.Count == 0) return;
+        var directional = all.Where(c => dx * c.X + dy * c.Y > 0)
+            .OrderByDescending(c => dx * c.X + dy * c.Y).ThenBy(c => c.Distance).ThenBy(c => c.X).ThenBy(c => c.Y).ToList();
+        var pool = directional.Count > 0 ? directional : all;
+        var index = KeyboardTarget is { } current ? pool.IndexOf(current) : -1;
+        KeyboardTarget = pool[(index + 1) % pool.Count];
+        Refresh();
+    }
+
+    /// <summary>Walks to the arrow-key selected target (no-op until one is selected).</summary>
+    public void WalkKeyboardTarget()
+    {
+        if (KeyboardTarget is { } target && _game.State.Pending is ChoosingWalkTarget) Run(() => _game.WalkTo(target));
+    }
 
     [ObservableProperty] private bool _isLogOpen;
 
@@ -257,6 +284,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             cell.IsActive = cell.Coord == Coord.Origin && cards.Count > 0;
             cell.IsTarget = walk?.Targets.Contains(cell.Coord) ?? false;
             cell.IsHellrideTarget = walk?.HellrideTargets.Contains(cell.Coord) ?? false;
+            cell.IsKeyboardTarget = KeyboardTarget == cell.Coord;
             cell.IsDimmed = walk is not null && !cell.IsTarget && !cell.IsHellrideTarget;
             cell.IsPhenomenon = cards.Any(c => c.Kind == CardKind.Phenomenon);
             cell.Badge = Badge(state, cards);
@@ -268,6 +296,8 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         ActiveCounters = state.Active.Select(c => CounterItem(state, c)).ToList();
 
         IsChoosingWalkTarget = walk is not null;
+        if (KeyboardTarget is { } selected && (walk is null || !(walk.Targets.Contains(selected) || walk.HellrideTargets.Contains(selected))))
+            KeyboardTarget = null;
         PlaneswalkLabel = walk is null ? "Planeswalk" : "Cancel";
         PlaneswalkDisabledReason = BlockReason ?? (walk is null ? _game.WalkBlockedReason : null);
         ChaosDisabledReason = BlockReason ?? _game.ChaosBlockedReason;

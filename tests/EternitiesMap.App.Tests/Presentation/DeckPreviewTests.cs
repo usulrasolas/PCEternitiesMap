@@ -24,6 +24,8 @@ public class DeckPreviewTests
         Assert.Equal("Planar deck: 1 card (1 plane, 0 phenomena)", DeckPreview.For([Plane("A")], PhenomenonMode.Official));
         Assert.Equal("Planar deck: 2 cards (1 plane, 1 phenomenon)", DeckPreview.For([Plane("A"), Phen("X")], PhenomenonMode.Official));
         Assert.Equal("Planar deck: no cards — turn on at least one card set", DeckPreview.For([], PhenomenonMode.Classic));
+        Assert.Equal("Planar deck: no planes — turn on at least one card set with planes",
+            DeckPreview.For([Phen("X"), Phen("Y")], PhenomenonMode.Off));
     }
 
     [Theory]

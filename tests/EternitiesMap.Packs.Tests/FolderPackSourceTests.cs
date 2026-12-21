@@ -54,6 +54,33 @@ public class FolderPackSourceTests
     }
 
     [Fact]
+    public void FullPath_InvalidPath_IsNullWithoutThrowing()
+    {
+        var src = new FolderPackSource(TempRoot(), "user");
+        Assert.Null(src.FullPath("p", "a\0b.jpg"));
+        Assert.False(src.FileExists("p", "a\0b.jpg"));
+    }
+
+    [Fact]
+    public void FileExists_Symlink_IsRejected()
+    {
+        var root = TempRoot();
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "p", "img"));
+            File.WriteAllText(Path.Combine(root, "p", "pack.json"), "{}");
+            var outside = Path.Combine(root, "outside.jpg");
+            File.WriteAllText(outside, "x");
+            var link = Path.Combine(root, "p", "img", "link.jpg");
+            try { File.CreateSymbolicLink(link, outside); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException) { return; }
+            var src = new FolderPackSource(root, "user");
+            Assert.False(src.FileExists("p", "img/link.jpg"));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void ReadText_Missing_IsNull()
     {
         var src = new FolderPackSource(TempRoot(), "user");

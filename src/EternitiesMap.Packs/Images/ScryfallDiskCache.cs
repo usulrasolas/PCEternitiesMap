@@ -5,6 +5,7 @@ public sealed class ScryfallDiskCache
 {
     private readonly string _directory;
     private readonly Action<string, byte[]> _writeTemp;
+    private readonly object _gate = new();
 
     public ScryfallDiskCache(string directory) : this(directory, File.WriteAllBytes) { }
 
@@ -35,19 +36,22 @@ public sealed class ScryfallDiskCache
 
         var final = Path.Combine(_directory, guid.ToString("D") + ext);
         var temp = Path.Combine(_directory, guid.ToString("N") + "." + Guid.NewGuid().ToString("N") + ".tmp");
-        try
+        lock (_gate)
         {
-            Directory.CreateDirectory(_directory);
-            _writeTemp(temp, bytes);
-            File.Move(temp, final, overwrite: true);
-            // Keep one file per id: drop a stale copy with the other extension (best effort; never fails the store).
-            TryDelete(Path.Combine(_directory, guid.ToString("D") + (ext == ".jpg" ? ".png" : ".jpg")));
-            return final;
-        }
-        catch (Exception)
-        {
-            TryDelete(temp);
-            return null;
+            try
+            {
+                Directory.CreateDirectory(_directory);
+                _writeTemp(temp, bytes);
+                File.Move(temp, final, overwrite: true);
+                // Keep one file per id: drop a stale copy with the other extension (best effort; never fails the store).
+                TryDelete(Path.Combine(_directory, guid.ToString("D") + (ext == ".jpg" ? ".png" : ".jpg")));
+                return final;
+            }
+            catch (Exception)
+            {
+                TryDelete(temp);
+                return null;
+            }
         }
     }
 

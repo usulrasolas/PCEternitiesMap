@@ -74,7 +74,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// <summary>Shows an error card (replacing any shown); "OK" closes it, "Quit" (when given) runs <paramref name="quit"/>.</summary>
     public void ShowNotice(ErrorCard card, string? details, string? logPath = null, Action? quit = null) =>
         Notice = new ErrorNoticeViewModel(card, details, logPath, () => Notice = null, quit,
-            path => _ = _links.OpenFolderAsync(path), CopyText, uri => _ = _links.OpenAsync(uri));
+            path => _links.OpenFolderAsync(path),
+            CopyText is { } copy ? async text => { await copy(text); return true; } : null,
+            uri => _links.OpenAsync(uri));
 
     /// <summary>Puts text on the clipboard (set by the app once the window exists); null: "Copy report" is unavailable.</summary>
     public Func<string, Task>? CopyText { get; set; }

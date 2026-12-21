@@ -129,11 +129,11 @@ public class MergedChaosTests
     }
 
     [Fact]
-    public void MergedPlanes_TwoReveals_DeckTooSmallForBoth_Refused()
+    public void MergedPlanes_TwoReveals_DeckTooSmall_Refused()
     {
         var a = Special("a", Reveal(3));
         var b = Special("b", Reveal(3));
-        var game = Merged(a, b, 4);
+        var game = Merged(a, b, 2);
         var before = game.State.Clone();
 
         Assert.Equal("The planar deck has too few cards for this chaos ability", game.ChaosBlockedReason);
@@ -144,16 +144,38 @@ public class MergedChaosTests
     }
 
     [Fact]
-    public void MergedPlanes_RevealAndScry_DeckOfThree_Refused()
+    public void MergedPlanes_TwoReveals_DeckOfFour_BothResolve()
+    {
+        var a = Special("a", Reveal(3));
+        var b = Special("b", Reveal(3));
+        var game = Merged(a, b, 4);
+
+        var roll = game.RollChaos();
+        Assert.True(roll.Ok, roll.Reason);
+        Assert.Equal(a, Assert.IsType<RevealResolve>(game.State.Pending).Source);
+        Assert.True(game.Choose("done").Ok);
+        Assert.Equal(b, Assert.IsType<RevealResolve>(game.State.Pending).Source);
+        Assert.True(game.Choose("done").Ok);
+        Assert.Null(game.State.Pending);
+    }
+
+    [Fact]
+    public void MergedPlanes_RevealAndScry_DeckOfThree_ResolvesInOrder()
     {
         var pools = Special("pools", Reveal(3));
         var stairs = Special("stairs", Scry);
         var game = Merged(pools, stairs, 3);
-        var before = game.State.Clone();
 
         var r = game.RollChaos();
-        Assert.False(r.Ok);
-        Assert.Equal("The planar deck has too few cards for this chaos ability", r.Reason);
-        GameStateAssert.Equal(before, game.State);
+        Assert.True(r.Ok, r.Reason);
+        var reveal = Assert.IsType<RevealResolve>(game.State.Pending);
+        Assert.Equal(pools, reveal.Source);
+        Assert.Equal([stairs], game.State.ChaosQueue);
+
+        Assert.True(game.Choose("done").Ok);
+        var scry = Assert.IsType<ScryTop>(game.State.Pending);
+        Assert.Equal(stairs, scry.Source);
+        Assert.True(game.Choose("bottom").Ok);
+        Assert.Null(game.State.Pending);
     }
 }

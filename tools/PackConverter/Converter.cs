@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Cards;
 
@@ -24,6 +25,8 @@ public static class Converter
 
     private const string SettingPrefix = "setting:";
 
+    private static readonly Regex IdPattern = new(@"\A[a-z0-9][a-z0-9-]*\z", RegexOptions.Compiled);
+
     private static readonly JsonWriterOptions WriterOptions = new()
     {
         Indented = true,
@@ -47,7 +50,8 @@ public static class Converter
         Directory.CreateDirectory(outputPacksRoot);
         foreach (var pack in packs)
         {
-            var packId = pack.GetProperty("id").GetString()!;
+            var packId = Str(pack, "id")!;
+            if (!IdPattern.IsMatch(packId)) continue; // validation reported it; never use it as a path
             var packCards = cards.Where(c => Str(c.Json, "pack") == packId).Select(c => c.Json).ToList();
             WritePack(pack, packCards, legacyRoot, Path.Combine(outputPacksRoot, packId), problems);
         }
@@ -57,7 +61,7 @@ public static class Converter
     private static void Validate(List<JsonElement> packs, List<JsonElement> cards, string legacyRoot, List<string> problems)
     {
         var registry = BehaviourRegistry.CreateDefault();
-        var packIds = packs.Select(p => Str(p, "id")!).ToList();
+        var packIds = packs.Select(p => Str(p, "id") ?? "").ToList();
         if (packIds.Count != Ranges.Count || Ranges.Keys.Except(packIds).Any() || packIds.Distinct().Count() != packIds.Count)
             problems.Add($"Data table must declare exactly the {Ranges.Count} built-in packs once each (found: {string.Join(", ", packIds)})");
 
@@ -65,9 +69,20 @@ public static class Converter
         if (!numbers.Order().SequenceEqual(Enumerable.Range(1, 278)))
             problems.Add("Card numbers must be exactly 1–278, each once");
 
-        var declared = packs.ToDictionary(p => Str(p, "id")!, p => (
-            Options: p.GetProperty("options").EnumerateArray().Select(o => Str(o, "id")!).ToHashSet(),
-            Settings: p.GetProperty("settings").EnumerateArray().Select(s => Str(s, "id")!).ToHashSet()));
+        var declared = new Dictionary<string, (HashSet<string> Options, HashSet<string> Settings)>();
+        foreach (var pack in packs)
+        {
+            var packId = Str(pack, "id") ?? "";
+            if (!IdPattern.IsMatch(packId))
+                problems.Add($"Pack id \"{packId}\" may only use lowercase letters, digits and dashes");
+            var options = new HashSet<string>();
+            foreach (var o in pack.GetProperty("options").EnumerateArray())
+                options.Add(Str(o, "id") ?? "");
+            var settings = new HashSet<string>();
+            foreach (var s in pack.GetProperty("settings").EnumerateArray())
+                settings.Add(Str(s, "id") ?? "");
+            declared[packId] = (options, settings);
+        }
 
         var seen = new HashSet<string>();
         foreach (var card in cards)
@@ -78,6 +93,7 @@ public static class Converter
             var label = $"Card {n} ({packId}:{id})";
             if (!Ranges.TryGetValue(packId, out var range)) problems.Add($"{label}: unknown pack");
             else if (n < range.From || n > range.To) problems.Add($"{label}: number outside pack range {range.From}–{range.To}");
+            if (!IdPattern.IsMatch(id)) problems.Add($"{label}: card id may only use lowercase letters, digits and dashes");
             if (!seen.Add(packId + ":" + id)) problems.Add($"{label}: duplicate card id in pack");
             if (Str(card, "kind") is not ("plane" or "phenomenon")) problems.Add($"{label}: kind must be plane or phenomenon");
 
@@ -125,9 +141,14 @@ public static class Converter
             foreach (var card in cards)
             {
                 var id = Str(card, "id")!;
-                var source = Path.Combine(legacyRoot, Str(card, "source")!.Replace('/', Path.DirectorySeparatorChar));
+                var legacyFull = Path.GetFullPath(legacyRoot);
+                var source = Path.GetFullPath(Path.Combine(legacyFull, Str(card, "source")!.Replace('/', Path.DirectorySeparatorChar)));
+                var inside = source.StartsWith(legacyFull.EndsWith(Path.DirectorySeparatorChar) ? legacyFull : legacyFull + Path.DirectorySeparatorChar,
+                    StringComparison.Ordinal);
                 var fileName = id + Path.GetExtension(source).ToLowerInvariant();
-                if (File.Exists(source)) File.Copy(source, Path.Combine(imagesDir, fileName), overwrite: true);
+                if (!IdPattern.IsMatch(id) || !inside)
+                    problems.Add($"Card {card.GetProperty("n").GetInt32()} ({Str(pack, "id")}:{id}): unsafe output/source path");
+                else if (File.Exists(source)) File.Copy(source, Path.Combine(imagesDir, fileName), overwrite: true);
                 else problems.Add($"Card {card.GetProperty("n").GetInt32()} ({Str(pack, "id")}:{id}): source image not found: {source}");
 
                 w.WriteStartObject();

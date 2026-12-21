@@ -21,4 +21,7 @@ public sealed partial class CellViewModel(Coord coord) : ObservableObject
 
     /// <summary>True for every non-target cell while a planeswalk target is being chosen.</summary>
     [ObservableProperty] private bool _isDimmed;
+
+    /// <summary>True for the target selected with the arrow keys (Enter walks there).</summary>
+    [ObservableProperty] private bool _isKeyboardTarget;
 }

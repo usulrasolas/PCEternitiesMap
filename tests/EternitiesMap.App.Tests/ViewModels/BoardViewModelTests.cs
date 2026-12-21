@@ -607,8 +607,10 @@ public class BoardViewModelTests
     {
         var game = Started(Plane("P0", "scroll"), players: ["Ann", "Bob"]);
         var board = Board(game);
-        board.ChaosCommand.Execute(null); // something to undo; zooms P0
-        board.Overlay!.Buttons[0].Command.Execute(null);
+        board.PlaneswalkCommand.Execute(null); // something to undo: choosing a walk target
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        board.PlaneswalkCommand.Execute(null); // cancel it
+        Assert.Null(game.State.Pending);
         var deck = game.State.Deck.Count;
 
         board.MenuCommand.Execute(null);

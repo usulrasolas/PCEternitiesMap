@@ -97,19 +97,22 @@ Then, with WCAG 2.x relative luminance:
 
 | Text | On | Worst case | Dark void |
 |---|---|---|---|
-| `Text.Primary` | any glass | 11.9 (Glass.Card) | 14.1–15.6 |
-| `Text.Secondary` | any glass | **7.4** (Glass.Card) | 8.7–9.6 |
-| `Gold.Text` | any glass | 8.1 (Glass.Card) | 9.6–10.5 |
+| `Text.Primary` | Panel / Strong / Toast / Card | 11.9 (Glass.Card) | 14.1–15.6 |
+| `Text.Secondary` | Panel / Strong / Toast / Card | **7.4** (Glass.Card) | 8.7–9.6 |
+| `Gold.Text` | Panel / Strong / Toast / Card | 8.1 (Glass.Card) | 9.6–10.5 |
 | `Text.Primary` | `Button.Fill` (top / bottom) | 9.7 / 14.0 | — |
 | `Text.Hover` | `Button.FillHover` top | 8.4 | — |
 | `Text.OnGold` | `Accent.Fill` (top / mid / bottom) | 12.6 / 9.8 / **7.6** | — |
-| `Gold.Text` | `Glass.Badge` on a card | 11.5 | — |
-| `Text.Disabled` | `Button.FillDisabled` | 5.0 (disabled text is exempt from WCAG; still above AA 4.5) | — |
+| `Gold.Text` | `Glass.Badge` on a card | 11.5 | – |
+| `Text.Primary` | `Glass.Warning` / `Glass.Tag` / `Error.TagFill` | 12.5 / 9.4 / 12.8 | – |
+| `Text.Link` | `Glass.Panel` (30 px tab headers, large text) | 6.1 (≥ 4.5 large-text AAA) | 7.0 |
+| `Text.Disabled` | `Button.FillDisabled` | 5.0 (disabled text is exempt from WCAG; still above AA 4.5) | – |
 
-Because every row is ≥ 7:1, all body text meets AAA, and the large-text and AA thresholds (3:1 and 4.5:1) follow.
+All body-text rows are ≥ 7:1, so body text meets AAA, and the large-text and AA thresholds (3:1 and 4.5:1) follow.
 The only unchecked cases are single star pixels behind glass. They are a few pixels and don't affect readability.
 **To change a colour, edit `Theme.axaml`, update the value in [`tools/contrast.py`](../tools/contrast.py) and run
-`python3 tools/contrast.py`. It exits non-zero if any body-text pair drops below 7:1.**
+`python3 tools/contrast.py`. It exits non-zero if any body-text pair drops below 7:1 (or a large-text pair below 4.5:1).**
+CI runs the script with the tests.
 
 ## 5. Typography and symbols
 

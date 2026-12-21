@@ -102,6 +102,25 @@ public sealed class GameState
         ChaosQueue = c.ChaosQueue;
     }
 
+    /// <summary>Structural comparison, used to avoid pushing an undo snapshot for a successful no-op action.</summary>
+    internal bool ContentEquals(GameState other)
+    {
+        if (!Deck.Cards.SequenceEqual(other.Deck.Cards)) return false;
+        if (_map.Count != other._map.Count) return false;
+        foreach (var (key, cards) in _map)
+            if (!other._map.TryGetValue(key, out var otherCards) || !cards.SequenceEqual(otherCards)) return false;
+        if (_counters.Count != other._counters.Count) return false;
+        foreach (var (id, value) in _counters)
+            if (!other._counters.TryGetValue(id, out var otherValue) || otherValue != value) return false;
+        if (!_pool.SequenceEqual(other._pool) || !_persistent.SequenceEqual(other._persistent)) return false;
+        if (!Equals(Pending, other.Pending) || !Equals(Walk, other.Walk)) return false;
+        if (Turns is null != other.Turns is null) return false;
+        if (Turns is { } turns && other.Turns is { } otherTurns
+            && (turns.Active != otherTurns.Active || turns.NextOverride != otherTurns.NextOverride
+                || !turns.Players.SequenceEqual(otherTurns.Players))) return false;
+        return ChaosQueue.SequenceEqual(other.ChaosQueue);
+    }
+
     public GameState Clone()
     {
         var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns?.Clone(), Walk = Walk, ChaosQueue = ChaosQueue };

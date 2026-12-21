@@ -29,11 +29,12 @@ public class NoCardNamesInSourceTests
         return (names, ids);
     }
 
-    /// <summary>Every .cs file under src/ (bin and obj excluded), as (repo-relative path, lines).</summary>
+    /// <summary>Every .cs and .axaml file under src/ (bin and obj excluded), as (repo-relative path, lines).</summary>
     private static List<(string Path, string[] Lines)> SourceFiles()
     {
         var sep = Path.DirectorySeparatorChar;
-        var files = Directory.EnumerateFiles(Path.Combine(RepoPaths.Root, "src"), "*.cs", SearchOption.AllDirectories)
+        var files = Directory.EnumerateFiles(Path.Combine(RepoPaths.Root, "src"), "*.*", SearchOption.AllDirectories)
+            .Where(f => f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
             .Where(f => !f.Contains($"{sep}bin{sep}") && !f.Contains($"{sep}obj{sep}"))
             .Select(f => (Path.GetRelativePath(RepoPaths.Root, f), File.ReadAllLines(f)))
             .ToList();

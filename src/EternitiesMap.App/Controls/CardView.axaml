@@ -8,6 +8,7 @@
              Classes.target="{Binding IsTarget}"
              Classes.hellride="{Binding IsHellrideTarget}"
              Classes.dimmed="{Binding IsDimmed}"
+             Classes.focus="{Binding IsKeyboardTarget}"
              Classes.filled="{Binding Tiles.Count, Converter={x:Static controls:Converters.IsPositive}}"
              UseLayoutRounding="False" ClipToBounds="False">
   <!-- One board cell: the card image(s) (merged planes split side by side), the glow border and the counter badge.

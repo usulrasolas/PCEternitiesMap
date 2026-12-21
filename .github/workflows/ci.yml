@@ -21,6 +21,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Contrast check
+        run: python3 tools/contrast.py
+
       - name: Test
         run: dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Network"
 

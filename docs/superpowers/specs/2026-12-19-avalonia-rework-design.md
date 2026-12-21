@@ -238,7 +238,7 @@ Each behaviour is a C# class in Core implementing a small interface (`OnChaos`, 
 | *(none, kind = phenomenon)* | — | standard phenomenon: show, acknowledge, planeswalk |
 | *(none, kind = plane)* | — | plain plane; chaos button just zooms the card |
 
-The converter (§10) also audits every plane's printed text for upkeep/chaos/enter counter wording and adds the matching `counterOn*` behaviour — 1.x never automated these.
+The converter (§10) also audits the pca and moc card text for upkeep/chaos/enter counter wording and adds the matching `counterOn*` behaviour — 1.x never automated these. Fan-set cards (Multiverse Expansion, Geekchase, etc.) keep manual counters; their images were not text-audited.
 
 ### 8.5 Room for scripting later
 

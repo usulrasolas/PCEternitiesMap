@@ -7,6 +7,8 @@ internal sealed class ChaosPlaneswalkThenChaos(BehaviourParams p) : IBehaviour
 {
     private readonly string _message = p.Required("message");
 
+    public bool SetsPendingOnChaos => true;
+
     public void OnChaos(IBehaviourContext ctx, CardDef self)
     {
         ctx.Emit(new Events.Reminder(self, ctx.Format(_message, self), false));

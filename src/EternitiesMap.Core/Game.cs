@@ -86,8 +86,11 @@ public sealed class Game
         }
         if (result.Ok)
         {
-            _undo.Add((before, description));
-            if (_undo.Count > UndoDepth) _undo.RemoveAt(0);
+            if (!State.ContentEquals(before))
+            {
+                _undo.Add((before, description));
+                if (_undo.Count > UndoDepth) _undo.RemoveAt(0);
+            }
         }
         return ReportDeckEmptied(before.Deck.Count, result);
     }
@@ -114,7 +117,15 @@ public sealed class Game
     public ActionResult Start()
     {
         var cardsBefore = State.Deck.Count;
-        return ReportDeckEmptied(cardsBefore, _walk.Start());
+        var before = State.Clone();
+        ActionResult result;
+        try { result = _walk.Start(); }
+        catch
+        {
+            State.RestoreFrom(before);
+            throw;
+        }
+        return ReportDeckEmptied(cardsBefore, result);
     }
 
     /// <summary>Sets Pending = ChoosingWalkTarget.</summary>
@@ -156,8 +167,9 @@ public sealed class Game
         {
             if (State.Pending is not null) return "Finish the current step first";
             if (State.Active.Count == 0) return WalkEngine.NotStarted;
-            // Merged planes resolve one after the other, each holding its cards out until done: needs add up.
-            var needed = State.Active.Sum(c => Behaviours.For(c).Select(b => b.RequiredDeckCards).DefaultIfEmpty(0).Max());
+            // Merged planes resolve one after the other: a pending ability's held-out cards return to the deck
+            // before the next card runs, so the largest single card requirement is enough.
+            var needed = State.Active.Max(c => Behaviours.For(c).Select(b => b.RequiredDeckCards).DefaultIfEmpty(0).Max());
             return needed > State.Deck.Count ? "The planar deck has too few cards for this chaos ability" : null;
         }
     }
@@ -188,7 +200,13 @@ public sealed class Game
         {
             var card = cards[i];
             var before = events.Count;
-            foreach (var b in Behaviours.For(card)) b.OnChaos(ctx, card);
+            foreach (var b in Behaviours.For(card))
+            {
+                // A behaviour that sets a Pending would overwrite an earlier one from the same card (and can
+                // strand cards held out by it); skip those while a pending step is already open.
+                if (State.Pending is not null && b.SetsPendingOnChaos) continue;
+                b.OnChaos(ctx, card);
+            }
             var pending = State.Pending is not null;
             events.Add(new ChaosRolled(card, pending || events.Count > before));
             if (!pending) continue;
@@ -325,7 +343,7 @@ public sealed class Game
         var names = players.Select(p => p?.Trim() ?? "").ToList();
         if (names.Any(n => n.Length == 0))
             throw new ArgumentException("Player names can't be blank.", nameof(players));
-        if (names.Distinct().Count() != names.Count)
+        if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
             throw new ArgumentException("Player names must be distinct.", nameof(players));
         return new TurnTracker(names);
     }

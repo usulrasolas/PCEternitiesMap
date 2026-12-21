@@ -44,4 +44,12 @@ public sealed class ToastsViewModel(IClock clock) : ViewModelBase
         _shown.RemoveAt(index);
         Visible.RemoveAt(index);
     }
+
+    /// <summary>Cancels the visible toasts' timers (called when the board is closed).</summary>
+    public void Dispose()
+    {
+        foreach (var (_, timer) in _shown) timer.Dispose();
+        _shown.Clear();
+        Visible.Clear();
+    }
 }

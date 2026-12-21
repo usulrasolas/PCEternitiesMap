@@ -55,7 +55,9 @@ public partial class App : Application
             // Crash reports (Services/CrashReporter): the host's reporter, or one of our own when started another way.
             var crashes = CrashReporter.Current ?? new CrashReporter(new CrashLog(AppPaths.Logs()));
             crashes.Context = main.DescribeState;
-            main.CopyText = text => window.Clipboard?.SetTextAsync(text) ?? Task.CompletedTask;
+            main.CopyText = text => window.Clipboard is { } clipboard
+                ? clipboard.SetTextAsync(text)
+                : Task.FromException(new InvalidOperationException("Clipboard isn't available"));
             crashes.WatchUiThread(main, () => desktop.Shutdown());
             if (crashes.Log.TakeUnseenFatal() is { } lastCrash)
                 main.ShowNotice(ErrorCards.Get(ErrorCards.CriticalLogic), "Eternities Map closed unexpectedly last time.", lastCrash);

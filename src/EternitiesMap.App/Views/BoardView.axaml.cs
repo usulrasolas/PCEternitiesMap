@@ -101,12 +101,14 @@ public partial class BoardView : UserControl
         Classes.Set("portrait", layout.SidePanelsAtBottom);
     }
 
-    /// <summary>Full panel width beside the board; three items per row in the portrait bottom bar.</summary>
-    private static double SideItemWidth(ScreenLayout layout, double ui)
+    /// <summary>Full panel width beside the board; three items per row in the portrait bottom bar (in the right panel's share when the left panel shows).</summary>
+    private double SideItemWidth(ScreenLayout layout, double ui)
     {
         const double chrome = 24; // panel padding, item margins and a scroll bar
         if (!layout.SidePanelsAtBottom) return Math.Max(0, layout.RightPanel.Width - chrome);
-        return Math.Max(3 * 48 * ui, (layout.BottomBar.Width - 3 * chrome) / 3);
+        var leftShown = Diamond.Children.Any(c => DiamondPanel.GetRegion(c) == DiamondRegion.LeftPanel && c.IsVisible);
+        var rightWidth = layout.BottomBar.Width * (leftShown ? 1 - DiamondPanel.PortraitLeftShare : 1);
+        return Math.Max(3 * 48 * ui, (rightWidth - 3 * chrome) / 3);
     }
 
     protected override void OnLoaded(RoutedEventArgs e)
@@ -136,12 +138,25 @@ public partial class BoardView : UserControl
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (Vm is not { } vm) return;
+        // The error card over the whole window is modal: no board shortcut may fire behind it.
+        if (TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel { Notice: not null }) return;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
         if (vm.Modal is not null && e.Key is Key.Space or Key.Enter)
         {
             vm.AcknowledgeModalCommand.Execute(null);
             e.Handled = true;
             return;
+        }
+        if (vm.IsChoosingWalkTarget)
+        {
+            switch (e.Key)
+            {
+                case Key.Left: vm.SelectKeyboardTarget(-1, 0); e.Handled = true; return;
+                case Key.Right: vm.SelectKeyboardTarget(1, 0); e.Handled = true; return;
+                case Key.Up: vm.SelectKeyboardTarget(0, 1); e.Handled = true; return;
+                case Key.Down: vm.SelectKeyboardTarget(0, -1); e.Handled = true; return;
+                case Key.Enter: vm.WalkKeyboardTarget(); e.Handled = true; return;
+            }
         }
         switch (e.Key)
         {

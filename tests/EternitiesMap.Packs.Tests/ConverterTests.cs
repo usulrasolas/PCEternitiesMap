@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using EternitiesMap.PackConverter;
 using EternitiesMap.Packs.Tests.TestSupport;
 
@@ -21,11 +22,26 @@ public sealed class ConverterTests : IDisposable
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
     }
 
+    /// <summary>Small placeholder files for every source image, so the converter tests do not depend on the legacy VB tree.</summary>
+    private string FakeLegacyRoot()
+    {
+        var root = NewTemp();
+        using var doc = JsonDocument.Parse(File.ReadAllText(RepoPaths.DataFile));
+        foreach (var card in doc.RootElement.GetProperty("cards").EnumerateArray())
+        {
+            var source = card.GetProperty("source").GetString()!.Replace('/', Path.DirectorySeparatorChar);
+            var path = Path.Combine(root, source);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, [(byte)(card.GetProperty("n").GetInt32() % 251), 0xAA]);
+        }
+        return root;
+    }
+
     [Fact]
     public void Converter_AllCardsAccountedFor()
     {
         var output = NewTemp();
-        var report = Converter.Run(RepoPaths.DataFile, RepoPaths.LegacyRoot, output);
+        var report = Converter.Run(RepoPaths.DataFile, FakeLegacyRoot(), output);
 
         Assert.Empty(report.Problems);
         Assert.Equal(278, report.Cards);
@@ -38,10 +54,11 @@ public sealed class ConverterTests : IDisposable
     [Fact]
     public void Converter_IsDeterministic()
     {
+        var legacy = FakeLegacyRoot();
         var a = NewTemp();
         var b = NewTemp();
-        Assert.Empty(Converter.Run(RepoPaths.DataFile, RepoPaths.LegacyRoot, a).Problems);
-        Assert.Empty(Converter.Run(RepoPaths.DataFile, RepoPaths.LegacyRoot, b).Problems);
+        Assert.Empty(Converter.Run(RepoPaths.DataFile, legacy, a).Problems);
+        Assert.Empty(Converter.Run(RepoPaths.DataFile, legacy, b).Problems);
 
         var filesA = Relative(a);
         Assert.Equal(filesA, Relative(b));
@@ -56,6 +73,22 @@ public sealed class ConverterTests : IDisposable
                 Assert.Equal(new FileInfo(pa).Length, new FileInfo(pb).Length);
                 Assert.Equal(Hash(pa), Hash(pb));
             }
+        }
+    }
+
+    [Fact]
+    public void Converter_MatchesCommittedBuiltInPacks()
+    {
+        var output = NewTemp();
+        Assert.Empty(Converter.Run(RepoPaths.DataFile, FakeLegacyRoot(), output).Problems);
+        foreach (var committedDir in Directory.GetDirectories(RepoPaths.BuiltInPacks))
+        {
+            var id = Path.GetFileName(committedDir);
+            var generated = Path.Combine(output, id, "pack.json");
+            Assert.True(File.Exists(generated), $"converter did not write {id}/pack.json");
+            // Git may check committed JSON out with CRLF on Windows; the converter writes LF.
+            Assert.Equal(File.ReadAllText(Path.Combine(committedDir, "pack.json")).Replace("\r\n", "\n"),
+                File.ReadAllText(generated));
         }
     }
 

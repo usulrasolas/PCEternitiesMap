@@ -61,6 +61,7 @@ public class TurnTests
         Assert.True(game.Start().Ok);
         var first = game.State.Active.Single();
         var second = game.State.Map[new Core.Geometry.Coord(1, 0)][0];
+        Assert.True(game.State.RemoveFromCell(new Core.Geometry.Coord(1, 0), second));
         game.State.AddToCell(Core.Geometry.Coord.Origin, second);
         Assert.Equal(2, game.State.Active.Count);
         game.NextTurn();
@@ -281,6 +282,7 @@ public class TurnTests
     public void Constructor_RejectsDuplicateOrBlankNames_AndTrims()
     {
         Assert.Throws<ArgumentException>(() => Started(["Ann", "Ann"]));
+        Assert.Throws<ArgumentException>(() => Started(["Ann", "ann"]));
         Assert.Throws<ArgumentException>(() => Started(["Ann", " "]));
         Assert.Throws<ArgumentException>(() => Started(["Ann", ""]));
         var g = Started([" Ann ", "Bo"]);

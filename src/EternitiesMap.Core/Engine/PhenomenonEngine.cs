@@ -132,9 +132,14 @@ internal sealed class PhenomenonEngine(
         state.Walk = walk;
         events.Add(new PhenomenonEncountered(card));
         var ctx = createContext(events);
+        var previous = state.Pending;
+        var claimed = false;
         foreach (var b in behaviours.For(card))
-            if (b.OnEncounteredAsPhenomenon(ctx, card)) return;
-        state.Pending = new AcknowledgePhenomenon(card, []);
+            if (b.OnEncounteredAsPhenomenon(ctx, card)) { claimed = true; break; }
+        // Never leave a walk suspended without a pending step (a broken/custom behaviour could return true
+        // without setting one): fall back to the plain acknowledge step.
+        if (!claimed || state.Pending is null || ReferenceEquals(state.Pending, previous))
+            state.Pending = new AcknowledgePhenomenon(card, []);
     }
 
     /// <summary>Continues a suspended walk at step 2 once its phenomenon has resolved.</summary>

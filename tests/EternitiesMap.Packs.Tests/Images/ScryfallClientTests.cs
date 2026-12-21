@@ -175,6 +175,27 @@ public class ScryfallClientTests
     }
 
     [Fact]
+    public async Task Gate_RunAsync_HoldsLeaseUntilActionCompletes()
+    {
+        var time = new FakeTimeProvider();
+        var gate = new RequestGate(TimeSpan.FromMilliseconds(100), time);
+        var starts = new List<DateTimeOffset>();
+        async Task<int> Work(int id)
+        {
+            lock (starts) starts.Add(time.GetUtcNow());
+            await Task.Delay(TimeSpan.FromMilliseconds(150), time);
+            return id;
+        }
+        var all = Task.WhenAll(
+            gate.RunAsync(ct => Work(1), CancellationToken.None),
+            gate.RunAsync(ct => Work(2), CancellationToken.None));
+        await Pump(all.ContinueWith(_ => 0), time);
+        Assert.Equal(2, starts.Count);
+        starts.Sort();
+        Assert.True(starts[1] - starts[0] >= TimeSpan.FromMilliseconds(150), $"gap was {starts[1] - starts[0]}");
+    }
+
+    [Fact]
     public async Task Client_Cancelled_Throws()
     {
         var (c, _, _) = Make();

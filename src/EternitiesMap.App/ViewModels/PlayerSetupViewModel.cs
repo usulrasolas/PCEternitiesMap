@@ -58,7 +58,13 @@ public sealed partial class PlayerSetupViewModel : ViewModelBase
     {
         if (!CanAdd()) return;
         var name = NewName.Trim();
-        Names.Add(new PlayerNameViewModel(name.Length > 0 ? name : $"Player {Names.Count + 1}"));
+        if (name.Length == 0)
+        {
+            var n = Names.Count + 1;
+            while (Names.Any(p => string.Equals(p.Name, $"Player {n}", StringComparison.OrdinalIgnoreCase))) n++;
+            name = $"Player {n}";
+        }
+        Names.Add(new PlayerNameViewModel(name));
         NewName = "";
     }
 

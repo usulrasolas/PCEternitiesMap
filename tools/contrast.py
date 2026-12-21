@@ -7,7 +7,7 @@ Translucent surfaces are composited ("source over") onto the backdrop first, the
     L = 0.2126 R + 0.7152 G + 0.0722 B   (linearised sRGB channels)
     ratio = (L_lighter + 0.05) / (L_darker + 0.05)
 Worst-case backdrop: the brightest void colour with all three haze blobs stacked at full strength.
-Exits non-zero if any body-text pair falls below 7:1 (WCAG AAA).
+Exits non-zero if any body-text pair falls below 7:1 (WCAG AAA) or any large-text pair below 4.5:1.
 """
 import sys
 
@@ -40,8 +40,33 @@ def ratio(a, b):
 
 VOID_DARK = "#05060F"                                                   # Void.Base
 VOID_WORST = over("#149B5CE0", over("#1A2FB8B0", over("#1E7B4FD6", "#161A40")))  # centre + Haze.Violet/Teal/Orchid
-SURFACES = {"Glass.Panel": "#BF1A2240", "Glass.Strong": "#EB151C38", "Glass.Toast": "#D91A2240", "Glass.Card": "#8C1A2240"}
-BODY = {"Text.Primary": "#F2EEE3", "Text.Secondary": "#B9BCD0", "Gold.Text": "#E3C27A"}
+SURFACES = {
+    "Glass.Panel": "#BF1A2240",
+    "Glass.Strong": "#EB151C38",
+    "Glass.Toast": "#D91A2240",
+    "Glass.Card": "#8C1A2240",
+    "Glass.Warning": "#E63A2408",
+    "Glass.Badge": "#E6070914",
+    "Glass.Tag": "#2A3A6E",
+    "Error.TagFill": "#4A1426",
+}
+TEXT = {
+    "Text.Primary": "#F2EEE3",
+    "Text.Secondary": "#B9BCD0",
+    "Gold.Text": "#E3C27A",
+    "Text.Link": "#B8A57E",
+}
+# Body text actually used on each surface (text >= 7:1).
+BODY_USED = {
+    "Glass.Panel": ["Text.Primary", "Text.Secondary", "Gold.Text"],
+    "Glass.Strong": ["Text.Primary", "Text.Secondary", "Gold.Text"],
+    "Glass.Toast": ["Text.Primary", "Text.Secondary", "Gold.Text"],
+    "Glass.Card": ["Text.Primary", "Text.Secondary", "Gold.Text"],
+    "Glass.Warning": ["Text.Primary"],
+    "Glass.Badge": ["Text.Primary", "Gold.Text"],
+    "Glass.Tag": ["Text.Primary"],
+    "Error.TagFill": ["Text.Primary"],
+}
 SOLID = [  # text, background name, background
     ("Text.Primary", "#F2EEE3", "Button.Fill top", "#2C3866"),
     ("Text.Primary", "#F2EEE3", "Button.Fill bottom", "#171E3D"),
@@ -56,13 +81,22 @@ rows = []
 for sname, s in SURFACES.items():
     for bname, bg in (("dark void", VOID_DARK), ("worst-case haze", VOID_WORST)):
         surface = over(s, bg)
-        rows += [(t, f"{sname} over {bname}", surface, ratio(c, surface)) for t, c in BODY.items()]
+        rows += [(t, f"{sname} over {bname}", surface, ratio(TEXT[t], surface)) for t in BODY_USED[sname]]
 rows += [(t, bn, b, ratio(c, b)) for t, c, bn, b in SOLID]
 disabled = over("#801A2038", over("#BF1A2240", VOID_WORST))
 
-for t, bn, b, r in rows:
-    print(f"{t:15} {bn:36} {b}  {r:5.1f}")
-print(f"{'Text.Disabled':15} {'Button.FillDisabled (exempt)':36} {disabled}  {ratio('#8D92AE', disabled):5.1f}")
+# Text.Link is used only on unselected tab headers (30 px: large text, AAA threshold 4.5:1).
+large_rows = []
+for bname, bg in (("dark void", VOID_DARK), ("worst-case haze", VOID_WORST)):
+    surface = over(SURFACES["Glass.Panel"], bg)
+    large_rows.append(("Text.Link (large tab text)", f"Glass.Panel over {bname}", surface,
+                       ratio(TEXT["Text.Link"], surface)))
+
+for t, bn, b, r in rows + large_rows:
+    print(f"{t:30} {bn:36} {b}  {r:5.1f}")
+print(f"{'Text.Disabled':30} {'Button.FillDisabled (exempt)':36} {disabled}  {ratio('#8D92AE', disabled):5.1f}")
 worst = min(rows, key=lambda x: x[3])
+worst_large = min(large_rows, key=lambda x: x[3])
 print(f"lowest body-text ratio: {worst[3]:.2f} ({worst[0]} on {worst[1]})")
-sys.exit(0 if worst[3] >= 7 else 1)
+print(f"lowest large-text ratio: {worst_large[3]:.2f} ({worst_large[0]} on {worst_large[1]})")
+sys.exit(0 if worst[3] >= 7 and worst_large[3] >= 4.5 else 1)
