@@ -21,6 +21,28 @@ public class CounterTests
         Assert.True(g.WalkTo(t).Ok);
     }
 
+    [Theory]
+    [InlineData("counterOnChaos")]
+    [InlineData("counterOnUpkeep")]
+    [InlineData("counterOnEnter")]
+    [InlineData("thresholdPlaneswalk")]
+    [InlineData("onLeaveReset")]
+    [InlineData("onLeaveReminder")]
+    public void CardDef_UsesCounters_FromCounterBehaviours(string type)
+    {
+        var card = new CardDef("test:c", "C", CardKind.Plane, null, [new BehaviourDef(type, new Dictionary<string, string>())]);
+        Assert.True(card.UsesCounters);
+    }
+
+    [Fact]
+    public void CardDef_UsesCounters_FromCounterNameOnly_NotOtherBehaviours()
+    {
+        Assert.True(TestCards.Plane("c", "charge").UsesCounters);
+        Assert.False(TestCards.Plane("plain").UsesCounters);
+        var other = new CardDef("test:o", "O", CardKind.Plane, null, [new BehaviourDef("chaosReminder", new Dictionary<string, string>())]);
+        Assert.False(other.UsesCounters);
+    }
+
     [Fact]
     public void AdjustCounter_ChangesAndEmits()
     {

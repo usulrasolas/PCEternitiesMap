@@ -191,6 +191,64 @@ public class DeckAssemblerTests
     }
 
     [Fact]
+    public void EnabledCards_IncludePhenomenaOff_DropsOnlyThatPacksPhenomena()
+    {
+        var c = Catalog();
+        var off = new UserSettings { Options = new Dictionary<string, bool> { ["p1/includePhenomena"] = false } };
+        Assert.Equal(["p1:a"], DeckAssembler.EnabledCards(c, Resolve(c, off)).Select(x => x.Id));
+
+        var backOn = new UserSettings { Options = new Dictionary<string, bool> { ["p1/includePhenomena"] = true } };
+        Assert.Equal(["p1:a", "p1:c"], DeckAssembler.EnabledCards(c, Resolve(c, backOn)).Select(x => x.Id));
+    }
+
+    [Fact]
+    public void Assemble_IncludePlanesOff_DropsOnlyThatPacksPlanes()
+    {
+        var c = Catalog();
+        var s = new UserSettings
+        {
+            PackEnabled = new Dictionary<string, bool> { ["p2"] = true },
+            Options = new Dictionary<string, bool> { ["p1/includePlanes"] = false },
+        };
+        var deck = DeckAssembler.Assemble(c, Resolve(c, s));
+        Assert.Null(deck.Reason);
+        Assert.Equal(["p1:c", "p2:d"], deck.Cards.Select(x => x.Id));
+
+        s = s with { Options = new Dictionary<string, bool> { ["p1/includePlanes"] = true } };
+        Assert.Equal(["p1:a", "p1:c", "p2:d"], DeckAssembler.Assemble(c, Resolve(c, s)).Cards.Select(x => x.Id));
+    }
+
+    [Fact]
+    public void Assemble_AllPlanesExcluded_ReturnsNoPlanesReason()
+    {
+        var c = Catalog();
+        var s = new UserSettings
+        {
+            PackEnabled = new Dictionary<string, bool> { ["p2"] = true },
+            Options = new Dictionary<string, bool> { ["p1/includePlanes"] = false, ["p2/includePlanes"] = false },
+        };
+        var deck = DeckAssembler.Assemble(c, Resolve(c, s));
+        Assert.Empty(deck.Cards);
+        Assert.Equal(NoPlanes, deck.Reason);
+        Assert.Equal(["p1:c"], DeckAssembler.EnabledCards(c, Resolve(c, s)).Select(x => x.Id));
+    }
+
+    [Fact]
+    public void Assemble_AllKindsExcluded_ReturnsNothingEnabledReason()
+    {
+        var c = Catalog();
+        var s = new UserSettings
+        {
+            Options = new Dictionary<string, bool> { ["p1/includePlanes"] = false, ["p1/includePhenomena"] = false },
+        };
+        var resolved = Resolve(c, s);
+        Assert.Empty(DeckAssembler.EnabledCards(c, resolved));
+        var deck = DeckAssembler.Assemble(c, resolved);
+        Assert.Empty(deck.Cards);
+        Assert.Equal(Empty, deck.Reason);
+    }
+
+    [Fact]
     public void EnabledCards_SameFilterAsAssemble_EvenWithoutPlanes()
     {
         var c = Catalog();

@@ -9,6 +9,16 @@ public sealed record CardDef(
     string? ImagePath = null,
     string? ScryfallId = null)
 {
+    /// <summary>Behaviour types that read or change a card's counters.</summary>
+    private static readonly HashSet<string> CounterBehaviourTypes = new(StringComparer.Ordinal)
+    {
+        "counterOnChaos", "counterOnUpkeep", "counterOnEnter", "thresholdPlaneswalk", "onLeaveReset", "onLeaveReminder",
+    };
+
+    /// <summary>True when the card declares a counter or has a behaviour that reads or changes counters.</summary>
+    public bool UsesCounters =>
+        !string.IsNullOrWhiteSpace(CounterName) || Behaviours.Any(b => CounterBehaviourTypes.Contains(b.Type));
+
     /// <summary>Text before the first ':' of <see cref="Id"/>.</summary>
     public string PackId
     {

@@ -3,6 +3,7 @@ using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Packs.Loading;
+using EternitiesMap.Packs.Manifest;
 using EternitiesMap.Packs.Settings;
 using EternitiesMap.Packs.Tests.TestSupport;
 
@@ -51,6 +52,49 @@ public class BuiltInPacksTests
     }
 
     [Fact]
+    public void BuiltInPacks_EveryPack_HasKindOptionsDefaultOn()
+    {
+        foreach (var entry in Catalog.Value.Packs)
+        {
+            var id = entry.Pack.Manifest.Id;
+            var options = entry.Pack.Manifest.Options;
+            var planes = Assert.Single(options, o => o.Id == StandardPackOptions.IncludePlanesId);
+            Assert.Equal("Include planes", planes.Label);
+            Assert.True(planes.Default, $"{id}: Include planes should default on");
+            var phenomena = Assert.Single(options, o => o.Id == StandardPackOptions.IncludePhenomenaId);
+            Assert.Equal("Include phenomena", phenomena.Label);
+            Assert.True(phenomena.Default, $"{id}: Include phenomena should default on");
+        }
+    }
+
+    [Fact]
+    public void BuiltInPacks_KindOptions_FilterMixedPackAndReportNoPlanes()
+    {
+        var catalog = Catalog.Value;
+        var onlyPc2017 = catalog.Packs.ToDictionary(e => e.Pack.Manifest.Id, e => e.Pack.Manifest.Id == "pc2017");
+        var settings = new ResolvedPackSettings(catalog, new UserSettings
+        {
+            PackEnabled = onlyPc2017,
+            Options = new Dictionary<string, bool> { ["pc2017/includePlanes"] = false },
+        });
+        var cards = DeckAssembler.EnabledCards(catalog, settings);
+        Assert.NotEmpty(cards);
+        Assert.All(cards, c => Assert.Equal(CardKind.Phenomenon, c.Kind));
+        var deck = DeckAssembler.Assemble(catalog, settings);
+        Assert.Empty(deck.Cards);
+        Assert.Equal("No planes are enabled — turn on at least one card set with planes", deck.Reason);
+
+        var phenomenaOff = new ResolvedPackSettings(catalog, new UserSettings
+        {
+            PackEnabled = onlyPc2017,
+            Options = new Dictionary<string, bool> { ["pc2017/includePhenomena"] = false },
+        });
+        var planesOnly = DeckAssembler.EnabledCards(catalog, phenomenaOff);
+        Assert.NotEmpty(planesOnly);
+        Assert.All(planesOnly, c => Assert.Equal(CardKind.Plane, c.Kind));
+    }
+
+    [Fact]
     public void BuiltInPacks_DefaultDeck_StartsGame()
     {
         var catalog = Catalog.Value;
@@ -86,7 +130,7 @@ public class BuiltInPacksTests
     {
         var catalog = Catalog.Value;
         var pc2019 = catalog.Find("pc2019")!;
-        Assert.Equal(["ixalanGame", "monarch", "contraption", "commanderCards"],
+        Assert.Equal(["ixalanGame", "monarch", "contraption", "commanderCards", "includePlanes", "includePhenomena"],
             pc2019.Manifest.Options.Select(o => o.Id));
         Assert.All(pc2019.Manifest.Options, o => Assert.Null(o.Parent));
         var saved = new UserSettings
