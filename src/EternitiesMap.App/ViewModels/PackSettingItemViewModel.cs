@@ -11,7 +11,8 @@ public sealed partial class PackSettingItemViewModel : ViewModelBase
     private readonly SettingsUpdate _update;
 
     /// <param name="value">The resolved value text ("true"/"false" or an invariant integer).</param>
-    public PackSettingItemViewModel(string packId, PackSettingDecl decl, string? value, SettingsUpdate update)
+    public PackSettingItemViewModel(string packId, PackSettingDecl decl, string? value, SettingsUpdate update,
+        bool isEnabled = true)
     {
         Id = decl.Id;
         Label = decl.Label;
@@ -21,9 +22,14 @@ public sealed partial class PackSettingItemViewModel : ViewModelBase
         Maximum = decl.Max ?? int.MaxValue;
         _key = packId + "/" + decl.Id;
         _update = update;
+        _isEnabled = isEnabled;
         if (IsBool) _boolValue = value == "true";
         if (IsInt && int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n)) _intValue = n;
     }
+
+    /// <summary>False while the owning card set is off; the saved value is kept for when it is enabled again.</summary>
+    [ObservableProperty]
+    private bool _isEnabled;
 
     public string Id { get; }
     public string Label { get; }
