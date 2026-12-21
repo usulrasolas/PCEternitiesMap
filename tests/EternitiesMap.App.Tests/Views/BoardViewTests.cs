@@ -932,4 +932,75 @@ public class BoardViewTests
         Assert.Equal(2, zoomButtons.Count);
         Assert.All(zoomButtons, b => Assert.Contains("explain", ((Border)b.Parent!).Classes));
     }
+
+    [AvaloniaFact]
+    public void Board_NonCounterCard_NoCounterControlsInSidePanelOrZoom()
+    {
+        var vm = Board(Started(Plane("Plain") with { ScryfallId = "abc" }));
+        var (window, view) = Show(vm);
+
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBlock>(),
+            t => t.Name == "CounterLabel" && t.IsEffectivelyVisible);
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<Button>(),
+            b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible);
+
+        Click(window, Centre(CardAt(view, Coord.Origin), window));
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.DoesNotContain(overlay.GetVisualDescendants().OfType<Button>(),
+            b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible);
+        Assert.DoesNotContain(overlay.GetVisualDescendants().OfType<StackPanel>(),
+            s => s.Name == "ZoomCounterRow" && s.IsEffectivelyVisible);
+        Assert.Contains(overlay.GetVisualDescendants().OfType<Button>(),
+            b => b.Content as string == "Card details" && b.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
+    public void Board_CounterCard_ShowsControlsInSidePanelAndZoom()
+    {
+        var vm = Board(Started(Plane("Scrolls", "scroll")));
+        var (window, view) = Show(vm);
+
+        var label = Named<TextBlock>(view, "CounterLabel");
+        Assert.Equal("Scrolls · scroll", label.Inlines!.Text);
+        Assert.Contains(view.GetVisualDescendants().OfType<Button>(),
+            b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible);
+
+        Click(window, Centre(CardAt(view, Coord.Origin), window));
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.Single(overlay.GetVisualDescendants().OfType<StackPanel>(),
+            s => s.Name == "ZoomCounterRow" && s.IsEffectivelyVisible);
+        var zoomButtons = overlay.GetVisualDescendants().OfType<Button>()
+            .Where(b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible).ToList();
+        Assert.Equal(2, zoomButtons.Count);
+    }
+
+    [AvaloniaFact]
+    public void Board_MergedCell_MixedCards_OnlyCounterCardHasControls()
+    {
+        var merge = Phen("Merge", B("phenomenonMergePlanes"));
+        var settings = new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100, PhenomenonHellrideChance = 0 };
+        var game = TestGames.Create([.. Planes(5), Plane("A", "scroll"), Plane("B"), .. Planes(6, from: 7), merge], settings, start: true);
+        var vm = Board(game, new FakeImages("t:A", "t:B"));
+        vm.PlaneswalkCommand.Execute(null);
+        vm.CellCommand.Execute(East);
+        vm.ChooseCommand.Execute("continue");
+        var (window, view) = Show(vm);
+
+        var label = Assert.Single(view.GetVisualDescendants().OfType<TextBlock>(),
+            t => t.Name == "CounterLabel" && t.IsEffectivelyVisible);
+        Assert.Equal("A · scroll", label.Inlines!.Text);
+
+        Click(window, Centre(CardAt(view, Coord.Origin), window));
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.Single(overlay.GetVisualDescendants().OfType<StackPanel>(),
+            s => s.Name == "ZoomCounterRow" && s.IsEffectivelyVisible);
+        var zoomButtons = overlay.GetVisualDescendants().OfType<Button>()
+            .Where(b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible).ToList();
+        Assert.Equal(2, zoomButtons.Count);
+    }
 }
