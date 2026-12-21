@@ -100,6 +100,36 @@ public sealed class StartMenuViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_ShowsKindOptionsForBuiltInAndUserPacks()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
+        _f.WritePack(_f.User, "mod", StartMenuFixture.Pack("mod"));
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        var boxes = view.GetVisualDescendants().OfType<CheckBox>()
+            .Where(c => c.Content as string is "Include planes" or "Include phenomena").ToList();
+        Assert.Equal(4, boxes.Count);
+        Assert.All(boxes, b => Assert.True(b.IsChecked));
+
+        var onePlanes = vm.Packs[0].Options.Single(o => o.Id == "includePlanes");
+        var onePlanesBox = view.GetVisualDescendants().OfType<CheckBox>()
+            .Single(c => ReferenceEquals(c.DataContext, onePlanes));
+        onePlanesBox.IsChecked = false;
+        Assert.False(onePlanes.IsOn);
+        Assert.False(_f.Store.Saved!.Options["one/includePlanes"]);
+
+        var modPhenomena = vm.Packs[1].Options.Single(o => o.Id == "includePhenomena");
+        var modPhenomenaBox = view.GetVisualDescendants().OfType<CheckBox>()
+            .Single(c => ReferenceEquals(c.DataContext, modPhenomena));
+        modPhenomenaBox.IsChecked = false;
+        Assert.False(modPhenomena.IsOn);
+        Assert.False(_f.Store.Saved!.Options["mod/includePhenomena"]);
+    }
+
+    [AvaloniaFact]
     public void StartMenuView_CardSetsTab_ScryfallControls()
     {
         var vm = _f.Menu();

@@ -40,9 +40,14 @@ public sealed class StartMenuViewModelTests : IDisposable
         Assert.False(one.Overridden);
         Assert.False(one.ShowOverrideHint);
         Assert.Empty(one.Warnings);
-        var option = Assert.Single(one.Options);
+        Assert.Equal(["extra", "includePlanes", "includePhenomena"], one.Options.Select(o => o.Id));
+        var option = one.Options[0];
         Assert.Equal("Extra cards", option.Label);
         Assert.False(option.IsOn);
+        Assert.Equal("Include planes", one.Options[1].Label);
+        Assert.True(one.Options[1].IsOn);
+        Assert.Equal("Include phenomena", one.Options[2].Label);
+        Assert.True(one.Options[2].IsOn);
         Assert.Equal(2, one.Settings.Count);
         Assert.True(one.Settings[0].IsBool);
         Assert.Equal("A flag", one.Settings[0].Label);
@@ -57,6 +62,8 @@ public sealed class StartMenuViewModelTests : IDisposable
         Assert.True(two.Overridden);
         Assert.False(two.Enabled);
         Assert.True(two.ShowOverrideHint);
+        Assert.Equal(["includePlanes", "includePhenomena"], two.Options.Select(o => o.Id));
+        Assert.All(two.Options, o => Assert.True(o.IsOn));
         Assert.Contains(two.Warnings, w => w.StartsWith("two/a: ", StringComparison.Ordinal));
 
         Assert.Contains(vm.Failures, f => f.StartsWith("broken: ", StringComparison.Ordinal));
@@ -83,6 +90,87 @@ public sealed class StartMenuViewModelTests : IDisposable
 
         vm.Packs[1].Enabled = false;
         Assert.Equal("Planar deck: no cards — turn on at least one card set", vm.DeckSummary);
+    }
+
+    [Fact]
+    public void StartMenu_DeckSummary_FollowsKindOptions()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one", cards:
+            """{ "id": "a", "name": "A", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }, { "id": "x", "name": "X", "kind": "phenomenon", "scryfallId": "0000aaaa-0000-4000-8000-000000000002" }"""));
+        var vm = _f.Menu();
+        vm.PhenomenonMode = PhenomenonMode.Official;
+        Assert.Equal("Planar deck: 2 cards (1 plane, 1 phenomenon)", vm.DeckSummary);
+
+        var phenomena = vm.Packs[0].Options.Single(o => o.Id == "includePhenomena");
+        phenomena.IsOn = false;
+        Assert.Equal("Planar deck: 1 card (1 plane, 0 phenomena)", vm.DeckSummary);
+        phenomena.IsOn = true;
+
+        var planes = vm.Packs[0].Options.Single(o => o.Id == "includePlanes");
+        planes.IsOn = false;
+        Assert.Equal("Planar deck: no planes — turn on at least one card set with planes", vm.DeckSummary);
+        planes.IsOn = true;
+        Assert.Equal("Planar deck: 2 cards (1 plane, 1 phenomenon)", vm.DeckSummary);
+    }
+
+    [Fact]
+    public void StartMenu_KindOptions_SaveAndReload()
+    {
+        OnePlayablePack();
+        var vm = _f.Menu();
+        var planes = vm.Packs[0].Options.Single(o => o.Id == "includePlanes");
+        var phenomena = vm.Packs[0].Options.Single(o => o.Id == "includePhenomena");
+
+        planes.IsOn = false;
+        Assert.False(_f.Store.Saved!.Options["one/includePlanes"]);
+        Assert.False(planes.IsOn);
+        Assert.True(phenomena.IsOn);
+        phenomena.IsOn = false;
+        Assert.False(_f.Store.Saved!.Options["one/includePhenomena"]);
+
+        _f.Store = new StartMenuFixture.FakeStore(_f.Store.Saved);
+        var reloaded = _f.Menu();
+        Assert.False(reloaded.Packs[0].Options.Single(o => o.Id == "includePlanes").IsOn);
+        Assert.False(reloaded.Packs[0].Options.Single(o => o.Id == "includePhenomena").IsOn);
+        Assert.Equal("Planar deck: no cards — turn on at least one card set", reloaded.DeckSummary);
+    }
+
+    [Fact]
+    public void StartMenu_UserPack_GetsKindOptions_AndTheyFilterDeck()
+    {
+        _f.WritePack(_f.User, "mod", StartMenuFixture.Pack("mod", cards:
+            """{ "id": "p", "name": "P", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }, { "id": "x", "name": "X", "kind": "phenomenon", "scryfallId": "0000aaaa-0000-4000-8000-000000000002" }"""));
+        var vm = _f.Menu();
+        vm.PhenomenonMode = PhenomenonMode.Official;
+        var mod = Assert.Single(vm.Packs);
+        Assert.Equal(["includePlanes", "includePhenomena"], mod.Options.Select(o => o.Id));
+        Assert.All(mod.Options, o => Assert.True(o.IsOn));
+        Assert.Equal("Planar deck: 2 cards (1 plane, 1 phenomenon)", vm.DeckSummary);
+
+        mod.Options.Single(o => o.Id == "includePhenomena").IsOn = false;
+        Assert.Equal("Planar deck: 1 card (1 plane, 0 phenomena)", vm.DeckSummary);
+        Assert.False(_f.Store.Saved!.Options["mod/includePhenomena"]);
+    }
+
+    [Fact]
+    public void StartMenu_NewGame_AllPlanesExcluded_ShowsNoPlanesReason()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one", cards:
+            """{ "id": "a", "name": "A", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" }, { "id": "x", "name": "X", "kind": "phenomenon", "scryfallId": "0000aaaa-0000-4000-8000-000000000002" }"""));
+        var vm = _f.Menu();
+        var planes = vm.Packs[0].Options.Single(o => o.Id == "includePlanes");
+        planes.IsOn = false;
+        Assert.Equal("Planar deck: no planes — turn on at least one card set with planes", vm.DeckSummary);
+
+        vm.NewGameCommand.Execute(null);
+        Assert.Equal("No planes are enabled — turn on at least one card set with planes", vm.Banner);
+        Assert.Empty(_f.Started);
+        Assert.True(vm.NewGameCommand.CanExecute(null));
+
+        planes.IsOn = true;
+        vm.NewGameCommand.Execute(null);
+        Assert.Single(_f.Started);
+        Assert.Null(vm.Banner);
     }
 
     [Fact]
@@ -135,7 +223,7 @@ public sealed class StartMenuViewModelTests : IDisposable
         {
             Game = new GameSettings { CullDistantPlanes = false, PhenomenonMode = PhenomenonMode.OnMap, PhenomenonWalkChance = 7 },
             PackEnabled = new Dictionary<string, bool> { ["one"] = false },
-            Options = new Dictionary<string, bool> { ["one/extra"] = true },
+            Options = new Dictionary<string, bool> { ["one/extra"] = true, ["one/includePhenomena"] = false },
             PackSettings = new Dictionary<string, string> { ["one/count"] = "9" },
         });
         var vm = _f.Menu();
@@ -144,6 +232,8 @@ public sealed class StartMenuViewModelTests : IDisposable
         Assert.Equal(7, vm.WalkChance);
         Assert.False(vm.Packs[0].Enabled);
         Assert.True(vm.Packs[0].Options[0].IsOn);
+        Assert.True(vm.Packs[0].Options.Single(o => o.Id == "includePlanes").IsOn);
+        Assert.False(vm.Packs[0].Options.Single(o => o.Id == "includePhenomena").IsOn);
         Assert.Equal(5m, vm.Packs[0].Settings[1].IntValue); // clamped to max
         Assert.Equal(0, _f.Store.Saves); // loading doesn't save
     }

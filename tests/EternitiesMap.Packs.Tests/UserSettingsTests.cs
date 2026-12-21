@@ -1,5 +1,6 @@
 using EternitiesMap.Core;
 using EternitiesMap.Core.Behaviours;
+using EternitiesMap.Packs.Manifest;
 using EternitiesMap.Packs.Settings;
 using EternitiesMap.Packs.Tests.TestSupport;
 
@@ -220,6 +221,33 @@ public sealed class UserSettingsTests : IDisposable
         Assert.True(r2.IsPackEnabled("p2"));
         Assert.False(r2.IsOptionOn("p1", "o1"));
         Assert.Equal("false", r2.Get("p1", "b"));
+    }
+
+    [Fact]
+    public void Settings_KindOptions_DefaultOn_AndPersistInSettingsJson()
+    {
+        var catalog = Catalog();
+        var defaults = new ResolvedPackSettings(catalog, new UserSettings());
+        Assert.True(defaults.IsOptionOn("p1", StandardPackOptions.IncludePlanesId));
+        Assert.True(defaults.IsOptionOn("p1", StandardPackOptions.IncludePhenomenaId));
+
+        var store = new JsonUserSettingsStore(FilePath);
+        store.Save(new UserSettings
+        {
+            Options = new Dictionary<string, bool>
+            {
+                ["p1/includePlanes"] = false,
+                ["p1/includePhenomena"] = true,
+            },
+        });
+        var text = File.ReadAllText(FilePath);
+        Assert.Contains("\"p1/includePlanes\": false", text);
+        var (loaded, warning) = store.Load();
+        Assert.Null(warning);
+        Assert.Equal(new Dictionary<string, bool> { ["p1/includePlanes"] = false, ["p1/includePhenomena"] = true }, loaded.Options);
+        var resolved = new ResolvedPackSettings(catalog, loaded);
+        Assert.False(resolved.IsOptionOn("p1", StandardPackOptions.IncludePlanesId));
+        Assert.True(resolved.IsOptionOn("p1", StandardPackOptions.IncludePhenomenaId));
     }
 
     [Fact]

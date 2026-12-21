@@ -43,6 +43,18 @@ public sealed class ScryfallIntegrationTests : IDisposable
         File.WriteAllText(Path.Combine(_f.BuiltIn, id, "c.jpg"), "x");
     }
 
+    /// <summary>A pack with the given planes and phenomena, all with a local image and a Scryfall id.</summary>
+    private void WriteKindPack(string id, string[] planeIds, string[] phenomenonIds)
+    {
+        var cards = string.Join(", ",
+            planeIds.Select((sid, i) =>
+                $$"""{ "id": "p{{i}}", "name": "P{{i}}", "kind": "plane", "image": "c.jpg", "scryfallId": "{{sid}}" }""")
+            .Concat(phenomenonIds.Select((sid, i) =>
+                $$"""{ "id": "x{{i}}", "name": "X{{i}}", "kind": "phenomenon", "image": "c.jpg", "scryfallId": "{{sid}}" }""")));
+        _f.WritePack(_f.BuiltIn, id, StartMenuFixture.Pack(id, cards: cards));
+        File.WriteAllText(Path.Combine(_f.BuiltIn, id, "c.jpg"), "x");
+    }
+
     private StartMenuViewModel Menu(IUiDispatcher? ui = null, Action<Core.Game, AppServices, IReadOnlyList<Core.Events.GameEvent>>? onStart = null) =>
         new(_f.Services(), _f.Links, onStart ?? ((_, _, _) => { }), _f.User, new SystemRandom(1), _downloader, ui ?? new InlineDispatcher());
 
@@ -103,6 +115,43 @@ public sealed class ScryfallIntegrationTests : IDisposable
         Assert.NotNull(_cache.PathFor(ids[1]));
         Assert.DoesNotContain(_handler.Requests, u => u.ToString().Contains(disabled[0])); // disabled pack: not downloaded
         Assert.True(menu.DownloadImagesCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task StartMenu_DownloadRespectsIncludePhenomenaOff()
+    {
+        var ids = NewIds(3);
+        WriteKindPack("one", [ids[0], ids[1]], [ids[2]]);
+        _handler.Serve(ids);
+        var menu = Menu();
+        menu.Packs[0].Options.Single(o => o.Id == "includePhenomena").IsOn = false;
+
+        await menu.DownloadImagesCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, menu.DownloadTotal);
+        Assert.Equal("Done: 2 downloaded, 0 already saved, 0 failed", menu.DownloadMessage);
+        Assert.NotNull(_cache.PathFor(ids[0]));
+        Assert.NotNull(_cache.PathFor(ids[1]));
+        Assert.Null(_cache.PathFor(ids[2]));
+        Assert.DoesNotContain(_handler.Requests, u => u.ToString().Contains(ids[2]));
+    }
+
+    [Fact]
+    public async Task StartMenu_DownloadRespectsIncludePlanesOff()
+    {
+        var ids = NewIds(2);
+        WriteKindPack("one", [ids[0]], [ids[1]]);
+        _handler.Serve(ids);
+        var menu = Menu();
+        menu.Packs[0].Options.Single(o => o.Id == "includePlanes").IsOn = false;
+
+        await menu.DownloadImagesCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, menu.DownloadTotal);
+        Assert.Equal("Done: 1 downloaded, 0 already saved, 0 failed", menu.DownloadMessage);
+        Assert.Null(_cache.PathFor(ids[0]));
+        Assert.NotNull(_cache.PathFor(ids[1]));
+        Assert.DoesNotContain(_handler.Requests, u => u.ToString().Contains(ids[0]));
     }
 
     [Fact]

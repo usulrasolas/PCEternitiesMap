@@ -4,6 +4,7 @@ using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Core.Settings;
 using EternitiesMap.Packs.Loading;
+using EternitiesMap.Packs.Manifest;
 using EternitiesMap.Packs.Tests.TestSupport;
 
 namespace EternitiesMap.Packs.Tests;
@@ -237,7 +238,7 @@ public class PackLoaderTests
             ", \"options\": [ { \"label\": \"O\" } ], \"settings\": [ { \"label\": \"S\", \"type\": \"bool\", \"default\": true } ]"), "a.jpg");
         Assert.Contains("p: option #0: missing id", p.Warnings);
         Assert.Contains("p: setting #0: missing id", p.Warnings);
-        Assert.Empty(p.Manifest.Options);
+        Assert.Equal(["includePlanes", "includePhenomena"], p.Manifest.Options.Select(o => o.Id));
         Assert.Empty(p.Manifest.Settings);
     }
 
@@ -246,7 +247,46 @@ public class PackLoaderTests
     {
         var p = LoadOne(Pack(Card("x"), ", \"options\": [ { \"id\": \"o\", \"label\": \"A\" }, { \"id\": \"o\", \"label\": \"B\" } ]"), "a.jpg");
         Assert.Contains("p: option \"o\": duplicate id", p.Warnings);
-        Assert.Equal("A", Assert.Single(p.Manifest.Options).Label);
+        Assert.Equal("A", p.Manifest.Options.Single(o => o.Id == "o").Label);
+    }
+
+    [Fact]
+    public void Load_PackWithoutOptions_GetsStandardKindOptionsDefaultOn()
+    {
+        var p = LoadOne(Pack(Card("x")), "a.jpg");
+        Assert.Empty(p.Warnings);
+        Assert.Equal([new PackOption("includePlanes", "Include planes", true),
+            new PackOption("includePhenomena", "Include phenomena", true)], p.Manifest.Options);
+    }
+
+    [Fact]
+    public void Load_PackWithOptions_KeepsThemBeforeSynthesizedKindOptions()
+    {
+        var p = LoadOne(Pack(Card("x"), ", \"options\": [ { \"id\": \"o\", \"label\": \"O\", \"default\": false } ]"), "a.jpg");
+        Assert.Empty(p.Warnings);
+        Assert.Equal(["o", "includePlanes", "includePhenomena"], p.Manifest.Options.Select(o => o.Id));
+        Assert.False(p.Manifest.Options[0].Default);
+        Assert.True(p.Manifest.Options[1].Default);
+        Assert.True(p.Manifest.Options[2].Default);
+    }
+
+    [Fact]
+    public void Load_PackDeclaringStandardKindOption_KeepsItWithoutDuplicating()
+    {
+        var p = LoadOne(Pack(Card("x"),
+            ", \"options\": [ { \"id\": \"includePlanes\", \"label\": \"Planes only\", \"default\": true } ]"), "a.jpg");
+        Assert.Empty(p.Warnings);
+        Assert.Equal(["includePlanes", "includePhenomena"], p.Manifest.Options.Select(o => o.Id));
+        Assert.Equal("Planes only", p.Manifest.Options[0].Label);
+    }
+
+    [Fact]
+    public void Card_RequiresStandardKindOption_Loads()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"requiresOption\": \"includePlanes\"")), "a.jpg");
+        Assert.Single(p.Cards);
+        Assert.Equal("includePlanes", p.RequiredOptionByCardId["x"]);
+        Assert.Empty(p.Warnings);
     }
 
     [Fact]

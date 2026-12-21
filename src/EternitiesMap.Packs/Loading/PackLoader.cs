@@ -65,6 +65,9 @@ public static partial class PackLoader
             else if (options.Any(x => x.Id == o.Id)) warnings.Add($"{m.Id}: option \"{o.Id}\": duplicate id");
             else options.Add(o);
         }
+        // Every pack offers the standard kind toggles; a pack that declares one itself keeps its declaration.
+        foreach (var standard in StandardPackOptions.All)
+            if (!options.Any(x => x.Id == standard.Id)) options.Add(standard);
 
         var settings = new List<PackSettingDecl>();
         for (var i = 0; i < m.Settings.Count; i++)
