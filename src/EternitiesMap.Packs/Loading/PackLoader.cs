@@ -27,7 +27,15 @@ public static partial class PackLoader
     {
         var packs = new List<LoadedPack>();
         var failures = new List<PackLoadFailure>();
-        foreach (var folder in source.PackFolders())
+        IReadOnlyList<string> folders;
+        try { folders = source.PackFolders().ToList(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            failures.Add(new PackLoadFailure(source.Name, "", $"packs folder couldn't be read: {ex.Message}"));
+            folders = [];
+        }
+        failures.AddRange(source.TakeEnumerationFailures());
+        foreach (var folder in folders)
         {
             string? json;
             try { json = source.ReadText(folder, "pack.json"); }

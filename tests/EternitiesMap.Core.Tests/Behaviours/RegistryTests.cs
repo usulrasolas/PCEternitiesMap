@@ -99,6 +99,54 @@ public class RegistryTests
     }
 
     [Fact]
+    public void TryCreate_UnknownParam_ReturnsError()
+    {
+        var ok = TestRegistry().TryCreate(B("amount", ("amount", "2"), ("extra", "1")), out var b, out var error);
+        Assert.False(ok);
+        Assert.Null(b);
+        Assert.Equal("Behaviour \"amount\": unknown parameter \"extra\"", error);
+    }
+
+    [Fact]
+    public void TryCreate_MultipleUnknownParams_ReportsFirstInDefinitionOrder()
+    {
+        var ok = TestRegistry().TryCreate(B("amount", ("amount", "2"), ("zeta", "1"), ("alpha", "1")), out _, out var error);
+        Assert.False(ok);
+        Assert.Equal("Behaviour \"amount\": unknown parameter \"zeta\"", error);
+    }
+
+    [Fact]
+    public void TryCreate_MissingRequiredWithUnknownParam_ReportsMissing()
+    {
+        var ok = TestRegistry().TryCreate(B("amount", ("extra", "1")), out _, out var error);
+        Assert.False(ok);
+        Assert.Equal("Behaviour \"amount\" needs parameter \"amount\"", error);
+    }
+
+    [Fact]
+    public void TryCreate_OnLeaveReset_LegacyWhenParam_Rejected()
+    {
+        var ok = BehaviourRegistry.CreateDefault().TryCreate(B("onLeaveReset", ("when", "leaveActive")), out var b, out var error);
+        Assert.False(ok);
+        Assert.Null(b);
+        Assert.Equal("Behaviour \"onLeaveReset\": unknown parameter \"when\"", error);
+    }
+
+    [Fact]
+    public void TryCreate_KnownBuiltInParams_Accepted()
+    {
+        var registry = BehaviourRegistry.CreateDefault();
+        Assert.True(registry.TryCreate(B("onLeaveReset", ("enabled", "false")), out _, out var error), error);
+        Assert.True(registry.TryCreate(B("onLeaveReminder", ("message", "m"), ("onlyIfCounters", "false"), ("resetAfter", "false")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("thresholdPlaneswalk", ("count", "3"), ("resetAfter", "false")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("counterOnEnter", ("amount", "1"), ("message", "m")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("phenomenonPickToTop", ("reveal", "3")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("chaosScryTop", ("count", "1")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("chaosRevealResolve", ("count", "2")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("persistUntilPlaneswalk"), out _, out error), error);
+    }
+
+    [Fact]
     public void KnownTypes_ListsRegisteredTypes() =>
         Assert.Equal(["amount"], TestRegistry().KnownTypes);
 

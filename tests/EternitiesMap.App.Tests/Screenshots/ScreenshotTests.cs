@@ -118,6 +118,8 @@ public sealed class ScreenshotTests
         frame.Save(path, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         Assert.True(File.Exists(path), path);
         Assert.True(new FileInfo(path).Length > 10 * 1024, $"{path} is only {new FileInfo(path).Length} bytes");
+        using var saved = new Avalonia.Media.Imaging.Bitmap(path);
+        Assert.Equal(new PixelSize(width, height), saved.PixelSize);
     }
 
     /// <summary>All error cards in a grid on the void backdrop (design preview).</summary>

@@ -16,6 +16,7 @@ public sealed class StartMenuFixture : IDisposable
     public FakeStore Store { get; set; } = new();
     public FakeLinks Links { get; } = new();
     public List<Game> Started { get; } = [];
+    public StartMenuFixture() => Directory.CreateDirectory(BuiltIn);
 
     /// <summary>The Start events handed over with each started game.</summary>
     public List<IReadOnlyList<GameEvent>> StartEvents { get; } = [];

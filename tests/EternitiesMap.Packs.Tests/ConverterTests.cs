@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using EternitiesMap.PackConverter;
 using EternitiesMap.Packs.Tests.TestSupport;
 
@@ -35,6 +36,16 @@ public sealed class ConverterTests : IDisposable
             File.WriteAllBytes(path, [(byte)(card.GetProperty("n").GetInt32() % 251), 0xAA]);
         }
         return root;
+    }
+
+    private static string WriteMutatedData(string directory, Action<JsonObject> mutate)
+    {
+        Directory.CreateDirectory(directory);
+        var root = JsonNode.Parse(File.ReadAllText(RepoPaths.DataFile))!.AsObject();
+        mutate(root);
+        var data = Path.Combine(directory, "data.json");
+        File.WriteAllText(data, root.ToJsonString());
+        return data;
     }
 
     [Fact]
@@ -81,6 +92,8 @@ public sealed class ConverterTests : IDisposable
     {
         var output = NewTemp();
         Assert.Empty(Converter.Run(RepoPaths.DataFile, FakeLegacyRoot(), output).Problems);
+        // Fake image bytes can differ from the committed ones; the relative file set must match exactly.
+        Assert.Equal(Relative(RepoPaths.BuiltInPacks), Relative(output));
         foreach (var committedDir in Directory.GetDirectories(RepoPaths.BuiltInPacks))
         {
             var id = Path.GetFileName(committedDir);
@@ -101,11 +114,91 @@ public sealed class ConverterTests : IDisposable
         File.WriteAllText(data, File.ReadAllText(RepoPaths.DataFile));
         var emptyLegacy = Path.Combine(work, "legacy");
         Directory.CreateDirectory(emptyLegacy);
+        var output = Path.Combine(work, "out");
 
-        var report = Converter.Run(data, emptyLegacy, Path.Combine(work, "out"));
+        var report = Converter.Run(data, emptyLegacy, output);
 
         Assert.Contains(report.Problems, p => p.Contains("c1.jpg", StringComparison.Ordinal));
         Assert.NotEmpty(report.Problems);
+        Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+    }
+
+    [Fact]
+    public void Converter_UnsafeSourcePath_IsReportedWithoutOutput()
+    {
+        var work = NewTemp();
+        var data = WriteMutatedData(work, root => root["cards"]!.AsArray()[0]!.AsObject()["source"] = "../outside.jpg");
+        var output = Path.Combine(work, "out");
+
+        var report = Converter.Run(data, FakeLegacyRoot(), output);
+
+        Assert.Contains(report.Problems, p => p.Contains("Card 1", StringComparison.Ordinal)
+            && p.Contains("unsafe source path", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+    }
+
+    [Fact]
+    public void Converter_EmptySource_IsReportedWithoutOutput()
+    {
+        var work = NewTemp();
+        var data = WriteMutatedData(work, root => root["cards"]!.AsArray()[0]!.AsObject()["source"] = "");
+        var output = Path.Combine(work, "out");
+
+        var report = Converter.Run(data, FakeLegacyRoot(), output);
+
+        Assert.Contains(report.Problems, p => p.Contains("Card 1", StringComparison.Ordinal)
+            && p.Contains("missing source", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+    }
+
+    [Fact]
+    public void Converter_InvalidOptionId_IsReportedWithoutOutput()
+    {
+        var work = NewTemp();
+        var data = WriteMutatedData(work, root =>
+        {
+            var options = root["packs"]!.AsArray()[0]!.AsObject()["options"]!.AsArray();
+            options.Add(new JsonObject { ["id"] = "bad id", ["label"] = "Bad", ["default"] = false });
+        });
+        var output = Path.Combine(work, "out");
+
+        var report = Converter.Run(data, FakeLegacyRoot(), output);
+
+        Assert.Contains(report.Problems, p => p.Contains("bad id", StringComparison.Ordinal)
+            && p.Contains("start with a letter", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+    }
+
+    [Fact]
+    public void Converter_DuplicateSettingId_IsReportedWithoutOutput()
+    {
+        var work = NewTemp();
+        var data = WriteMutatedData(work, root =>
+        {
+            var settings = root["packs"]!.AsArray()[0]!.AsObject()["settings"]!.AsArray();
+            settings.Add(settings[0]!.DeepClone());
+        });
+        var output = Path.Combine(work, "out");
+
+        var report = Converter.Run(data, FakeLegacyRoot(), output);
+
+        Assert.Contains(report.Problems, p => p.Contains("duplicate id", StringComparison.Ordinal)
+            && p.Contains("aretopolisMax", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+    }
+
+    [Fact]
+    public void Converter_InvalidScryfallId_IsReportedWithoutOutput()
+    {
+        var work = NewTemp();
+        var data = WriteMutatedData(work, root => root["cards"]!.AsArray()[0]!.AsObject()["scryfallId"] = "not-a-guid");
+        var output = Path.Combine(work, "out");
+
+        var report = Converter.Run(data, FakeLegacyRoot(), output);
+
+        Assert.Contains(report.Problems, p => p.Contains("Card 1", StringComparison.Ordinal)
+            && p.Contains("scryfallId", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
     }
 
     private static string[] Relative(string root) =>

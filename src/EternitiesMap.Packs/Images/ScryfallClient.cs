@@ -13,6 +13,8 @@ public sealed class ScryfallClient
     public const int MaxImageBytes = ImageBytes.MaxBytes;
     private const int MaxJsonBytes = 1024 * 1024;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan MinRetryDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
     private const string ImageHost = "cards.scryfall.io";
 
     private readonly HttpClient _http;
@@ -80,7 +82,7 @@ public sealed class ScryfallClient
             var code = (int)resp.StatusCode;
             if (resp.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                _gate.Pause(TimeSpan.FromSeconds(1));
+                _gate.Pause(RetryDelay(resp.Headers.RetryAfter));
                 return (null, "Scryfall asked us to slow down");
             }
             if (code is >= 300 and < 400) return (null, isImage ? "unexpected image host" : $"Scryfall returned {code}");
@@ -104,6 +106,24 @@ public sealed class ScryfallClient
             }
             return (ms.ToArray(), null);
         }, ct);
+
+    /// <summary>Retry-After delta or date, clamped to 1–30 s; defaults to 1 s when absent or unusable.</summary>
+    private TimeSpan RetryDelay(RetryConditionHeaderValue? retryAfter)
+    {
+        var delay = MinRetryDelay;
+        if (retryAfter is not null)
+        {
+            if (retryAfter.Delta is { } delta && delta > TimeSpan.Zero)
+                delay = delta;
+            else if (retryAfter.Date is { } date)
+            {
+                var until = date - _time.GetUtcNow();
+                if (until > TimeSpan.Zero) delay = until;
+            }
+        }
+        if (delay < MinRetryDelay) return MinRetryDelay;
+        return delay > MaxRetryDelay ? MaxRetryDelay : delay;
+    }
 
     private static string? ExtractImageUrl(byte[] json)
     {

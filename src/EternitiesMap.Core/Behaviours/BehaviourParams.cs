@@ -4,20 +4,30 @@ namespace EternitiesMap.Core.Behaviours;
 public sealed class BehaviourParams(string type, IReadOnlyDictionary<string, string> values)
 {
     private readonly List<string> _errors = [];
+    private readonly HashSet<string> _accessed = new(StringComparer.Ordinal);
 
     public IReadOnlyList<string> Errors => _errors;
 
+    /// <summary>Keys present in <c>values</c> that no accessor ever requested, in definition order.</summary>
+    public IEnumerable<string> UnknownKeys => values.Keys.Where(k => !_accessed.Contains(k));
+
     public string Required(string key)
     {
+        _accessed.Add(key);
         if (values.TryGetValue(key, out var v)) return v;
         _errors.Add($"Behaviour \"{type}\" needs parameter \"{key}\"");
         return "";
     }
 
-    public string Optional(string key, string fallback) => values.TryGetValue(key, out var v) ? v : fallback;
+    public string Optional(string key, string fallback)
+    {
+        _accessed.Add(key);
+        return values.TryGetValue(key, out var v) ? v : fallback;
+    }
 
     public int RequiredInt(string key)
     {
+        _accessed.Add(key);
         if (!values.TryGetValue(key, out var v))
         {
             _errors.Add($"Behaviour \"{type}\" needs parameter \"{key}\"");
@@ -26,8 +36,11 @@ public sealed class BehaviourParams(string type, IReadOnlyDictionary<string, str
         return ParseInt(key, v);
     }
 
-    public int OptionalInt(string key, int fallback) =>
-        values.TryGetValue(key, out var v) ? ParseInt(key, v) : fallback;
+    public int OptionalInt(string key, int fallback)
+    {
+        _accessed.Add(key);
+        return values.TryGetValue(key, out var v) ? ParseInt(key, v) : fallback;
+    }
 
     /// <summary>Records an error when <paramref name="value"/> is below <paramref name="min"/>; returns the value.</summary>
     public int AtLeast(string key, int value, int min)
@@ -42,6 +55,7 @@ public sealed class BehaviourParams(string type, IReadOnlyDictionary<string, str
     /// <summary>A whole number or a <c>setting:</c> reference; validates the literal at load time.</summary>
     public string RequiredIntOrSetting(string key)
     {
+        _accessed.Add(key);
         if (!values.TryGetValue(key, out var v))
         {
             _errors.Add($"Behaviour \"{type}\" needs parameter \"{key}\"");
@@ -50,12 +64,16 @@ public sealed class BehaviourParams(string type, IReadOnlyDictionary<string, str
         return CheckIntOrSetting(key, v);
     }
 
-    public string OptionalIntOrSetting(string key, string fallback) =>
-        values.TryGetValue(key, out var v) ? CheckIntOrSetting(key, v) : fallback;
+    public string OptionalIntOrSetting(string key, string fallback)
+    {
+        _accessed.Add(key);
+        return values.TryGetValue(key, out var v) ? CheckIntOrSetting(key, v) : fallback;
+    }
 
     /// <summary>true/false or a <c>setting:</c> reference; validates the literal at load time.</summary>
     public string OptionalBoolOrSetting(string key, string fallback)
     {
+        _accessed.Add(key);
         if (!values.TryGetValue(key, out var v)) return fallback;
         if (v.StartsWith("setting:", StringComparison.Ordinal)) return v;
         if (v is not ("true" or "false")) _errors.Add($"Behaviour \"{type}\": \"{key}\" must be true or false");

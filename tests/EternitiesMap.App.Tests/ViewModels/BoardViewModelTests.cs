@@ -422,6 +422,7 @@ public class BoardViewModelTests
         Assert.Equal("Second", board.Modal?.Text);
         Assert.False(board.ChaosCommand.CanExecute(null));
 
+        _clock.Advance(TimeSpan.FromMilliseconds(300));
         board.AcknowledgeModalCommand.Execute(null);
         Assert.Null(board.Modal);
         Assert.True(board.ChaosCommand.CanExecute(null));
@@ -429,6 +430,35 @@ public class BoardViewModelTests
         Assert.Null(board.ChaosDisabledReason);
         Assert.True(Assert.Single(board.ActiveCounters).Plus.CanExecute(null));
         Assert.True(tracker.NextTurnCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Reminders_DoubleAcknowledgeWithinGuard_IsIgnored()
+    {
+        BehaviourDef Leave(string text) =>
+            B("onLeaveReminder", ("message", text), ("onlyIfCounters", "false"), ("resetAfter", "false"));
+        var planes = Planes(12, from: 1).Select(p => p with { CounterName = "scroll" }).ToList();
+        var game = TestGames.Create([Plane("Mount", null, Leave("First"), Leave("Second")), .. planes],
+            players: ["Ann", "Bob"], start: true);
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(East);
+        Assert.Equal("First", board.Modal?.Text);
+
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Second", board.Modal?.Text);
+
+        // A second acknowledgement inside the 300 ms guard is ignored: a double-click must not pop the next modal.
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Second", board.Modal?.Text);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(299));
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Second", board.Modal?.Text);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Null(board.Modal);
     }
 
     [Fact]

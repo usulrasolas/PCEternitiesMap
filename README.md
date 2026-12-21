@@ -32,7 +32,7 @@ Release publish profiles (`win-x64`, `osx-arm64`, `osx-x64`, `linux-x64`) are un
 dotnet publish src/EternitiesMap.Desktop -c Release -p:PublishProfile=win-x64
 ```
 
-The publish output contains the app, the `packs/` folder, and the licence/notice files.
+The publish output contains the app, the `packs/` folder, and the licence/notice files (`LICENSE`, `THIRD-PARTY-NOTICES.txt`, `OFL.txt`).
 
 ## Card packs and mods
 
@@ -57,9 +57,10 @@ Data is stored in the platform's user application-data folder (`%APPDATA%\Eterni
 
 - [Design guide](docs/design-guide.md) — Blind Eternities theme tokens and contrast rules
 - [Error cards](docs/error-cards.md) — error card copy and crash report notes
+- [2.0 parity checklist](docs/parity-checklist.md) — 1.x features/settings mapped to 2.0 code and tests
 - [2.0 rework design spec](docs/superpowers/specs/2026-12-19-avalonia-rework-design.md)
 - Implementation plans: [Core](docs/superpowers/plans/2026-12-19-plan-1-core-engine.md), [Packs](docs/superpowers/plans/2026-12-20-plan-2-packs.md), [Avalonia app](docs/superpowers/plans/2026-12-20-plan-3-avalonia-app.md), [Scryfall images](docs/superpowers/plans/2026-12-20-plan-4-scryfall-images.md)
 
 ## License and credits
 
-This project is licensed under the GNU GPL v3 — see [LICENSE](LICENSE). It is an unofficial fan project, not endorsed by Wizards of the Coast; Magic: The Gathering, Planechase, and all card art and assets belong to their original owners. Third-party library/font notices are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt); card-set credits, font licences, and symbol provenance are listed in [`src/EternitiesMap.App/Assets/credits.txt`](src/EternitiesMap.App/Assets/credits.txt) and [`docs/design-guide.md`](docs/design-guide.md).
+This project is licensed under the GNU GPL v3 — see [LICENSE](LICENSE). The embedded Planewalker and Planewalker Dings fonts remain separately licensed under the SIL Open Font License 1.1 ([`OFL.txt`](src/EternitiesMap.App/Assets/Fonts/OFL.txt)). It is an unofficial fan project, not endorsed by Wizards of the Coast; Magic: The Gathering, Planechase, and all card art and assets belong to their original owners. Third-party library/font notices are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt); card-set credits, font licences, and symbol provenance are listed in [`src/EternitiesMap.App/Assets/credits.txt`](src/EternitiesMap.App/Assets/credits.txt) and [`docs/design-guide.md`](docs/design-guide.md).

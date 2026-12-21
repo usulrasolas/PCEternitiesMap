@@ -7,11 +7,17 @@
 
 Author: Neale Davidson, Pixel Sagas (http://www.pixelsagas.com).
 
-These fonts are used under the Pixel Sagas freeware EULA (`Pixel Sagas Font License.txt`, verbatim), which allows
-embedding in software. They are **not** covered by this project's GPLv3.
+Original copyright notices (preserved from the fonts):
 
-Written permission from the author to include the fonts in this repository and in release downloads has been
-requested.
+- Planewalker © (Neale Davidson). 2011. All Rights Reserved
+- Planewalker Dings © (Neale Davidson). 2011-2014. All Rights Reserved
+
+These fonts are released under the **SIL Open Font License 1.1** (`OFL.txt`, verbatim). They are
+**not** covered by this project's GPLv3; they remain separately licensed under the OFL.
+
+Pixel Sagas has confirmed that Planewalker and Planewalker Dings may be included in this public
+repository and in release downloads under the OFL without separate written permission. See the
+current Pixel Sagas licensing policy: https://www.pixelsagas.com/?page_id=8484
 
 ## Planeswalker and chaos symbols
 

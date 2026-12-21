@@ -57,6 +57,11 @@ public sealed class BehaviourRegistry
             error = $"Behaviour \"{def.Type}\" returned null";
             return false;
         }
+        if (p.UnknownKeys.FirstOrDefault() is { } unknown)
+        {
+            error = $"Behaviour \"{def.Type}\": unknown parameter \"{unknown}\"";
+            return false;
+        }
         behaviour = created;
         error = null;
         return true;

@@ -158,6 +158,44 @@ public sealed class ScryfallDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_Repeated429_StopsAfterThreeConsecutive()
+    {
+        var ids = Enumerable.Range(0, 8).Select(_ => NewId()).ToArray();
+        foreach (var id in ids) _handler.On(Api(id), HttpStatusCode.TooManyRequests, []);
+        var p = new SyncProgress();
+
+        var s = await Run(ids.Select(Card), p);
+
+        Assert.Equal(0, s.Downloaded);
+        Assert.Equal(0, s.AlreadyCached);
+        Assert.Equal(8, s.Failed);
+        Assert.False(s.Cancelled);
+        Assert.Equal("Scryfall asked us to slow down — using bundled images", s.Message);
+        Assert.Equal(3, _handler.Requests.Count);
+        Assert.Equal(8, p.Items[^1].Done);
+        Assert.Equal(8, p.Items[^1].Failed);
+    }
+
+    [Fact]
+    public async Task Download_429StreakResetsOnSuccess()
+    {
+        var ids = Enumerable.Range(0, 5).Select(_ => NewId()).ToArray();
+        _handler.On(Api(ids[0]), HttpStatusCode.TooManyRequests, []);
+        _handler.On(Api(ids[1]), HttpStatusCode.TooManyRequests, []);
+        Serve(ids[2]);
+        _handler.On(Api(ids[3]), HttpStatusCode.TooManyRequests, []);
+        _handler.On(Api(ids[4]), HttpStatusCode.TooManyRequests, []);
+
+        var s = await Run(ids.Select(Card));
+
+        Assert.Null(s.Message);
+        Assert.Equal(1, s.Downloaded);
+        Assert.Equal(4, s.Failed);
+        Assert.False(s.Cancelled);
+        Assert.Equal(5, _handler.Requests.Count(r => r.Uri.Host == "api.scryfall.com"));
+    }
+
+    [Fact]
     public async Task Download_Cancel_StopsAndKeepsCompleted()
     {
         string a = NewId(), b = NewId(), c = NewId();

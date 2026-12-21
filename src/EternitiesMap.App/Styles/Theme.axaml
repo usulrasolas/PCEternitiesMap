@@ -429,6 +429,11 @@
     <Setter Property="BorderThickness" Value="3" />
     <Setter Property="BorderBrush" Value="{DynamicResource Gold.Bright}" />
   </Style>
+  <!-- Keyboard focus on a board cell: the same gold ring, so remote/keyboard users can see which cell Enter/Space acts on. -->
+  <Style Selector="controls|CardView:focus-visible Border#Glow">
+    <Setter Property="BorderThickness" Value="3" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Bright}" />
+  </Style>
   <!-- Cards in the overlay: a drop shadow with a faint gold halo around the clipped card. -->
   <Style Selector="Border.cardshadow">
     <Setter Property="Background" Value="Transparent" />

@@ -26,6 +26,7 @@ public partial class BoardView : UserControl
     public BoardView()
     {
         InitializeComponent();
+        Focusable = true;
         Diamond.LayoutChanged += ApplyScale;
         // The OK button takes the focus whenever the message dialog appears (remote/keyboard use).
         ModalLayer.PropertyChanged += (_, e) =>
@@ -201,8 +202,8 @@ public partial class BoardView : UserControl
         if (vm.KeyboardTarget is { } target) BoardViewport.EnsureCellVisible(target);
     }
 
-    /// <summary>A focused button or menu item handles Space itself (presses it), so the Planeswalk shortcut stands aside.</summary>
-    private bool FocusOnPressable() => _topLevel?.FocusManager?.GetFocusedElement() is Button or MenuItem;
+    /// <summary>A focused button, menu item or card handles Space itself (presses it), so the Planeswalk shortcut stands aside.</summary>
+    private bool FocusOnPressable() => _topLevel?.FocusManager?.GetFocusedElement() is Button or MenuItem or CardView;
 
     private static void Invoke(BoardViewModel vm, ICommand command, string? disabledReason)
     {

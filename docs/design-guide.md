@@ -130,7 +130,8 @@ The **planeswalker** and **chaos** symbols are vector `StreamGeometry` resources
 `ChaosSymbol`) drawn with `Path.symbol`. They are filled with the button's foreground, sized by `Size.Symbol`
 (30 at 1080p, scaled), and dimmed to `Opacity.DisabledSymbol` on a disabled button. Being vectors, they stay
 sharp at any size and don't depend on the fonts. See [`Assets/Fonts/README.md`](../src/EternitiesMap.App/Assets/Fonts/README.md)
-for the font licence and the symbols' origin (Wizards of the Coast Fan Content Policy).
+and [`Assets/Fonts/OFL.txt`](../src/EternitiesMap.App/Assets/Fonts/OFL.txt) for the fonts' SIL Open Font License
+1.1 (separate from this project's GPLv3) and the symbols' origin (Wizards of the Coast Fan Content Policy).
 
 ## 6. Scaling rules
 

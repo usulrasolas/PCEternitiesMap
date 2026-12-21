@@ -3,11 +3,22 @@ namespace EternitiesMap.Packs.Loading;
 /// <summary>A pack folder is a direct subfolder of <c>root</c> containing pack.json.</summary>
 public sealed class FolderPackSource(string root, string name) : IPackSource
 {
+    private readonly object _failureLock = new();
+    private IReadOnlyList<PackLoadFailure> _enumerationFailures = [];
+
     public string Name => name;
 
     public IEnumerable<string> PackFolders()
     {
-        if (!Directory.Exists(root)) return [];
+        SetEnumerationFailures([]);
+        if (!Directory.Exists(root))
+        {
+            if (File.Exists(root))
+                SetEnumerationFailures([new PackLoadFailure(Name, root, "packs folder is not a directory")]);
+            else if (Name != "user")
+                SetEnumerationFailures([new PackLoadFailure(Name, root, "packs folder not found")]);
+            return [];
+        }
         try
         {
             return Directory.EnumerateDirectories(root)
@@ -17,8 +28,31 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
                 .OfType<string>()
                 .ToList();
         }
-        catch (IOException) { return []; }
-        catch (UnauthorizedAccessException) { return []; }
+        catch (IOException ex)
+        {
+            SetEnumerationFailures([new PackLoadFailure(Name, root, $"packs folder couldn't be read: {ex.Message}")]);
+            return [];
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            SetEnumerationFailures([new PackLoadFailure(Name, root, $"packs folder couldn't be read: {ex.Message}")]);
+            return [];
+        }
+    }
+
+    public IReadOnlyList<PackLoadFailure> TakeEnumerationFailures()
+    {
+        lock (_failureLock)
+        {
+            var failures = _enumerationFailures;
+            _enumerationFailures = [];
+            return failures;
+        }
+    }
+
+    private void SetEnumerationFailures(IReadOnlyList<PackLoadFailure> failures)
+    {
+        lock (_failureLock) _enumerationFailures = failures;
     }
 
     /// <summary>Null when missing; throws <see cref="IOException"/> when the file exists but cannot be read.</summary>

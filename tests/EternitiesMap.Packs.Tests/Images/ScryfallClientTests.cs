@@ -186,6 +186,60 @@ public class ScryfallClientTests
     }
 
     [Fact]
+    public async Task Client_429WithRetryAfter_BackoffUsesHeader()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.TooManyRequests, []);
+            r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(3));
+            return r;
+        });
+        Assert.Equal("Scryfall asked us to slow down", (await Fetch(c, Id, t)).Error);
+
+        await Fetch(c, Id, t);
+        Assert.Equal(2, h.Requests.Count);
+        Assert.True(h.Requests[1].At - h.Requests[0].At >= TimeSpan.FromSeconds(3),
+            $"gap was {h.Requests[1].At - h.Requests[0].At}");
+    }
+
+    [Fact]
+    public async Task Client_429WithRetryAfterDate_BackoffUsesDate()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.TooManyRequests, []);
+            r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(t.GetUtcNow().AddSeconds(2));
+            return r;
+        });
+        Assert.Equal("Scryfall asked us to slow down", (await Fetch(c, Id, t)).Error);
+
+        await Fetch(c, Id, t);
+        Assert.Equal(2, h.Requests.Count);
+        Assert.True(h.Requests[1].At - h.Requests[0].At >= TimeSpan.FromSeconds(2),
+            $"gap was {h.Requests[1].At - h.Requests[0].At}");
+    }
+
+    [Fact]
+    public async Task Client_429WithHugeRetryAfter_BackoffClampedToThirtySeconds()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.TooManyRequests, []);
+            r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromHours(1));
+            return r;
+        });
+        Assert.Equal("Scryfall asked us to slow down", (await Fetch(c, Id, t)).Error);
+
+        await Fetch(c, Id, t);
+        Assert.Equal(2, h.Requests.Count);
+        var gap = h.Requests[1].At - h.Requests[0].At;
+        Assert.True(gap >= TimeSpan.FromSeconds(30) && gap < TimeSpan.FromSeconds(35), $"gap was {gap}");
+    }
+
+    [Fact]
     public async Task Client_NetworkException_Unreachable()
     {
         var (c, h, t) = Make();

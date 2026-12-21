@@ -24,13 +24,17 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     public const string AnswerFirst = "Choose Leave or Stay first";
     public const string LeaveQuestion = "Leave this game? It can't be resumed.";
 
+    private static readonly TimeSpan AcknowledgeGuard = TimeSpan.FromMilliseconds(300);
+
     private readonly Game _game;
     private readonly IImageSource _images;
+    private readonly IClock _clock;
     private readonly ILinkOpener _links;
     private readonly Queue<PlayerMessage> _modals = new();
     private readonly IRelayCommand _leaveCommand;
     private readonly IRelayCommand _stayCommand;
     private readonly IRelayCommand _closeZoomCommand;
+    private DateTimeOffset? _lastAckAt;
 
     /// <summary>Ids of the zoomed cards; null when nothing is zoomed.</summary>
     private IReadOnlyList<string>? _zoomed;
@@ -46,6 +50,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     {
         _game = game;
         _images = images;
+        _clock = clock;
         _links = links;
         Toasts = new ToastsViewModel(clock);
         Cells = Coord.Visible.Select(c => new CellViewModel(c)).ToList();
@@ -277,6 +282,14 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
     private void Acknowledge()
     {
+        // Ignore a fast double-click (or held key repeat) while a modal is open: it must not pop the next queued
+        // must-acknowledge reminder before the player has seen it.
+        if (Modal is not null)
+        {
+            var now = _clock.UtcNow;
+            if (_lastAckAt is { } last && now - last < AcknowledgeGuard) return;
+            _lastAckAt = now;
+        }
         if (_modals.Count > 0) _modals.Dequeue();
         Refresh();
     }

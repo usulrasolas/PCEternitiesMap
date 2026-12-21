@@ -211,7 +211,13 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     /// <summary>Reports progress on the UI thread.</summary>
     private sealed class DispatchedProgress(IUiDispatcher dispatcher, Action<DownloadProgress> apply) : IProgress<DownloadProgress>
     {
-        public void Report(DownloadProgress value) => dispatcher.Post(() => apply(value));
+        // Guard the UI subscriber: on a queued dispatcher a throwing binding would escape asynchronously and could
+        // abort the rest of the posted work.
+        public void Report(DownloadProgress value) => dispatcher.Post(() =>
+        {
+            try { apply(value); }
+            catch (Exception) { }
+        });
     }
 
     /// <summary>The services this menu uses (for crash reports).</summary>

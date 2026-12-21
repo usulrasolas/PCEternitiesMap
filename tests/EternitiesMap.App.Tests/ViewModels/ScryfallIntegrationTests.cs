@@ -196,15 +196,23 @@ public sealed class ScryfallIntegrationTests : IDisposable
         var ids = NewIds(2);
         WritePack("one", ids);
         _handler.Serve(ids);
-        var menu = Menu();
-        // A throwing progress subscriber must not abort the download.
+        var dispatcher = new QueuedDispatcher();
+        var menu = Menu(dispatcher);
+        // A throwing progress subscriber must not abort the download or escape the queued UI dispatcher.
         menu.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(StartMenuViewModel.DownloadDone) && menu.DownloadDone > 0)
                 throw new InvalidOperationException("boom");
         };
 
-        await menu.DownloadImagesCommand.ExecuteAsync(null);
+        var task = menu.DownloadImagesCommand.ExecuteAsync(null);
+        while (!task.IsCompleted)
+        {
+            dispatcher.RunAll();
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
+        dispatcher.RunAll();
+        await task;
 
         Assert.False(menu.IsDownloading);
         Assert.Equal("Done: 2 downloaded, 0 already saved, 0 failed", menu.DownloadMessage);
