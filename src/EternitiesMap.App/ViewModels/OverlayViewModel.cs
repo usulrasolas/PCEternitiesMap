@@ -48,11 +48,13 @@ public sealed class AcknowledgeOverlay(string title, IReadOnlyList<OverlayCard> 
 /// <summary>A yes/no question that is not an engine choice (e.g. leaving the game).</summary>
 public sealed class ConfirmOverlay(string title, IReadOnlyList<OverlayButton> buttons) : OverlayViewModel(title, [], buttons);
 
-/// <summary>One zoomed card: its counters and, when it has a Scryfall id, a "Card details" link.</summary>
-public sealed record ZoomCard(CardDef Card, object Image, CounterPanelItem Counter, IRelayCommand? CardDetailsCommand)
+/// <summary>One zoomed card: its counters (null when it doesn't use counters) and, when it has a Scryfall id, a "Card details" link.</summary>
+public sealed record ZoomCard(CardDef Card, object Image, CounterPanelItem? Counter, IRelayCommand? CardDetailsCommand)
 {
     public string Name => Card.Name;
+    public bool HasCounter => Counter is not null;
     public bool HasCardDetails => CardDetailsCommand is not null;
+    public bool HasCounterOrDetails => HasCounter || HasCardDetails;
 
     /// <summary>True when <see cref="Image"/> is the placeholder; the view draws the name over it.</summary>
     public bool IsPlaceholder { get; init; }

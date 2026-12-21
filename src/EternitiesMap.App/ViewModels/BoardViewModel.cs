@@ -293,7 +293,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         Status = StatusText.For(state);
         PersistentPhenomena = state.PersistentPhenomena.ToList();
         CardsLeft = DeckPreview.CardsLeft(state.Deck.Count);
-        ActiveCounters = state.Active.Select(c => CounterItem(state, c)).ToList();
+        ActiveCounters = state.Active.Where(c => ShowsCounters(state, c)).Select(c => CounterItem(state, c)).ToList();
 
         IsChoosingWalkTarget = walk is not null;
         if (KeyboardTarget is { } selected && (walk is null || !(walk.Targets.Contains(selected) || walk.HellrideTargets.Contains(selected))))
@@ -318,6 +318,9 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             .Select(c => $"{state.GetCounters(c)} {c.CounterName ?? "counters"}").ToList();
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
+
+    /// <summary>Counter controls appear only for cards that use counters, or that somehow already hold counters.</summary>
+    private static bool ShowsCounters(GameState state, CardDef card) => card.UsesCounters || state.GetCounters(card) != 0;
 
     private CounterPanelItem CounterItem(GameState state, CardDef card) => new(
         card.Name, card.CounterName ?? "counters", state.GetCounters(card),
@@ -377,7 +380,8 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         {
             var image = _images.Get(c);
             var details = c.ScryfallId is null ? null : new RelayCommand(() => { if (NoModal()) _ = OpenDetailsAsync(c); }, NoModal);
-            return new ZoomCard(c, image, CounterItem(state, c), details) { IsPlaceholder = _images.IsPlaceholder(image) };
+            var counter = ShowsCounters(state, c) ? CounterItem(state, c) : null;
+            return new ZoomCard(c, image, counter, details) { IsPlaceholder = _images.IsPlaceholder(image) };
         }).ToList();
         return new ZoomOverlay(string.Join(" and ", cards.Select(c => c.Name)), items, [new("Close", _closeZoomCommand)]);
     }
