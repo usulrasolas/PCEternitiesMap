@@ -346,6 +346,21 @@ public sealed class ScryfallDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_CancelAfterLastImageStored_ReturnsCancelled()
+    {
+        var id = NewId();
+        Serve(id);
+        using var cts = new CancellationTokenSource();
+        _dl.ImageStored += _ => cts.Cancel();
+
+        var s = await Run([Card(id)], ct: cts.Token);
+
+        Assert.True(s.Cancelled);
+        Assert.Equal(1, s.Downloaded);
+        Assert.NotNull(_cache.PathFor(id));
+    }
+
+    [Fact]
     public async Task Download_CancelledWhileWaitingForAnotherRun_ReturnsCancelled()
     {
         var ids = Enumerable.Range(0, 3).Select(_ => NewId()).ToArray();

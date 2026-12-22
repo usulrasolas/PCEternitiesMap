@@ -145,6 +145,111 @@ public class BuiltInPacksTests
     }
 
     [Fact]
+    public void BuiltInPacks_PcaSpecialCards_HaveCompleteBehavioursAndSettings()
+    {
+        var catalog = Catalog.Value;
+
+        var aretopolis = catalog.Find("pca")!.Cards.Single(c => c.Name == "Aretopolis");
+        Assert.Equal("scroll", aretopolis.CounterName);
+        Assert.Equal(["counterOnEnter", "counterOnUpkeep", "counterOnChaos", "chaosReminder", "thresholdPlaneswalk"],
+            aretopolis.Behaviours.Select(b => b.Type));
+        AssertBehaviour(aretopolis, "counterOnEnter",
+            ("amount", "1"), ("message", "{player} gains {counters} life ({card})"));
+        AssertBehaviour(aretopolis, "counterOnUpkeep",
+            ("amount", "1"), ("message", "{player} gains {counters} life ({card})"));
+        AssertBehaviour(aretopolis, "counterOnChaos", ("amount", "1"));
+        AssertBehaviour(aretopolis, "chaosReminder",
+            ("message", "Draw a card for each {counterName} counter on {card} ({counters})"));
+        AssertBehaviour(aretopolis, "thresholdPlaneswalk",
+            ("count", "setting:aretopolisMax"), ("resetAfter", "setting:aretopolisReset"));
+
+        var naar = catalog.Find("pca")!.Cards.Single(c => c.Name == "Naar Isle");
+        Assert.Equal("flame", naar.CounterName);
+        Assert.Equal(["counterOnUpkeep", "onLeaveReset"], naar.Behaviours.Select(b => b.Type));
+        AssertBehaviour(naar, "counterOnUpkeep",
+            ("amount", "1"), ("message", "{card} deals {counters} damage to {player}"));
+        AssertBehaviour(naar, "onLeaveReset", ("enabled", "setting:naarReset"));
+
+        var keralia = catalog.Find("pca")!.Cards.Single(c => c.Name == "Mount Keralia");
+        Assert.Equal("pressure", keralia.CounterName);
+        AssertBehaviour(keralia, "onLeaveReminder",
+            ("message", "{card} deals {counters} damage to each creature and each planeswalker"));
+
+        var kilnspire = catalog.Find("pca")!.Cards.Single(c => c.Name == "Kilnspire District");
+        Assert.Equal("charge", kilnspire.CounterName);
+        Assert.Equal(["counterOnEnter"], kilnspire.Behaviours.Select(b => b.Type));
+        AssertBehaviour(kilnspire, "counterOnEnter", ("amount", "1"));
+
+        AssertBehaviour(catalog.Find("pca")!.Cards.Single(c => c.Name == "Pools of Becoming"),
+            "chaosRevealResolve", ("count", "3"));
+        AssertBehaviour(catalog.Find("pca")!.Cards.Single(c => c.Name == "Stairs to Infinity"),
+            "chaosScryTop", ("count", "1"));
+        AssertBehaviour(catalog.Find("pca")!.Cards.Single(c => c.Name == "Interplanar Tunnel"),
+            "phenomenonPickToTop", ("reveal", "5"));
+        AssertBehaviour(catalog.Find("pca")!.Cards.Single(c => c.Name == "Spatial Merging"),
+            "phenomenonMergePlanes");
+        AssertBehaviour(catalog.Find("moc")!.Cards.Single(c => c.Name == "The Fertile Lands of Saulvinia"),
+            "chaosRevealResolve", ("count", "1"));
+        AssertBehaviour(catalog.Find("geekchase")!.Cards.Single(c => c.Name == "The Holodeck"),
+            "chaosPlaneswalkThenChaos",
+            ("message", "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability"));
+
+        var settings = catalog.Find("pca")!.Manifest.Settings.ToDictionary(s => s.Id);
+        Assert.Equal(PackSettingType.Int, settings["aretopolisMax"].Type);
+        Assert.Equal("10", settings["aretopolisMax"].Default);
+        Assert.Equal(1, settings["aretopolisMax"].Min);
+        Assert.Equal(99, settings["aretopolisMax"].Max);
+        Assert.Equal(PackSettingType.Bool, settings["aretopolisReset"].Type);
+        Assert.Equal("true", settings["aretopolisReset"].Default);
+        Assert.Equal(PackSettingType.Bool, settings["naarReset"].Type);
+        Assert.Equal("false", settings["naarReset"].Default);
+    }
+
+    [Fact]
+    public void BuiltInPacks_PersistentPhenomena_AreExactlyTheReviewedCards()
+    {
+        var persistent = Catalog.Value.Packs
+            .SelectMany(e => e.Pack.Cards)
+            .Where(c => c.Behaviours.Any(b => b.Type == "persistUntilPlaneswalk"))
+            .Select(c => c.Id)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal([
+            "ixalan:blessing-of-the-shapers", "ixalan:bloodfast", "ixalan:savage-instinct",
+            "pc2017:planar-flooding", "pc2017:titan-s-landing", "pc2019:spatial-twining",
+            "pca:chaotic-aether",
+        ], persistent);
+        Assert.All(Catalog.Value.Packs.SelectMany(e => e.Pack.Cards)
+            .Where(c => persistent.Contains(c.Id)),
+            c => Assert.Equal(["persistUntilPlaneswalk"], c.Behaviours.Select(b => b.Type)));
+    }
+
+    [Fact]
+    public void BuiltInPacks_Pc2019CardGateOptions_MatchReviewedData()
+    {
+        var pc2019 = Catalog.Value.Find("pc2019")!;
+        var gated = pc2019.RequiredOptionByCardId.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+            .Select(kv => (kv.Key, kv.Value)).ToList();
+
+        Assert.Equal([
+            ("direct-order", "commanderCards"),
+            ("ixalan-the-binding-isle", "ixalanGame"),
+            ("skylight-tower", "commanderCards"),
+            ("steamflogger-workshop", "contraption"),
+            ("throne-room-of-paliano", "monarch"),
+        ], gated);
+    }
+
+    private static void AssertBehaviour(CardDef card, string type, params (string Key, string Value)[] expected)
+    {
+        var behaviour = Assert.Single(card.Behaviours, b => b.Type == type);
+        Assert.Equal(
+            expected.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => (x.Key, x.Value)),
+            behaviour.Params.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (kv.Key, kv.Value)));
+    }
+
+    [Fact]
     public void BuiltInPacks_UnsupportedCards_AreExcluded_AndImagesResolve()
     {
         var pc2019 = Catalog.Value.Find("pc2019")!;

@@ -16,7 +16,7 @@ public static class EventText
         PhenomenonEncountered p => Info($"Phenomenon: {p.Card.Name}"),
         CountersChanged c => Info($"{c.Card.Name}: {c.To} {c.Card.CounterName ?? "counters"}"),
         CountersReset c => Info($"{c.Card.Name}: counters reset ({c.Reason})"),
-        CardsReturned c => Info($"{c.Cards.Count} distant plane(s) returned to the deck"),
+        CardsReturned c => Info($"{c.Cards.Count} distant {(c.Cards.Count == 1 ? "card" : "cards")} returned to the deck"),
         DeckShuffled => null,
         DeckEmptied => new PlayerMessage("The planar deck is empty — no new planes will appear", MessageKind.Warning),
         ForcedPlaneswalk f => new PlayerMessage(f.Message, MessageKind.Warning),

@@ -6,7 +6,10 @@ using EternitiesMap.Core.State;
 namespace EternitiesMap.App.ViewModels;
 
 /// <summary>A name in the player strip; <see cref="TakesNextTurn"/> marks a granted extra turn.</summary>
-public sealed record TrackerPlayer(string Name, bool IsActive, bool TakesNextTurn);
+public sealed record TrackerPlayer(string Name, bool IsActive, bool TakesNextTurn, string? DisabledReason = null)
+{
+    public string ToolTipText => DisabledReason ?? "Right-click or long-press for more";
+}
 
 /// <summary>
 /// The player strip (spec §13). Actions go through the board's runner, so their results become toasts and the
@@ -47,10 +50,11 @@ public sealed partial class TrackerViewModel : ViewModelBase
     internal void Refresh(GameState state)
     {
         var turns = state.Turns;
+        var disabledReason = _blockedByBoard() ?? _game.NextTurnBlockedReason;
         Players = turns is null
             ? []
-            : turns.Players.Select(p => new TrackerPlayer(p, p == turns.Active, p == turns.NextOverride)).ToList();
-        TurnDisabledReason = _blockedByBoard() ?? _game.NextTurnBlockedReason;
+            : turns.Players.Select(p => new TrackerPlayer(p, p == turns.Active, p == turns.NextOverride, disabledReason)).ToList();
+        TurnDisabledReason = disabledReason;
         NextTurnCommand.NotifyCanExecuteChanged();
         ExtraTurnCommand.NotifyCanExecuteChanged();
         SetActiveCommand.NotifyCanExecuteChanged();

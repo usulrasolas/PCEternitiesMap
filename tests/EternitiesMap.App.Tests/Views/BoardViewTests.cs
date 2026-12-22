@@ -1134,6 +1134,30 @@ public class BoardViewTests
     }
 
     [AvaloniaFact]
+    public void Board_TrackerDisabledPlayerButtons_ShowReasonAndTooltip()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+
+        vm.PlaneswalkCommand.Execute(null); // pending: tracker actions are disabled
+        window.UpdateLayout();
+        var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
+        var ann = strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == "Ann");
+
+        Assert.False(ann.IsEffectivelyEnabled);
+        Assert.Equal("Finish the current step first", ToolTip.GetTip(ann));
+        Click(window, Centre(ann, window));
+        Assert.Equal(new PlayerMessage("Finish the current step first", MessageKind.Warning), vm.Toasts.Visible.Last());
+
+        vm.PlaneswalkCommand.Execute(null); // cancel: enabled again, tooltip returns to the menu hint
+        window.UpdateLayout();
+        ann = strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == "Ann");
+        Assert.True(ann.IsEffectivelyEnabled);
+        Assert.Equal("Right-click or long-press for more", ToolTip.GetTip(ann));
+    }
+
+    [AvaloniaFact]
     public void Board_ZoomOverlayBehindModal_CounterButtonsDisabledWithReason()
     {
         var card = Plane("P0", "scroll");

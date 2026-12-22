@@ -331,11 +331,26 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
         Overlay = BuildOverlay(state);
         Tracker?.Refresh(state);
+        ReleaseUnusedImages();
 
         foreach (var command in new IRelayCommand[]
                  { PlaneswalkCommand, ChaosCommand, UndoCommand, MenuCommand, CellCommand, ChooseCommand, AcknowledgeModalCommand,
                    _leaveCommand, _stayCommand, _closeZoomCommand })
             command.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Keeps only images for the cards the board cells and the current overlay still display.</summary>
+    private void ReleaseUnusedImages()
+    {
+        var keep = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var cell in Cells)
+            foreach (var card in cell.Cards) keep.Add(card.Id);
+        if (Overlay is { } overlay)
+        {
+            foreach (var card in overlay.Cards) keep.Add(card.Card.Id);
+            foreach (var item in overlay.Items) keep.Add(item.Card.Id);
+        }
+        _images.ReleaseUnused(keep);
     }
 
     private static string? Badge(GameState state, IReadOnlyList<CardDef> cards)

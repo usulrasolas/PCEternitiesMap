@@ -16,7 +16,7 @@ public static class StatusText
         AcknowledgePhenomenon { Revealed.Count: > 0 } a => $"{a.Phenomenon.Name}: both planes will be active — tap Continue",
         AcknowledgePhenomenon a => $"Phenomenon: {a.Phenomenon.Name} — resolve it, then tap Continue",
         PickOne p => $"{p.Source.Name}: {p.Purpose}",
-        RevealResolve { Cards.Count: 1 } r => $"{r.Source.Name}: resolve the revealed plane's chaos ability, then tap Done",
+        RevealResolve { Cards.Count: 1 } r => $"{r.Source.Name}: resolve the revealed card's chaos ability, then tap Done",
         RevealResolve r => $"{r.Source.Name}: resolve all {r.Cards.Count} chaos abilities in any order, then tap Done",
         ScryTop s => $"{s.Source.Name}: keep {s.Card.Name} on top or put it on the bottom?",
         _ => throw new ArgumentOutOfRangeException(nameof(pending), pending, "Unmapped Pending type"),

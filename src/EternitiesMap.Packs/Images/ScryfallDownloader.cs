@@ -109,6 +109,6 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
                 break;
             }
         }
-        return new DownloadSummary(downloaded, cached, failed, false, message);
+        return new DownloadSummary(downloaded, cached, failed, ct.IsCancellationRequested, message);
     }
 }

@@ -99,17 +99,24 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
         }
     }
 
+    /// <summary>
+    /// Re-checks a pending backup when the protected original still exists; if it has gone, there is nothing left
+    /// to protect and saving can continue.
+    /// </summary>
     public void Save(UserSettings s)
     {
         if (_protectExisting)
         {
-            try
+            if (File.Exists(_path))
             {
-                _copyFile(_path, _path + ".bad", true);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                throw new IOException("Your settings file couldn't be backed up, so it wasn't overwritten", e);
+                try
+                {
+                    _copyFile(_path, _path + ".bad", true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    throw new IOException("Your settings file couldn't be backed up, so it wasn't overwritten", e);
+                }
             }
             _protectExisting = false;
         }

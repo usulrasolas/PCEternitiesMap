@@ -19,11 +19,13 @@ public sealed class ImageCacheTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_root, "p1", "img"));
         File.WriteAllText(Path.Combine(_root, "p1", "img", "a.jpg"), "x");
+        File.WriteAllText(Path.Combine(_root, "p1", "img", "b.jpg"), "x");
         File.WriteAllText(Path.Combine(_root, "p1", "img", "missing.jpg"), "x");
         File.WriteAllText(Path.Combine(_root, "p1", "pack.json"), """
             { "formatVersion": 1, "id": "p1", "name": "P1", "defaultEnabled": true,
               "cards": [
                 { "id": "a", "name": "A", "kind": "plane", "image": "img/a.jpg" },
+                { "id": "b", "name": "B", "kind": "plane", "image": "img/b.jpg" },
                 { "id": "m", "name": "M", "kind": "plane", "image": "img/missing.jpg" },
                 { "id": "n", "name": "N", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-000000000001" } ] }
             """);
@@ -107,6 +109,27 @@ public sealed class ImageCacheTests : IDisposable
     {
         public bool Disposed { get; private set; }
         public void Dispose() => Disposed = true;
+    }
+
+    [Fact]
+    public void ImageCache_ReleaseUnused_DisposesOnlyUnusedImages_AndReloadsThemLater()
+    {
+        var c = Catalog();
+        var loads = 0;
+        var cache = new ImageCache(c, _ => { loads++; return new FakeBitmap(); }, _placeholder);
+        var cardA = Card(c, "a");
+        var cardB = Card(c, "b");
+        var bitmapA = Assert.IsType<FakeBitmap>(cache.Get(cardA));
+        var bitmapB = Assert.IsType<FakeBitmap>(cache.Get(cardB));
+
+        cache.ReleaseUnused(new HashSet<string> { cardA.Id });
+
+        Assert.False(bitmapA.Disposed);
+        Assert.True(bitmapB.Disposed);
+        Assert.Same(bitmapA, cache.Get(cardA));
+        Assert.Equal(2, loads);
+        Assert.NotSame(bitmapB, cache.Get(cardB));
+        Assert.Equal(3, loads);
     }
 
     [Fact]
