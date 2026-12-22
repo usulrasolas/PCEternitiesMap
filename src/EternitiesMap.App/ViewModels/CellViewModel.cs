@@ -8,7 +8,12 @@ public sealed partial class CellViewModel(Coord coord) : ObservableObject
 {
     public Coord Coord { get; } = coord;
 
-    [ObservableProperty] private IReadOnlyList<CardDef> _cards = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    private IReadOnlyList<CardDef> _cards = [];
+
+    /// <summary>Screen-reader name: the card name(s) on the cell, or "Empty slot".</summary>
+    public string AccessibleName => Cards.Count == 0 ? "Empty slot" : string.Join(", ", Cards.Select(c => c.Name));
     [ObservableProperty] private IReadOnlyList<object> _images = [];
     [ObservableProperty] private bool _isActive;
     [ObservableProperty] private bool _isTarget;

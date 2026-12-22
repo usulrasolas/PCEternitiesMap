@@ -130,9 +130,13 @@
                     <ItemsControl ItemsSource="{Binding Options}" Margin="32,0,0,0">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:PackOptionItemViewModel">
-                          <CheckBox Content="{Binding Label}" IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}"
-                                    ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True"
-                                    Margin="{Binding Indent}" />
+                          <StackPanel Margin="{Binding Indent}" Spacing="2">
+                            <CheckBox Content="{Binding Label}" IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}"
+                                      ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
+                            <TextBlock Text="{Binding DisabledReason}" Classes="gold" FontSize="14" TextWrapping="Wrap"
+                                       Margin="32,0,0,0"
+                                       IsVisible="{Binding DisabledReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          </StackPanel>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -147,6 +151,9 @@
                                              Increment="1" FormatString="0" MinWidth="140" />
                               <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
                             </StackPanel>
+                            <TextBlock Text="{Binding DisabledReason}" Classes="gold" FontSize="14" TextWrapping="Wrap"
+                                       Margin="0,2,0,0"
+                                       IsVisible="{Binding DisabledReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
                           </StackPanel>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>

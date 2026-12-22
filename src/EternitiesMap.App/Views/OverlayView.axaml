@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:auto="using:Avalonia.Automation"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
              xmlns:views="using:EternitiesMap.App.Views"
              xmlns:controls="using:EternitiesMap.App.Controls"
@@ -21,7 +22,7 @@
           MaxHeight="{Binding $parent[views:OverlayView].PanelMaxHeight}">
     <ScrollViewer HorizontalScrollBarVisibility="Auto">
       <StackPanel Spacing="{DynamicResource Space.L}">
-        <TextBlock Name="OverlayTitle" Classes="title" Text="{Binding Title}" FontSize="{DynamicResource StatusFontSize}"
+        <TextBlock Name="OverlayTitle" Classes="gold" FontWeight="SemiBold" Text="{Binding Title}" FontSize="{DynamicResource StatusFontSize}"
                    TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
 
         <ItemsControl ItemsSource="{Binding Cards}" HorizontalAlignment="Center">
@@ -33,6 +34,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:OverlayCard">
               <Button Classes="card" Command="{Binding Command}" CommandParameter="{Binding Parameter}"
+                      auto:AutomationProperties.Name="{Binding Name}"
                       IsHitTestVisible="{Binding IsPickable}" Focusable="{Binding IsPickable}">
                 <Border Classes="cardshadow"><Border Name="OverlayCardFrame" Classes="cardframe">
                   <Panel>

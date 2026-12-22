@@ -18,7 +18,6 @@ public partial class CardView : UserControl
     public CardView()
     {
         InitializeComponent();
-        Focusable = true;
         Tapped += OnTapped;
     }
 
@@ -32,7 +31,9 @@ public partial class CardView : UserControl
     {
         base.OnKeyDown(e);
         if (e.Handled || e.Key is not (Key.Enter or Key.Space)) return;
-        if (DataContext is CellViewModel cell && Command is { } command && command.CanExecute(cell.Coord))
+        // An empty cell has nothing to open: leave the key unhandled so Space reaches the board's planeswalk shortcut.
+        if (DataContext is not CellViewModel { Cards.Count: > 0 } cell) return;
+        if (Command is { } command && command.CanExecute(cell.Coord))
             command.Execute(cell.Coord);
         e.Handled = true;
     }

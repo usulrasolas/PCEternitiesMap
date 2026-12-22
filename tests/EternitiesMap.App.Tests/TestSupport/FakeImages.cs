@@ -11,5 +11,7 @@ internal sealed class FakeImages(params string[] placeholderFor) : IImageSource
 
     public bool IsPlaceholder(object image) => placeholderFor.Any(id => Equals(image, "img:" + id));
 
-    public event Action<string>? ImageChanged { add { } remove { } }
+    public event Action<string>? ImageChanged;
+
+    public void RaiseImageChanged(string cardId) => ImageChanged?.Invoke(cardId);
 }
