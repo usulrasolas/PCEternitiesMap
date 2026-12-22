@@ -7,7 +7,7 @@ namespace EternitiesMap.Packs.Tests.Images;
 
 public sealed class ScryfallDownloaderTests : IDisposable
 {
-    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+    private static readonly byte[] Jpeg = TestImages.Jpeg();
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "emap-dl-" + Guid.NewGuid().ToString("N"));
     private readonly FakeTimeProvider _time = new();
     private readonly FakeHttpHandler _handler;
@@ -60,6 +60,42 @@ public sealed class ScryfallDownloaderTests : IDisposable
         Assert.Equal(2, _handler.Requests.Count);
         Assert.Equal(path, _cache.PathFor(id));
         Assert.Equal(Jpeg, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public async Task Download_HeaderOnlyCachedFile_RefetchedAndOverwritten()
+    {
+        var id = NewId();
+        Serve(id);
+        var path = Path.Combine(_dir, Guid.Parse(id).ToString("D") + ".jpg");
+        Directory.CreateDirectory(_dir);
+        File.WriteAllBytes(path, TestImages.JpegHeaderOnly(100, 100));
+        Assert.Null(_cache.PathFor(id));
+
+        var s = await Run([Card(id)]);
+
+        Assert.Equal(new DownloadSummary(1, 0, 0, false, null), s);
+        Assert.Equal(path, _cache.PathFor(id));
+        Assert.Equal(Jpeg, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public async Task Download_TooManyUniqueIds_RefusedWithoutWork()
+    {
+        Assert.True(ScryfallDownloader.MaxUniqueIdsPerRun >= 100);
+        var cards = Enumerable.Range(0, ScryfallDownloader.MaxUniqueIdsPerRun + 1).Select(_ => Card(NewId())).ToList();
+        var p = new SyncProgress();
+
+        var s = await Run(cards, p);
+
+        Assert.False(s.Cancelled);
+        Assert.Equal(0, s.Downloaded);
+        Assert.Equal(0, s.AlreadyCached);
+        Assert.Equal(cards.Count, s.Failed);
+        Assert.Equal("Too many images to download at once — using bundled images", s.Message);
+        Assert.Empty(_handler.Requests);
+        Assert.Equal(cards.Count, p.Items[^1].Done);
+        Assert.Equal(cards.Count, p.Items[^1].Total);
     }
 
     [Fact]

@@ -8,7 +8,7 @@ namespace EternitiesMap.Packs.Tests.Images;
 public sealed class ImageResolverTests : IDisposable
 {
     private const string Sid = "d6dc655e-d8ef-443a-bb3e-46c7ca1555ba";
-    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1];
+    private static readonly byte[] Jpeg = TestImages.Jpeg();
     private readonly string _root = Path.Combine(Path.GetTempPath(), "emap-res-" + Guid.NewGuid().ToString("N"));
     private readonly ScryfallDiskCache _cache;
     private readonly ImageResolver _resolver;
@@ -59,6 +59,16 @@ public sealed class ImageResolverTests : IDisposable
     [Fact]
     public void On_NotCached_FallsBackToLocal_WantsDownload()
     {
+        var r = _resolver.Resolve(Card("img/a.jpg", Sid), useScryfall: true);
+        Assert.Equal(new ResolvedImage(LocalPath, false, true), r);
+    }
+
+    [Fact]
+    public void On_CorruptCachedFile_FallsBackToLocal_WantsDownload()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "cache"));
+        var cached = Path.Combine(_root, "cache", Guid.Parse(Sid).ToString("D") + ".jpg");
+        File.WriteAllBytes(cached, TestImages.JpegHeaderOnly(100, 100));
         var r = _resolver.Resolve(Card("img/a.jpg", Sid), useScryfall: true);
         Assert.Equal(new ResolvedImage(LocalPath, false, true), r);
     }
