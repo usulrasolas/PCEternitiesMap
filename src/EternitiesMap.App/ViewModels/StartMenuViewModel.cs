@@ -41,6 +41,18 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     /// <summary>The startup-warnings summary; a successful save resets transient banner messages back to it.</summary>
     private string? _startupBanner;
 
+    /// <summary>Incremented by every banner update so an awaited failure can't overwrite a newer banner.</summary>
+    private int _bannerVersion;
+
+    private void SetBanner(string? value)
+    {
+        _bannerVersion++;
+        Banner = value;
+    }
+
+    // Also count banners assigned directly (outside SetBanner) as newer updates.
+    partial void OnBannerChanged(string? value) => _bannerVersion++;
+
     /// <param name="userPacksDir">The mods folder (normally <see cref="AppPaths.UserPacks"/>), opened by "Open mods folder".</param>
     /// <param name="random">Used for "random first player".</param>
     /// <param name="downloader">Used by "Download images now"; null disables it.</param>
@@ -76,7 +88,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         _loading = false;
 
         LoadPacks();
-        Banner = _startupBanner = StartupSummary(services.StartupWarnings);
+        SetBanner(_startupBanner = StartupSummary(services.StartupWarnings));
     }
 
     /// <summary>Inverse of <see cref="GameSettings.CullDistantPlanes"/>.</summary>
@@ -182,27 +194,61 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         }
         finally
         {
-            var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await FinalizeDownloadAsync(cts, crash ?? summary!.Message ?? (summary.Cancelled
+                ? "Download cancelled"
+                : $"Done: {summary.Downloaded} downloaded, {summary.AlreadyCached} already saved, {summary.Failed} failed"
+                  + LastErrorSuffix(summary.Failed)));
+        }
+    }
+
+    /// <summary>
+    /// Publishes the final message on the UI thread and always clears the downloading state, even when a
+    /// PropertyChanged subscriber or the dispatcher itself throws, so the awaiting command always completes.
+    /// </summary>
+    private async Task FinalizeDownloadAsync(CancellationTokenSource cts, string message)
+    {
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finalized = 0;
+
+        void Complete()
+        {
+            if (Interlocked.Exchange(ref finalized, 1) != 0) return;
+            try
+            {
+                if (ReferenceEquals(_downloadCts, cts)) _downloadCts = null;
+                try { cts.Dispose(); }
+                catch (Exception) { }
+            }
+            finally
+            {
+                try { IsDownloading = false; }
+                catch (Exception) { /* a throwing subscriber must not keep the button disabled */ }
+                finished.TrySetResult();
+            }
+        }
+
+        try
+        {
             _dispatcher.Post(() =>
             {
                 try
                 {
-                    DownloadMessage = crash ?? summary!.Message ?? (summary.Cancelled
-                        ? "Download cancelled"
-                        : $"Done: {summary.Downloaded} downloaded, {summary.AlreadyCached} already saved, {summary.Failed} failed"
-                          + LastErrorSuffix(summary.Failed));
+                    try { DownloadMessage = message; }
+                    catch (Exception) { /* a throwing subscriber must not stop finalization */ }
                 }
                 finally
                 {
-                    if (ReferenceEquals(_downloadCts, cts)) _downloadCts = null;
-                    cts.Dispose();
-                    IsDownloading = false;
-                    finished.SetResult();
+                    Complete();
                 }
             });
-            // Not ConfigureAwait(false): the command must finish (and re-enable its button) on the UI thread.
-            await finished.Task;
         }
+        catch (Exception)
+        {
+            // The dispatcher refused the work (or is shutting down): finalize directly so the task still completes.
+            Complete();
+        }
+        // Not ConfigureAwait(false): the command must finish (and re-enable its button) on the UI thread.
+        await finished.Task;
     }
 
     [RelayCommand(CanExecute = nameof(IsDownloading))]
@@ -213,11 +259,18 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     {
         // Guard the UI subscriber: on a queued dispatcher a throwing binding would escape asynchronously and could
         // abort the rest of the posted work.
-        public void Report(DownloadProgress value) => dispatcher.Post(() =>
+        public void Report(DownloadProgress value)
         {
-            try { apply(value); }
-            catch (Exception) { }
-        });
+            try
+            {
+                dispatcher.Post(() =>
+                {
+                    try { apply(value); }
+                    catch (Exception) { }
+                });
+            }
+            catch (Exception) { /* a failing dispatcher must not abort the download */ }
+        }
     }
 
     /// <summary>The services this menu uses (for crash reports).</summary>
@@ -289,13 +342,14 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         RefreshDeckSummary();
         if (error is not null)
         {
-            Banner = _saveError = error;
+            _saveError = error;
+            SetBanner(error);
         }
         else
         {
             // A successful save clears a stale save or transient banner (e.g. a failed link launch), keeping startup warnings.
             _saveError = null;
-            Banner = _startupBanner;
+            SetBanner(_startupBanner);
         }
     }
 
@@ -336,13 +390,13 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         var deck = DeckAssembler.Assemble(_services.Catalog, resolved);
         if (deck.Reason is not null)
         {
-            Banner = deck.Reason;
+            SetBanner(deck.Reason);
             ShowError?.Invoke(ErrorCards.Get(ErrorCards.NoPlanes), deck.Reason);
             return false;
         }
         if (Players.Validation is { } invalid)
         {
-            Banner = invalid;
+            SetBanner(invalid);
             return false;
         }
 
@@ -356,16 +410,16 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         }
         catch (ArgumentException ex)
         {
-            Banner = $"Couldn't start the game: {ex.Message}";
+            SetBanner($"Couldn't start the game: {ex.Message}");
             return false;
         }
         if (!start.Ok)
         {
-            Banner = start.Reason ?? "Couldn't start the game";
+            SetBanner(start.Reason ?? "Couldn't start the game");
             return false;
         }
         // Started: a refusal or startup summary is stale when the players come back; a failed save still matters.
-        Banner = _saveError;
+        SetBanner(_saveError);
         _startGame(game, _services, start.Events);
         return true;
     }
@@ -382,10 +436,12 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            Banner = $"Couldn't open the mods folder: {ex.Message}";
+            SetBanner($"Couldn't open the mods folder: {ex.Message}");
             return;
         }
-        if (!await _links.OpenFolderAsync(path)) Banner = "Couldn't open the mods folder";
+        var bannerVersion = _bannerVersion;
+        if (!await _links.OpenFolderAsync(path) && bannerVersion == _bannerVersion)
+            SetBanner("Couldn't open the mods folder");
     }
 
     [RelayCommand]
@@ -395,7 +451,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         LoadPacks();
         _startupBanner = StartupSummary(_services.StartupWarnings);
         // A settings save error stays visible until a save succeeds.
-        Banner = _saveError ?? _startupBanner;
+        SetBanner(_saveError ?? _startupBanner);
     }
 
     private void LoadPacks()

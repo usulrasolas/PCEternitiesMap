@@ -1,16 +1,17 @@
 # Error cards
 
 The 12 error cards were designed by usulrasolas in [PCEternitiesErrorCards](https://github.com/usulrasolas/PCEternitiesErrorCards) (GPL-3.0).
-The app keeps their text in `src/EternitiesMap.App/Assets/error-cards.json` and draws them itself (`Controls/ErrorCardView`); artwork is not bundled yet.
+The app bundles all 12 texts in `src/EternitiesMap.App/Assets/error-cards.json` and draws them itself (`Controls/ErrorCardView`); artwork is not bundled yet.
+**Only 3 of the 12 are wired to runtime situations** (below); the other 9 are data/gallery-only: they load into `ErrorCards.All` and appear in the error-card gallery test/screenshot, but nothing in the app triggers them yet.
 
 ## Where they appear
 
-| Card | When |
-|---|---|
-| An Empty World | New Game with no usable cards enabled |
-| Something Has Gone Wrong | An error on the UI thread: the app keeps running; OK, Copy report, Report on GitHub, Open log folder, Quit |
-| The End of Everything | On the next start after a crash that closed the app |
-| (the other 9) | Not wired yet: kept for the situations they describe |
+| Card | Wired by | When |
+|---|---|---|
+| An Empty World (`no-planes`) | `ErrorCards.NoPlanes` in `StartMenuViewModel` | New Game with no usable cards enabled |
+| Something Has Gone Wrong (`unhandled-exception`) | `ErrorCards.Unhandled` in `CrashReporter` | An error on the UI thread: the app keeps running; OK, Copy report, Report on GitHub, Open log folder, Quit |
+| The End of Everything (`critical-logic`) | `ErrorCards.CriticalLogic` in `App` startup | On the next start after a crash that closed the app |
+| The other 9 (`unknown-plane`, `invalid-plane`, `critical-planar`, `unknown-phenomenon`, `invalid-phenomenon`, `minor-logic`, `major-logic`, `expected-exception`, `critical-phenomenon`) | — | Data/gallery-only: bundled and testable (`ErrorCards.Get`, `ErrorCards.All`) but not triggered by the app yet. `ErrorCards.ExpectedException` is a named constant for `expected-exception` but is not wired either. |
 
 ## Crash reports
 

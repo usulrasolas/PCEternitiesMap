@@ -8,17 +8,17 @@ The current **2.0 rework** is a cross-platform .NET 10 / C# / Avalonia desktop a
 
 - Scalable 25-cell Eternities Map board that fits any window (720p to 4K, ultrawide, portrait), with mouse-wheel/pinch zoom, drag pan, and a Reset view control/shortcut.
 - Card packs loaded at runtime from `packs/` and the user mods folder; no card names or images are baked into code.
-- Per-pack **Include planes** / **Include phenomena** toggles, nested pack options, and pack-declared settings.
+- Per-pack **Include planes** / **Include phenomena** toggles, nested pack options, and pack-declared (pack-scoped) settings.
 - Classic, Official (in-deck) and On-the-map phenomena modes; the classic default is a 25% hellride phenomenon chance (0% on a normal walk).
 - Toasts, event log, status line, glowing legal targets, must-acknowledge reminders, and undo.
 - Named counters with automatic upkeep/chaos/enter/threshold behaviours where packs declare them.
 - Optional 2–12 player turn tracker with upkeep triggers, extra turns, active-player overrides, and player removal.
 - Bundled card images, plus an opt-in Scryfall high-resolution image downloader/cache (the game never waits for the network).
-- 12 themed error cards and local crash reports.
+- 12 themed error cards bundled with the app: 3 are wired into the UI (`NoPlanes` — An Empty World, `Unhandled` — Something Has Gone Wrong, `CriticalLogic` — The End of Everything); the other 9 are data/gallery-only for now. Local crash reports are written under the user data folder.
 
 ## Build, run and test
 
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) (and Python 3 for the contrast check).
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Python 3 (standard library only) for the contrast check. Regenerating the starfield asset with `tools/gen-starfield.py` additionally requires [Pillow](https://python-pillow.org/) (`pip install pillow`).
 
 ```bash
 dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Network"

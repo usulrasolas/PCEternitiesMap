@@ -54,8 +54,9 @@ public partial class App : Application
                 http.Dispose();
             };
             main.ShowMenu(menu);
-            // Crash reports (Services/CrashReporter): the host's reporter, or one of our own when started another way.
-            var crashes = CrashReporter.Current ?? new CrashReporter(new CrashLog(AppPaths.Logs()));
+            // Crash reports (Services/CrashReporter): the host's reporter, or one of our own when started another way,
+            // installing the process handlers if the host hasn't already.
+            var crashes = CrashReporter.EnsureInstalled(new CrashLog(AppPaths.Logs()));
             crashes.Context = main.DescribeState;
             main.CopyText = text => window.Clipboard is { } clipboard
                 ? clipboard.SetTextAsync(text)

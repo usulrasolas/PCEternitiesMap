@@ -5,7 +5,7 @@ namespace EternitiesMap.Core.Behaviours.Builtin;
 /// <summary>Reminds the players, then asks for a planeswalk (the "then chaos again" part is played by the table).</summary>
 internal sealed class ChaosPlaneswalkThenChaos(BehaviourParams p) : IBehaviour
 {
-    private readonly string _message = p.Required("message");
+    private readonly string _message = p.RequiredNonBlank("message");
 
     public bool SetsPendingOnChaos => true;
 

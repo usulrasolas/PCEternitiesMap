@@ -124,6 +124,9 @@ public class WalkTests
             events.AddRange(game.WalkTo(new Coord(1, 0)).Events);
         }
         Assert.Contains(events, e => e is CardsReturned);
+        var returned = events.OfType<CardsReturned>().First();
+        Assert.True(returned.Distant);
+        Assert.Equal(new CardsReturned(returned.Cards), returned);
         Assert.Contains(events, e => e is DeckShuffled);
     }
 

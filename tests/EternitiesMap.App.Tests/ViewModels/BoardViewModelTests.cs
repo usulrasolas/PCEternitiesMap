@@ -851,6 +851,187 @@ public class BoardViewModelTests
     }
 
     [Fact]
+    public void BoardVm_KeyboardTarget_ClearedAfterWalk()
+    {
+        var game = Started();
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.SelectKeyboardTarget(1, 0);
+        var selected = Assert.IsType<Coord>(board.KeyboardTarget);
+        Assert.True(Cell(board, selected).IsKeyboardTarget);
+        Assert.Single(board.Cells, c => c.IsKeyboardTarget);
+
+        board.WalkKeyboardTarget();
+
+        Assert.Null(game.State.Pending);
+        Assert.Null(board.KeyboardTarget);
+        Assert.DoesNotContain(board.Cells, c => c.IsKeyboardTarget);
+    }
+
+    [Fact]
+    public void BoardVm_KeyboardTarget_ClearedAfterCancel()
+    {
+        var game = Started();
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.SelectKeyboardTarget(0, 1);
+        Assert.Contains(board.Cells, c => c.IsKeyboardTarget);
+
+        board.PlaneswalkCommand.Execute(null); // cancel choosing
+
+        Assert.Null(game.State.Pending);
+        Assert.Null(board.KeyboardTarget);
+        Assert.DoesNotContain(board.Cells, c => c.IsKeyboardTarget);
+    }
+
+    [Fact]
+    public void BoardVm_KeyboardTarget_ClearedAfterUndoWhileChoosing()
+    {
+        var game = Started();
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.SelectKeyboardTarget(1, 0);
+        Assert.Contains(board.Cells, c => c.IsKeyboardTarget);
+
+        board.UndoCommand.Execute(null); // undo BeginWalk while choosing a target
+
+        Assert.Null(game.State.Pending);
+        Assert.Null(board.KeyboardTarget);
+        Assert.DoesNotContain(board.Cells, c => c.IsKeyboardTarget);
+    }
+
+    [Fact]
+    public void Reminders_FreshModalWithinGuard_AfterQueueEmpties_IsAcknowledged()
+    {
+        BehaviourDef Leave(string text) =>
+            B("onLeaveReminder", ("message", text), ("onlyIfCounters", "false"), ("resetAfter", "false"));
+        var planes = Planes(12, from: 1).Select(p => p with { CounterName = "scroll" }).ToList();
+        var game = TestGames.Create([Plane("Mount", null, Leave("Fresh")), .. planes],
+            players: ["Ann", "Bob"], start: true);
+        var board = new BoardViewModel(game, new FakeImages(), _clock, _links, () => _backToMenu++,
+            [new Core.Events.Reminder(Plane("Mount"), "Initial", true)]);
+        Assert.Equal("Initial", board.Modal?.Text);
+
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Null(board.Modal);
+        _clock.Advance(TimeSpan.FromMilliseconds(50));
+
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(East);
+        Assert.Equal("Fresh", board.Modal?.Text);
+
+        // Fresh modal within 300 ms of the previous acknowledgement: the guard was reset when the queue emptied.
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Null(board.Modal);
+    }
+
+    [Fact]
+    public void Reminders_AfterWallClockMovesBackwards_MonotonicGuardStillExpires()
+    {
+        BehaviourDef Leave(string text) =>
+            B("onLeaveReminder", ("message", text), ("onlyIfCounters", "false"), ("resetAfter", "false"));
+        var planes = Planes(12, from: 1).Select(p => p with { CounterName = "scroll" }).ToList();
+        var game = TestGames.Create([Plane("Mount", null, Leave("First"), Leave("Second")), .. planes],
+            players: ["Ann", "Bob"], start: true);
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(East);
+        Assert.Equal("First", board.Modal?.Text);
+
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Second", board.Modal?.Text);
+
+        _clock.JumpWall(TimeSpan.FromHours(-1)); // wall clock goes backwards; monotonic time keeps going
+        _clock.Advance(TimeSpan.FromMilliseconds(299));
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Second", board.Modal?.Text);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Null(board.Modal);
+    }
+
+    [Fact]
+    public void Reminders_AfterMonotonicClockRollsBack_GuardDoesNotStick()
+    {
+        BehaviourDef Leave(string text) =>
+            B("onLeaveReminder", ("message", text), ("onlyIfCounters", "false"), ("resetAfter", "false"));
+        var planes = Planes(12, from: 1).Select(p => p with { CounterName = "scroll" }).ToList();
+        var game = TestGames.Create([Plane("Mount", null, Leave("First"), Leave("Second")), .. planes],
+            players: ["Ann", "Bob"], start: true);
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(East);
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Second", board.Modal?.Text);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(-500));
+
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Null(board.Modal);
+    }
+
+    [Fact]
+    public void BoardVm_CardDetails_Throws_ShowsWarningToast()
+    {
+        var links = new ThrowingLinks();
+        var game = Started(Plane("Big Plane") with { ScryfallId = "abc" });
+        var board = new BoardViewModel(game, new FakeImages(), _clock, links, () => _backToMenu++);
+        board.CellCommand.Execute(Coord.Origin);
+        var details = Assert.Single(Assert.IsType<ZoomOverlay>(board.Overlay).Items).CardDetailsCommand!;
+
+        details.Execute(null);
+
+        Assert.Single(links.Calls);
+        Assert.Equal(new PlayerMessage("Couldn't open Big Plane on Scryfall", MessageKind.Warning), board.Toasts.Visible.Last());
+    }
+
+    [Fact]
+    public void BoardVm_WhitespaceCounterName_UsesDefaultCountersLabel()
+    {
+        var card = Plane("Whitespace", "   ");
+        var game = Started(card);
+        Assert.True(game.AdjustCounter(card.Id, 2).Ok);
+        var board = Board(game);
+
+        var item = Assert.Single(board.ActiveCounters);
+
+        Assert.Equal(("Whitespace", "counters", 2), (item.Name, item.CounterName, item.Value));
+        Assert.Equal("2 counters", Cell(board, Coord.Origin).Badge);
+        board.CellCommand.Execute(Coord.Origin);
+        var zoomCounter = Assert.IsType<ZoomOverlay>(board.Overlay).Items.Single().Counter!;
+        Assert.Equal("counters", zoomCounter.CounterName);
+    }
+
+    [Fact]
+    public void BoardVm_ReleaseUnusedImages_KeepsVisibleAndOverlayCards_ThenReleasesClosedOverlay()
+    {
+        var images = new FakeImages();
+        var game = Started(Plane("Pools", null, Reveal(2)));
+        var board = new BoardViewModel(game, images, _clock, _links, () => _backToMenu++);
+
+        Assert.True(images.LastKeepSet!.SetEquals(["t:Pools", "t:P1", "t:P2", "t:P3", "t:P4"]));
+
+        board.ChaosCommand.Execute(null);
+        Assert.IsType<RevealOverlay>(board.Overlay);
+        var withOverlay = images.LastKeepSet!;
+        Assert.Contains("t:Pools", withOverlay);
+        Assert.Contains("t:P5", withOverlay); // overlay cards are kept too
+        Assert.Contains("t:P6", withOverlay);
+        Assert.All(game.State.Map.Values.SelectMany(l => l), c => Assert.Contains(c.Id, withOverlay));
+
+        board.ChooseCommand.Execute("done");
+        Assert.Null(board.Overlay);
+        Assert.DoesNotContain("t:P5", images.LastKeepSet!);
+        Assert.DoesNotContain("t:P6", images.LastKeepSet!);
+        Assert.Contains("t:Pools", images.LastKeepSet!);
+
+        board.CellCommand.Execute(Coord.Origin);
+        Assert.IsType<ZoomOverlay>(board.Overlay);
+        Assert.Contains("t:Pools", images.LastKeepSet!);
+    }
+
+    [Fact]
     public void BoardVm_ToggleLog_AndShowReason()
     {
         var board = Board(Started());
@@ -871,5 +1052,18 @@ public class BoardViewModelTests
         public Task<bool> OpenAsync(Uri uri) => _open.Task;
         public Task<bool> OpenFolderAsync(string path) => Task.FromResult(true);
         public void Complete(bool opened) => _open.TrySetResult(opened);
+    }
+
+    private sealed class ThrowingLinks : ILinkOpener
+    {
+        public List<Uri> Calls { get; } = [];
+
+        public Task<bool> OpenAsync(Uri uri)
+        {
+            Calls.Add(uri);
+            throw new InvalidOperationException("browser unavailable");
+        }
+
+        public Task<bool> OpenFolderAsync(string path) => Task.FromResult(true);
     }
 }

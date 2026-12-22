@@ -18,7 +18,22 @@ internal sealed class ThresholdPlaneswalk(BehaviourParams p) : IBehaviour
         var before = ctx.State.Pending;
         ctx.RequestPlaneswalk();
         if (ReferenceEquals(ctx.State.Pending, before)) return;
-        ctx.Emit(new Events.ForcedPlaneswalk(self, ctx.Format("{card} has {counters} {counterName} — planeswalk now", self)));
+        ctx.Emit(new Events.ForcedPlaneswalk(self, ForcedMessage(ctx, self)));
+    }
+
+    /// <summary>
+    /// "A has 3 charge counters — planeswalk now"; an unnamed card says "counters" without duplicating it.
+    /// Counter names are inserted literally (placeholders inside them are not expanded).
+    /// </summary>
+    private static string ForcedMessage(IBehaviourContext ctx, CardDef self)
+    {
+        var card = ctx.Format("{card}", self);
+        var counters = ctx.Format("{counters}", self);
+        var counterName = ctx.Format("{counterName}", self);
+        var label = string.Equals(counterName, "counters", StringComparison.OrdinalIgnoreCase) ? counterName
+            : string.Equals(counterName, "counter", StringComparison.OrdinalIgnoreCase) ? "counters"
+            : $"{counterName} counters";
+        return $"{card} has {counters} {label} — planeswalk now";
     }
 
     public void OnLeaveActive(IBehaviourContext ctx, CardDef self)

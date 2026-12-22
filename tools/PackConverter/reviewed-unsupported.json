@@ -1,0 +1,9 @@
+[
+  { "number": 149, "pack": "pc2019", "id": "glacial-prison", "name": "Glacial Prison" },
+  { "number": 164, "pack": "pc2019", "id": "past-blast", "name": "Past Blast!" },
+  { "number": 166, "pack": "pc2019", "id": "salivation-chamber", "name": "Salivation Chamber" },
+  { "number": 167, "pack": "pc2019", "id": "digestion-chamber", "name": "Digestion Chamber" },
+  { "number": 168, "pack": "pc2019", "id": "eradication-chamber", "name": "Eradication Chamber" },
+  { "number": 183, "pack": "pc2019", "id": "your-god-pharaoh-has-returned", "name": "Your God-Pharaoh Has Returned" },
+  { "number": 267, "pack": "moc", "id": "norn-s-seedcore", "name": "Norn's Seedcore" }
+]

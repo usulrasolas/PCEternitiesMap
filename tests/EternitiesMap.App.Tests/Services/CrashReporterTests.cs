@@ -30,7 +30,7 @@ public sealed class CrashReporterTests : IDisposable
     {
         var reporter = new CrashReporter(new CrashLog(_dir)) { Context = () => "Screen: board\nDeck: 12 cards" };
         var text = File.ReadAllText(reporter.Report(Thrown(), fatal: false)!);
-        Assert.Contains("Version: 2.", text);
+        Assert.Contains($"Version: {CrashLog.AppVersion}", text, StringComparison.Ordinal);
         Assert.Contains("Deck: 12 cards", text);
         Assert.Contains("inner cause", text);
         Assert.Contains("FormatException", text);
@@ -106,5 +106,38 @@ public sealed class CrashReporterTests : IDisposable
         Assert.Equal([true, true, false], handled);
         Assert.Equal(3, Directory.GetFiles(_dir, "crash-*.txt").Length); // every one is still logged
         Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt")); // the last one is recorded as fatal once
+    }
+
+    [Fact]
+    public void EnsureInstalled_SetsCurrentAndInstallsProcessHandlersExactlyOnce()
+    {
+        var previousCurrent = CrashReporter.Current;
+        var previousHook = CrashReporter.ProcessHandlerInstallHook;
+        var installs = 0;
+        try
+        {
+            CrashReporter.Current = null;
+            CrashReporter.ProcessHandlerInstallHook = _ => installs++;
+            var log = new CrashLog(_dir);
+
+            var first = CrashReporter.EnsureInstalled(log);
+            Assert.Same(first, CrashReporter.Current);
+            Assert.Same(log, first.Log);
+            Assert.True(first.ProcessHandlersInstalled);
+            Assert.Equal(1, installs);
+
+            var second = CrashReporter.EnsureInstalled(new CrashLog(_dir));
+            Assert.Same(first, second);
+            Assert.Same(first, CrashReporter.Current);
+            Assert.Equal(1, installs); // installing again is a no-op
+
+            first.InstallProcessHandlers();
+            Assert.Equal(1, installs);
+        }
+        finally
+        {
+            CrashReporter.Current = previousCurrent;
+            CrashReporter.ProcessHandlerInstallHook = previousHook;
+        }
     }
 }

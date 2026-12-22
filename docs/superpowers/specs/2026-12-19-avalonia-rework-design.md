@@ -130,7 +130,7 @@ The UI never mutates state. It calls actions on a `Game` object:
 
 `NewGame(packs, options, players?)`, `BeginWalk()`, `CancelWalk()`, `WalkTo(Coord)`, `RollChaos()`, `Choose(choiceId)`, `AdjustCounter(cardId, delta)`, `NextTurn()`, `ExtraTurn(player?)`, `SetActivePlayer(player)`, `RemovePlayer(player)`, `Undo()`.
 
-Each action returns a list of `GameEvent` records (e.g. `PlaneRevealed`, `PhenomenonDrawn`, `Hellride`, `CountersChanged`, `CountersReset`, `CardsCulled`, `ForcedPlaneswalk`, `Reminder(text, mustAcknowledge)`, `TurnAdvanced`). The UI turns events into toasts/dialogs and appends them to the log. Invalid actions (e.g. `WalkTo` a non-target) are rejected with a reason string, which the UI shows on disabled controls.
+Each action returns a list of `GameEvent` records (e.g. `PlaneRevealed`, `Planeswalked(To, Hellride)`, `PhenomenonEncountered`, `CountersChanged`, `CountersReset`, `CardsReturned`, `ForcedPlaneswalk`, `Reminder(Source, Text, MustAcknowledge)`, `TurnAdvanced(Player, Extra)`; the full list of implemented event types is in the engine notes below). The UI turns events into toasts/dialogs and appends them to the log. Invalid actions (e.g. `WalkTo` a non-target) are rejected with a reason string, which the UI shows on disabled controls.
 
 **Undo** (my call): before each action the engine pushes a snapshot of `GameState` (small: ≤ ~300 cards); `Undo()` pops it. Depth 20. The owner asked for undo of Next turn; making it general costs nothing extra and helps with misclicks. Undo of a Scryfall download or settings change is not undo's job.
 
@@ -140,14 +140,15 @@ A single `Pending` value says what the game waits for; the status line text and 
 
 | Pending | Status line | Glowing / enabled |
 |---|---|---|
-| `None` (idle) | "Your turn, *Alex* — Planeswalk, roll Chaos, or Next turn" | Walk, Chaos, Next turn, counters, tap any card to zoom |
-| `ChoosingWalkTarget` | "Planeswalk: tap a glowing plane (diagonals = hellride)" | the legal targets only; Cancel |
-| `AcknowledgePhenomenon` | "Phenomenon: *name* — resolve it, then tap Continue" | Continue |
-| `PickOne(cards, purpose)` | e.g. "Interplanar Tunnel: choose the plane to put on top" | the offered cards |
-| `RevealResolve(cards)` | e.g. "Pools of Becoming: resolve all 3 chaos abilities in any order, then tap Done" | Done |
-| `ScryTop(card)` | "Stairs to Infinity: keep on top or put on bottom?" | Top / Bottom buttons |
-| `MergedPlanes(a,b)` | "Spatial Merging: both planes are active" (lasts until walking away) | — |
-| `Reminder(text)` | the reminder text | OK (blocking dialog; only for `mustAcknowledge`, e.g. Mount Keralia damage) |
+| `None` (idle) | "<player>'s turn — Planeswalk, roll Chaos, or Next turn (tap a card to see it larger)"; tracker off: "Planeswalk or roll Chaos (tap a card to see it larger)" | Walk, Chaos, Next turn (tracker on), counters, tap any card to zoom |
+| `ChoosingWalkTarget` | "Planeswalk: tap a glowing plane (diagonals = hellride)"; with no hellride targets: "Planeswalk: tap a glowing plane" | the legal targets only; Cancel |
+| `AcknowledgePhenomenon` | "Phenomenon: *name* — resolve it, then tap Continue"; merge: "*name*: both planes will be active — tap Continue" | Continue |
+| `PickOne(cards, purpose)` | e.g. "Interplanar Tunnel: Choose the plane to put on top of the planar deck" | the offered cards |
+| `RevealResolve(cards)` | e.g. "Pools of Becoming: resolve all 3 chaos abilities in any order, then tap Done"; one card: "…: resolve the revealed card's chaos ability, then tap Done" | Done |
+| `ScryTop(card)` | "Stairs to Infinity: keep *card* on top or put it on the bottom?" | Top / Bottom buttons |
+
+Merged planes are not a `Pending`: `State.Active.Count == 2` (a merge being acknowledged is `AcknowledgePhenomenon` with `Revealed` set).
+A `Reminder` is a `GameEvent`, not a `Pending`: when `MustAcknowledge` is true (e.g. Mount Keralia damage) the UI shows a blocking dialog with OK; the status line keeps showing the current `Pending`/idle state.
 
 Every pending state that the player can back out of has a visible Cancel. 1.x's Yes/No `MsgBox` confirmations become explicit buttons with the outcome on them ("Put on bottom", "Keep on top").
 
@@ -220,7 +221,7 @@ The "Card Sets" tab is generated: one checkbox per pack, with its options indent
 
 ### 8.4 Behaviour menu (2.0)
 
-Each behaviour is a C# class in Core implementing a small interface (`OnChaos`, `OnUpkeep`, `OnEnterActive`, `OnLeaveActive`, `OnCounterChanged`, `OnDrawnAsPhenomenon`). Parameters come from JSON; values written `"setting:<name>"` read a global setting.
+Each behaviour is a C# class in Core implementing a small interface (`OnChaos`, `OnUpkeep`, `OnEnterActive`, `OnLeaveActive`, `OnCounterChanged`, `OnDrawnAsPhenomenon`). Parameters come from JSON; values written `"setting:<name>"` read a pack-scoped setting declared by the same pack (see §8.2), not a global setting.
 
 | Behaviour | Parameters | Replaces 1.x |
 |---|---|---|
@@ -298,7 +299,7 @@ Found while reading the code; the new engine's tests cover each.
                                        toasts stack in the bottom-right corner
 ```
 
-- **Scaling**: the diamond is a 7×7 grid with cell aspect = plane-card aspect `r = 88/63 ≈ 1.397` (landscape). Given board area `W × H` minus gaps, cell width `w = min(W/7, r·H/7)`, height `h = w/r`. All text sizes are proportional to `h`. Side panels collapse into a bottom bar when the window is narrower than it is tall.
+- **Scaling**: the diamond is a 7×7 grid with cell aspect = plane-card aspect `r = 88/63 ≈ 1.397` (landscape) and gap fraction `k = 0.04` (gap = k × cell width horizontally and k × cell height vertically, so 7w + 6kw across). Given the board area `W × H` inside the outer margin and panels/top bars, cell width `w = min(W, r·H) / (7 + 6k)` and height `h = w/r`; the grid is centred. UI sizes scale with `windowHeight / 1080`, while card text scales with the cell height (`h / 143`). Side panels collapse into a bottom bar when the window is narrower than it is tall.
 - **Cards**: counter badge on the card shows "7 scroll" (`counterName` or "counters"); tap a card to zoom it (full-screen overlay, counters editable there); a merged cell shows both cards side-by-side, split.
 - **Toasts**: 4–6 s, max 3 stacked, each also written to the Log panel (scrollable, newest first, cleared on New Game).
 - **Disabled controls** show their reason as a tooltip (and on tap on touch screens).
@@ -306,7 +307,7 @@ Found while reading the code; the new engine's tests cover each.
 
 ## 13. Player tracker
 
-- New Game dialog: optional list of player names (2–12), reorderable with Up/Down buttons, "Random first player". Skipping it disables tracker features and the board works like 1.x (manual counters).
+- Start menu **Players** tab (not a separate New Game dialog): optional list of player names (2–12), reorderable with Up/Down buttons, "Random first player". Leaving the list empty disables tracker features and the board works like 1.x (manual counters).
 - **Next turn**: advances to the next player, then fires `OnUpkeep` behaviours of the active plane(s) (merged planes: both), producing toasts.
 - **Extra turn**: the chosen player (default current) takes the next turn; then order resumes from them.
 - **Set active player**: tap a name → becomes active (no upkeep fired; it's a correction).
@@ -315,9 +316,9 @@ Found while reading the code; the new engine's tests cover each.
 
 ## 14. Platforms, build and release
 
-- 2.0 publishes self-contained builds for win-x64, osx-arm64, osx-x64, linux-x64 (zip/tar), each with `packs/`.
+- 2.0 publishes self-contained builds for win-x64, osx-arm64, osx-x64, linux-x64 as **zip archives only**, each with `packs/`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` and `OFL.txt`.
 - Mobile/browser later: Core and Packs stay free of direct file-system and threading assumptions — packs are read through an `IPackSource` interface (desktop implementation = folders), images through `IImageStore`. No other porting work now.
-- CI: a GitHub Actions workflow builds and runs all tests on push (Linux runner; publish jobs for the four targets).
+- CI: a GitHub Actions workflow runs `tools/contrast.py` and all tests on Linux, Windows and macOS for pushes and pull requests, and publishes each of the four targets on its native OS/architecture (`win-x64` on Windows, `osx-arm64` on macOS, `osx-x64` on `macos-26-intel`, `linux-x64` on Linux; macOS binaries are ad-hoc signed), verifies the publish layout, smoke-tests `--version`, uploads zipped artifacts and creates a checksummed GitHub release for `v*` tags.
 - The VB project, `EternitiesMap.sln` and `EternitiesMap/Resources/` are deleted only after the parity checklist (every 1.x setting and special card verified in 2.0) is ticked. Converter-produced packs reuse the same image bytes, so git stores no duplicate blobs.
 
 ## 15. Testing
@@ -326,7 +327,7 @@ Found while reading the code; the new engine's tests cover each.
   geometry (25 visible cells; walk targets; hellride legality; translation; finite-mode cull), Fisher–Yates with seeded RNG plus a chi-square smoke test, every behaviour, every bug in §11, turn tracker and undo.
 - **Packs**: valid/invalid pack fixtures, overrides, option filtering, image resolution order, Scryfall client against a fake HTTP handler (no network in tests).
 - **Converter**: all 278 ids accounted for.
-- **App**: Avalonia.Headless renders the board at 1280×720, 1920×1080, 3840×2160 and 2560×1080; asserts all 25 cells are inside the window and non-overlapping; one test per Pending state asserting the status line and enabled controls.
+- **App**: Avalonia.Headless layout tests cover 1280×720, 1920×1080, 3840×2160, 2560×1080, 3440×1440, 800×600, 1080×1920 and 768×1366 and assert all 25 cells are inside the window and non-overlapping; screenshot tests render the current views at 1280×720, 1920×1080, 3840×2160 and portrait 1080×1920; one test per Pending state asserts the status line and enabled controls.
 
 ## 16. Delivery order
 

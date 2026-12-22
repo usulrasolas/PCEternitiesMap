@@ -1,5 +1,6 @@
 using System.Globalization;
 using EternitiesMap.Core.Settings;
+using EternitiesMap.Packs.Loading;
 using EternitiesMap.Packs.Manifest;
 
 namespace EternitiesMap.Packs.Settings;
@@ -7,30 +8,42 @@ namespace EternitiesMap.Packs.Settings;
 /// <summary>Saved choices resolved against what the catalog's packs declare; unknown keys are ignored.</summary>
 public sealed class ResolvedPackSettings : IPackSettings
 {
-    private readonly PackCatalog _catalog;
     private readonly UserSettings _user;
+    private readonly Dictionary<string, PackCache> _packs;
 
     public ResolvedPackSettings(PackCatalog catalog, UserSettings user)
     {
-        _catalog = catalog;
         _user = user;
+        _packs = new Dictionary<string, PackCache>(StringComparer.Ordinal);
+        foreach (var entry in catalog.Packs)
+        {
+            var pack = entry.Pack;
+            var cache = new PackCache(pack.Manifest.DefaultEnabled);
+            foreach (var option in pack.Manifest.Options) cache.OptionsById[option.Id] = option;
+            foreach (var setting in pack.Manifest.Settings) cache.SettingsById[setting.Id] = setting;
+            _packs[pack.Manifest.Id] = cache;
+        }
     }
 
     /// <summary>Bool → "true"/"false"; int → invariant text clamped to the declared range. Saved value if valid, else the declared default.</summary>
     public string? Get(string packId, string settingId)
     {
-        var decl = _catalog.Find(packId)?.Manifest.Settings
-            .FirstOrDefault(s => s.Id == settingId && s.Type != PackSettingType.Unknown);
-        if (decl is null) return null;
-        var saved = _user.PackSettings.GetValueOrDefault(packId + "/" + settingId);
-        return (saved is null ? null : Normalise(decl, saved)) ?? Normalise(decl, decl.Default);
+        if (!_packs.TryGetValue(packId, out var cache)) return null;
+        if (cache.SettingValues.TryGetValue(settingId, out var cached)) return cached;
+        string? result = null;
+        if (cache.SettingsById.TryGetValue(settingId, out var decl) && decl.Type != PackSettingType.Unknown)
+        {
+            var saved = _user.PackSettings.GetValueOrDefault(packId + "/" + settingId);
+            result = (saved is null ? null : Normalise(decl, saved)) ?? Normalise(decl, decl.Default);
+        }
+        cache.SettingValues[settingId] = result;
+        return result;
     }
 
     public bool IsPackEnabled(string packId)
     {
-        var pack = _catalog.Find(packId);
-        if (pack is null) return false;
-        return _user.PackEnabled.TryGetValue(packId, out var on) ? on : pack.Manifest.DefaultEnabled;
+        if (!_packs.TryGetValue(packId, out var cache)) return false;
+        return _user.PackEnabled.TryGetValue(packId, out var on) ? on : cache.DefaultEnabled;
     }
 
     /// <summary>
@@ -39,18 +52,23 @@ public sealed class ResolvedPackSettings : IPackSettings
     /// </summary>
     public bool IsOptionOn(string packId, string optionId)
     {
-        var pack = _catalog.Find(packId);
-        if (pack is null || !IsPackEnabled(packId)) return false;
-        var options = pack.Manifest.Options;
-        var byId = options.ToDictionary(o => o.Id, StringComparer.Ordinal);
-        if (!byId.TryGetValue(optionId, out var option)) return false;
+        if (!_packs.TryGetValue(packId, out var cache) || !IsPackEnabled(packId)) return false;
+        if (cache.OptionOn.TryGetValue(optionId, out var cached)) return cached;
+        var result = ResolveOptionOn(packId, cache, optionId);
+        cache.OptionOn[optionId] = result;
+        return result;
+    }
+
+    private bool ResolveOptionOn(string packId, PackCache cache, string optionId)
+    {
+        if (!cache.OptionsById.TryGetValue(optionId, out var option)) return false;
         var visited = new HashSet<string>(StringComparer.Ordinal);
         while (true)
         {
             if (!visited.Add(option.Id)) return false; // defensive: a cycle can never be on
             var on = _user.Options.TryGetValue(packId + "/" + option.Id, out var saved) ? saved : option.Default;
             if (!on) return false;
-            if (option.Parent is null || !byId.TryGetValue(option.Parent, out var parent)) return true;
+            if (option.Parent is null || !cache.OptionsById.TryGetValue(option.Parent, out var parent)) return true;
             option = parent;
         }
     }
@@ -63,5 +81,14 @@ public sealed class ResolvedPackSettings : IPackSettings
         if (decl.Min is { } min && n < min) n = min;
         if (decl.Max is { } max && n > max) n = max;
         return n.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private sealed class PackCache(bool defaultEnabled)
+    {
+        public bool DefaultEnabled { get; } = defaultEnabled;
+        public Dictionary<string, PackOption> OptionsById { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, PackSettingDecl> SettingsById { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, bool> OptionOn { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, string?> SettingValues { get; } = new(StringComparer.Ordinal);
     }
 }

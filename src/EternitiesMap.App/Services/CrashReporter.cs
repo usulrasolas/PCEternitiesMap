@@ -11,8 +11,42 @@ namespace EternitiesMap.App.Services;
 /// </summary>
 public sealed class CrashReporter(CrashLog log)
 {
-    /// <summary>The reporter the desktop host created; null in tests and when hosted elsewhere.</summary>
-    public static CrashReporter? Current { get; set; }
+    private static readonly object BootstrapGate = new();
+    private static CrashReporter? _current;
+
+    /// <summary>The reporter the desktop host (or the app fallback) installed; null in tests and when hosted elsewhere.</summary>
+    public static CrashReporter? Current
+    {
+        get => _current;
+        set => _current = value;
+    }
+
+    /// <summary>
+    /// Test seam: replaces the real process-wide event subscriptions so install idempotence can be tested without
+    /// touching the process crash events. Null uses AppDomain/TaskScheduler.
+    /// </summary>
+    internal static Action<CrashReporter>? ProcessHandlerInstallHook { get; set; }
+
+    private int _handlersInstalled;
+
+    /// <summary>True once <see cref="InstallProcessHandlers"/> has installed the subscriptions on this instance.</summary>
+    internal bool ProcessHandlersInstalled => Volatile.Read(ref _handlersInstalled) != 0;
+
+    /// <summary>
+    /// Returns <see cref="Current"/> if present; otherwise creates a reporter for <paramref name="log"/> and makes it
+    /// Current. Always ensures the process-wide handlers are installed exactly once. The desktop host calls this
+    /// first, and the app calls it again as a fallback when started without the host.
+    /// </summary>
+    public static CrashReporter EnsureInstalled(CrashLog log)
+    {
+        lock (BootstrapGate)
+        {
+            var reporter = _current ?? new CrashReporter(log);
+            _current = reporter;
+            reporter.InstallProcessHandlers();
+            return reporter;
+        }
+    }
 
     public CrashLog Log { get; } = log;
 
@@ -45,6 +79,12 @@ public sealed class CrashReporter(CrashLog log)
     /// <summary>Exceptions no thread caught (the process ends) and task exceptions nobody observed (logged only).</summary>
     public void InstallProcessHandlers()
     {
+        if (Interlocked.Exchange(ref _handlersInstalled, 1) != 0) return;
+        if (ProcessHandlerInstallHook is { } hook)
+        {
+            hook(this);
+            return;
+        }
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             OnProcessCrash(e.ExceptionObject as Exception ?? new InvalidOperationException(e.ExceptionObject?.ToString()));
         TaskScheduler.UnobservedTaskException += (_, e) =>

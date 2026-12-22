@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EternitiesMap.Core;
 using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Cards;
@@ -222,6 +223,76 @@ public class PackLoaderTests
         Assert.Empty(p.Warnings);
     }
 
+    [Theory]
+    [InlineData("thresholdPlaneswalk", "\"count\": \"setting:s\"", "bool")]
+    [InlineData("thresholdPlaneswalk", "\"resetAfter\": \"setting:s\"", "int")]
+    [InlineData("onLeaveReset", "\"enabled\": \"setting:s\"", "int")]
+    [InlineData("onLeaveReminder", "\"message\": \"m\", \"onlyIfCounters\": \"setting:s\"", "int")]
+    [InlineData("onLeaveReminder", "\"message\": \"m\", \"resetAfter\": \"setting:s\"", "int")]
+    public void Behaviour_SettingReference_TypeMismatch_Skipped(string behaviourType, string parameters, string wrongSettingType)
+    {
+        var settingJson = wrongSettingType == "bool"
+            ? "{ \"id\": \"s\", \"label\": \"S\", \"type\": \"bool\", \"default\": true }"
+            : "{ \"id\": \"s\", \"label\": \"S\", \"type\": \"int\", \"default\": 1 }";
+        var p = LoadOne(Pack(Card("x", ", \"behaviours\": [ { \"type\": \"" + behaviourType + "\", " + parameters + " } ]"),
+            ", \"settings\": [ " + settingJson + " ]"), "a.jpg");
+        Assert.Empty(p.Cards);
+        var warning = Assert.Single(p.Warnings);
+        Assert.Contains("must reference a setting of type", warning);
+        Assert.Contains("\"s\"", warning);
+    }
+
+    [Fact]
+    public void Behaviour_MessageStartingWithSettingPrefix_IsFreeText()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"behaviours\": [ { \"type\": \"chaosReminder\", \"message\": \"setting: the sun rises\" } ]")), "a.jpg");
+        var card = Assert.Single(p.Cards);
+        Assert.Equal("setting: the sun rises", Assert.Single(card.Behaviours).Params["message"]);
+        Assert.Empty(p.Warnings);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Card_BlankCounterName_NormalizedToNull(string counterName)
+    {
+        var json = Pack(Card("x", ", \"counterName\": " + JsonSerializer.Serialize(counterName)));
+        var p = LoadOne(json, "a.jpg");
+        var card = Assert.Single(p.Cards);
+        Assert.Null(card.CounterName);
+        Assert.Empty(p.Warnings);
+    }
+
+    [Fact]
+    public void OptionAndSetting_BlankLabels_Warn()
+    {
+        var p = LoadOne(Pack(Card("x"),
+            ", \"options\": [ { \"id\": \"o\", \"label\": \"  \", \"default\": false } ], "
+            + "\"settings\": [ { \"id\": \"s\", \"label\": \"\", \"type\": \"bool\", \"default\": true } ]"), "a.jpg");
+        Assert.Contains("p: option \"o\": missing label", p.Warnings);
+        Assert.Contains("p: setting \"s\": missing label", p.Warnings);
+    }
+
+    [Fact]
+    public void BehaviourAndSetting_IntegralJsonNumbers_Accepted()
+    {
+        var p = LoadOne(Pack(Card("x", ", \"behaviours\": [ { \"type\": \"counterOnUpkeep\", \"amount\": 1.0 } ]"),
+            ", \"settings\": [ { \"id\": \"s\", \"label\": \"S\", \"type\": \"int\", \"default\": 2.0, \"min\": 1.0, \"max\": 3.0 } ]"), "a.jpg");
+        Assert.Single(p.Cards);
+        var setting = Assert.Single(p.Manifest.Settings);
+        Assert.Equal("2", setting.Default);
+        Assert.Equal(1, setting.Min);
+        Assert.Equal(3, setting.Max);
+        Assert.Empty(p.Warnings);
+    }
+
+    [Fact]
+    public void Behaviour_FractionalJsonNumber_Rejected()
+    {
+        AssertSkipped(Card("x", ", \"behaviours\": [ { \"type\": \"counterOnUpkeep\", \"amount\": 1.5 } ]"),
+            "p/x: Behaviour \"counterOnUpkeep\": \"amount\" must be a whole number");
+    }
+
     [Fact]
     public void Card_UnknownStatus_Skipped() =>
         AssertSkipped(Card("x", ", \"status\": \"broken\""), "p/x: unknown status \"broken\"");
@@ -237,6 +308,7 @@ public class PackLoaderTests
     [Theory]
     [InlineData("\"type\": \"float\", \"default\": 1", "setting \"s\": type must be \"bool\" or \"int\"")]
     [InlineData("\"type\": \"int\", \"default\": \"abc\", \"min\": 1, \"max\": 5", "setting \"s\": default must be a whole number")]
+    [InlineData("\"type\": \"int\", \"default\": 1.5, \"min\": 1, \"max\": 5", "setting \"s\": default must be a whole number")]
     [InlineData("\"type\": \"int\", \"default\": 9, \"min\": 1, \"max\": 5", "setting \"s\": default must be between 1 and 5")]
     [InlineData("\"type\": \"int\", \"default\": 3, \"min\": 5, \"max\": 1", "setting \"s\": min must not be greater than max")]
     [InlineData("\"type\": \"bool\", \"default\": \"maybe\"", "setting \"s\": default must be true or false")]
@@ -420,6 +492,29 @@ public class PackLoaderTests
     }
 
     [Fact]
+    public void Option_DeepAcyclicParentChain_IsCapped()
+    {
+        var chain = string.Join(",", Enumerable.Range(0, 40).Select(i =>
+            "{ \"id\": \"o" + i + "\", \"label\": \"O" + i + "\""
+            + (i == 0 ? "" : ", \"parent\": \"o" + (i - 1) + "\"") + " }"));
+        var p = LoadOne(Pack(Card("x"), ", \"options\": [" + chain + "]"), "a.jpg");
+        var warning = Assert.Single(p.Warnings);
+        Assert.Contains("p: option \"o33\": parent hierarchy is too deep (maximum 32)", warning);
+        var byId = p.Manifest.Options.ToDictionary(o => o.Id);
+        Assert.Null(byId["o33"].Parent);
+        Assert.Equal("o31", byId["o32"].Parent);
+        Assert.Equal("o33", byId["o34"].Parent);
+        int Depth(PackOption option)
+        {
+            var depth = 0;
+            while (option.Parent is not null) { depth++; option = byId[option.Parent]; }
+            return depth;
+        }
+        Assert.All(p.Manifest.Options, o => Assert.True(Depth(o) <= PackLoader.MaxOptionDepth));
+        Assert.Equal(PackLoader.MaxOptionDepth, Depth(byId["o32"]));
+    }
+
+    [Fact]
     public void Setting_DuplicateId_SecondDropped()
     {
         var p = LoadOne(Pack(Card("x"), ", \"settings\": [ { \"id\": \"s\", \"label\": \"A\", \"type\": \"bool\", \"default\": true }, { \"id\": \"s\", \"label\": \"B\", \"type\": \"bool\", \"default\": false } ]"), "a.jpg");
@@ -574,6 +669,52 @@ public class PackLoaderTests
         var p = LoadOne(Pack("\"oops\", { \"name\": \"N\", \"kind\": \"plane\", \"image\": \"a.jpg\" }"), "a.jpg");
         Assert.Empty(p.Cards);
         Assert.Equal(["p/(card #0): expected an object", "p/(card #1): missing id"], p.Warnings);
+    }
+
+    [Fact]
+    public void Card_TooManyBehaviours_SkippedWithWarning()
+    {
+        var behaviours = string.Join(",", Enumerable.Repeat("{ \"type\": \"persistUntilPlaneswalk\" }",
+            ManifestReader.MaxBehavioursPerCard + 1));
+        var p = LoadOne(Pack(Card("x", ", \"behaviours\": [ " + behaviours + " ]")), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal("p/x: too many behaviours (maximum 64)", Assert.Single(p.Warnings));
+    }
+
+    [Fact]
+    public void Load_Warnings_AreCapped()
+    {
+        var cards = string.Join(",", Enumerable.Range(0, ManifestReader.MaxWarnings + 10)
+            .Select(i => Card("bad" + i, kind: "scheme")));
+        var p = LoadOne(Pack(cards), "a.jpg");
+        Assert.Empty(p.Cards);
+        Assert.Equal(ManifestReader.MaxWarnings, p.Warnings.Count);
+    }
+
+    [Fact]
+    public void Load_MissingImages_ListFilesIsCalledOncePerPack()
+    {
+        var json = Pack(Card("a", image: "\"image\": \"missing-a.jpg\"") + ","
+            + Card("b", image: "\"image\": \"missing-b.jpg\"") + ","
+            + Card("c", image: "\"image\": \"missing-c.jpg\""));
+        var src = new CountingSource(json, "other.jpg");
+        var (packs, failures) = PackLoader.LoadAll(src, Registry);
+        Assert.Empty(failures);
+        var p = Assert.Single(packs);
+        Assert.Equal(3, p.Warnings.Count);
+        Assert.Equal(1, src.ListFilesCalls);
+    }
+
+    private sealed class CountingSource(string json, params string[] files) : IPackSource
+    {
+        private readonly HashSet<string> _files = files.ToHashSet(StringComparer.Ordinal);
+        public int ListFilesCalls { get; private set; }
+        public string Name => "user";
+        public IEnumerable<string> PackFolders() => ["f"];
+        public string? ReadText(string folder, string relativePath) => relativePath == "pack.json" ? json : null;
+        public bool FileExists(string folder, string relativePath) => _files.Contains(relativePath);
+        public IEnumerable<string> ListFiles(string folder) { ListFilesCalls++; return _files; }
+        public string? FullPath(string folder, string relativePath) => null;
     }
 
     [Fact]

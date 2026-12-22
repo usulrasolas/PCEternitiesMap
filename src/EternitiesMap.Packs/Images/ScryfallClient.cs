@@ -25,12 +25,25 @@ public sealed class ScryfallClient
     /// Redirects are treated as errors, and a response whose final URI is not the expected host is refused either way.</param>
     public ScryfallClient(HttpMessageHandler handler, RequestGate gate, TimeProvider? time = null)
     {
-        if (handler is SocketsHttpHandler { AllowAutoRedirect: true }
-            or HttpClientHandler { AllowAutoRedirect: true })
+        ArgumentNullException.ThrowIfNull(handler);
+        if (HasRedirectEnabledHandler(handler))
             throw new ArgumentException("ScryfallClient needs a handler with redirects disabled.", nameof(handler));
         _time = time ?? TimeProvider.System;
         _http = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
         _gate = gate;
+    }
+
+    /// <summary>Walks any <see cref="DelegatingHandler"/> chain so a redirect-following inner handler cannot hide.</summary>
+    private static bool HasRedirectEnabledHandler(HttpMessageHandler? handler)
+    {
+        for (var depth = 0; handler is not null && depth < 64; depth++)
+        {
+            if (handler is SocketsHttpHandler { AllowAutoRedirect: true }
+                or HttpClientHandler { AllowAutoRedirect: true })
+                return true;
+            handler = (handler as DelegatingHandler)?.InnerHandler;
+        }
+        return false;
     }
 
     /// <summary>Never throws except <see cref="OperationCanceledException"/> when <paramref name="ct"/> is cancelled.</summary>
@@ -53,7 +66,7 @@ public sealed class ScryfallClient
 
             var img = await GetAsync(uri, ImageHost, "image/*", MaxImageBytes, ct);
             if (img.Error is not null) return Fail(img.Error);
-            return ImageBytes.ExtensionFor(img.Bytes!) is not null ? new FetchResult(img.Bytes, null) : Fail("not an image");
+            return ImageBytes.TryValidate(img.Bytes!, out _) ? new FetchResult(img.Bytes, null) : Fail("not an image");
         }
         // Caller cancellation propagates; our own 20 s timeout cancels a linked token and is reported as unreachable below.
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -86,10 +99,17 @@ public sealed class ScryfallClient
                 return (null, "Scryfall asked us to slow down");
             }
             if (code is >= 300 and < 400) return (null, isImage ? "unexpected image host" : $"Scryfall returned {code}");
-            var final = resp.RequestMessage?.RequestUri ?? uri;
-            if (final.Scheme != Uri.UriSchemeHttps || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase)
-                || !final.IsDefaultPort || final.UserInfo.Length > 0)
+            var final = resp.RequestMessage?.RequestUri;
+            // Never trust the requested URI when the response does not prove which request/URI it came from.
+            if (final is null
+                || !final.Equals(uri)
+                || final.Scheme != Uri.UriSchemeHttps
+                || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase)
+                || !final.IsDefaultPort
+                || final.UserInfo.Length > 0)
                 return (null, "unexpected image host");
+            // Server errors back off the gate too (Retry-After when present, clamped to 1–30 s).
+            if (code is >= 500 and < 600) _gate.Pause(RetryDelay(resp.Headers.RetryAfter));
             if (!resp.IsSuccessStatusCode) return (null, $"Scryfall returned {code}");
 
             var tooLarge = isImage ? "image too large" : "Scryfall couldn't be reached";

@@ -11,6 +11,7 @@ public static partial class PackLoader
 {
     private const string SettingPrefix = "setting:";
     private const string IdRule = "id must start with a letter and use only letters, digits, '-' or '_'";
+    public const int MaxOptionDepth = 32;
 
     [GeneratedRegex(@"\A[a-z0-9][a-z0-9-]*\z")]
     private static partial Regex IdPattern();
@@ -70,54 +71,68 @@ public static partial class PackLoader
         var warnings = new List<string>();
 
         var options = new List<PackOption>();
+        var optionIds = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < m.Options.Count; i++)
         {
             var o = m.Options[i];
-            if (o.Id.Length == 0) warnings.Add($"{m.Id}: option #{i}: missing id");
-            else if (!NamedIdPattern().IsMatch(o.Id)) warnings.Add($"{m.Id}: option #{i}: {IdRule}");
-            else if (options.Any(x => x.Id == o.Id)) warnings.Add($"{m.Id}: option \"{o.Id}\": duplicate id");
+            if (o.Id.Length == 0) { Warn(warnings, $"{m.Id}: option #{i}: missing id"); continue; }
+            if (!NamedIdPattern().IsMatch(o.Id)) { Warn(warnings, $"{m.Id}: option #{i}: {IdRule}"); continue; }
+            if (!optionIds.Add(o.Id)) { Warn(warnings, $"{m.Id}: option \"{o.Id}\": duplicate id"); continue; }
+            if (string.IsNullOrWhiteSpace(o.Label)) Warn(warnings, $"{m.Id}: option \"{o.Id}\": missing label");
+            var standard = StandardPackOptions.All.FirstOrDefault(s => s.Id == o.Id);
+            if (standard is null || o == standard) options.Add(o);
             else
             {
-                var standard = StandardPackOptions.All.FirstOrDefault(s => s.Id == o.Id);
-                if (standard is null || o == standard) options.Add(o);
-                else
-                {
-                    warnings.Add($"{m.Id}: option \"{o.Id}\" is reserved; using the standard kind toggle");
-                    options.Add(standard);
-                }
+                Warn(warnings, $"{m.Id}: option \"{o.Id}\" is reserved; using the standard kind toggle");
+                options.Add(standard);
             }
         }
         // Every pack offers the standard kind toggles; conflicting declarations were replaced above.
         foreach (var standard in StandardPackOptions.All)
-            if (!options.Any(x => x.Id == standard.Id)) options.Add(standard);
+            if (!optionIds.Contains(standard.Id))
+            {
+                options.Add(standard);
+                optionIds.Add(standard.Id);
+            }
 
         options = ValidateOptionParents(m.Id, options, warnings);
 
         var settings = new List<PackSettingDecl>();
+        var settingsById = new Dictionary<string, PackSettingDecl>(StringComparer.Ordinal);
         for (var i = 0; i < m.Settings.Count; i++)
         {
             var s = m.Settings[i];
-            if (s.Id.Length == 0) { warnings.Add($"{m.Id}: setting #{i}: missing id"); continue; }
-            if (!NamedIdPattern().IsMatch(s.Id)) { warnings.Add($"{m.Id}: setting #{i}: {IdRule}"); continue; }
-            if (settings.Any(x => x.Id == s.Id)) { warnings.Add($"{m.Id}: setting \"{s.Id}\": duplicate id"); continue; }
+            if (s.Id.Length == 0) { Warn(warnings, $"{m.Id}: setting #{i}: missing id"); continue; }
+            if (!NamedIdPattern().IsMatch(s.Id)) { Warn(warnings, $"{m.Id}: setting #{i}: {IdRule}"); continue; }
+            if (settingsById.ContainsKey(s.Id)) { Warn(warnings, $"{m.Id}: setting \"{s.Id}\": duplicate id"); continue; }
+            if (string.IsNullOrWhiteSpace(s.Label)) Warn(warnings, $"{m.Id}: setting \"{s.Id}\": missing label");
             var problem = SettingProblem(s);
-            if (problem is not null) warnings.Add($"{m.Id}: setting \"{s.Id}\": {problem}");
-            else settings.Add(s);
+            if (problem is not null) Warn(warnings, $"{m.Id}: setting \"{s.Id}\": {problem}");
+            else
+            {
+                settings.Add(s);
+                settingsById[s.Id] = s;
+            }
         }
 
         var cleaned = m with { Options = options, Settings = settings };
-        var optionIds = options.Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
-        var settingIds = settings.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var cardIdsByIndex = new Dictionary<int, string>();
+        foreach (var entry in m.Cards) cardIdsByIndex[entry.Index] = entry.Id;
 
         var cards = new List<CardDef>();
         var required = new Dictionary<string, string>(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var cardWarnings = new List<string>();
         var skippedFieldByIndex = new Dictionary<int, string>();
+        HashSet<string>? filesByCaseInsensitivePath = null;
+        IReadOnlySet<string> ListImageFiles() =>
+            filesByCaseInsensitivePath ??= source.ListFiles(folder).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in m.Cards)
         {
-            var (card, reason, silent, field, note) = BuildCard(source, folder, m.Id, entry, optionIds, settingIds, seen, registry);
-            if (note is not null && !silent) cardWarnings.Add($"{CardLabel(m, entry.Index)}: {note}");
+            var label = CardLabel(m.Id, cardIdsByIndex, entry.Index);
+            var (card, reason, silent, field, note) = BuildCard(source, folder, m.Id, entry, optionIds, settingsById,
+                seen, registry, ListImageFiles);
+            if (note is not null && !silent) Warn(cardWarnings, $"{label}: {note}");
             if (card is not null)
             {
                 seen.Add(entry.Id);
@@ -126,18 +141,24 @@ public static partial class PackLoader
             }
             else if (!silent)
             {
-                cardWarnings.Add($"{CardLabel(m, entry.Index)}: {reason}");
+                Warn(cardWarnings, $"{label}: {reason}");
                 if (field is not null) skippedFieldByIndex[entry.Index] = field;
             }
         }
 
-        var all = ReaderWarnings(m, read.Warnings, skippedFieldByIndex).Concat(warnings).Concat(cardWarnings).ToList();
+        var all = new List<string>();
+        foreach (var warning in ReaderWarnings(m.Id, read.Warnings, skippedFieldByIndex, cardIdsByIndex)
+                     .Concat(warnings).Concat(cardWarnings))
+        {
+            if (all.Count >= ManifestReader.MaxWarnings) break;
+            all.Add(warning);
+        }
         return new LoadedPack(cleaned, source.Name, folder, cards, all, required);
     }
 
     /// <summary>
-    /// Checks each option's optional parent: unknown parents, self-parenting and cycles produce a readable warning
-    /// and are cleared (the option stays usable as a top-level option). Never throws.
+    /// Checks each option's optional parent: unknown parents, self-parenting, cycles and over-deep chains produce a
+    /// readable warning and are cleared (the option stays usable as a top-level option). Never throws.
     /// </summary>
     private static List<PackOption> ValidateOptionParents(string packId, List<PackOption> options, List<string> warnings)
     {
@@ -148,12 +169,12 @@ public static partial class PackLoader
             if (o.Parent is null) continue;
             if (o.Parent == o.Id)
             {
-                warnings.Add($"{packId}: option \"{o.Id}\": parent cannot be itself");
+                Warn(warnings, $"{packId}: option \"{o.Id}\": parent cannot be itself");
                 parent[o.Id] = null;
             }
             else if (!ids.Contains(o.Parent))
             {
-                warnings.Add($"{packId}: option \"{o.Id}\": unknown parent \"{o.Parent}\"");
+                Warn(warnings, $"{packId}: option \"{o.Id}\": unknown parent \"{o.Parent}\"");
                 parent[o.Id] = null;
             }
         }
@@ -171,7 +192,7 @@ public static partial class PackLoader
                 {
                     var cycle = path.Skip(start).ToList();
                     var chain = string.Join(" -> ", cycle.Append(current));
-                    warnings.Add($"{packId}: option \"{cycle[0]}\": parent hierarchy forms a cycle ({chain})");
+                    Warn(warnings, $"{packId}: option \"{cycle[0]}\": parent hierarchy forms a cycle ({chain})");
                     foreach (var id in cycle) parent[id] = null;
                     break;
                 }
@@ -182,33 +203,51 @@ public static partial class PackLoader
             foreach (var id in path) done.Add(id);
         }
 
+        foreach (var o in options)
+        {
+            var depth = 0;
+            var current = parent[o.Id];
+            var seenChain = new HashSet<string>(StringComparer.Ordinal) { o.Id };
+            while (current is not null && depth <= MaxOptionDepth)
+            {
+                depth++;
+                if (!seenChain.Add(current)) { current = null; break; }
+                current = parent.TryGetValue(current, out var next) ? next : null;
+            }
+            if (depth > MaxOptionDepth)
+            {
+                parent[o.Id] = null;
+                Warn(warnings, $"{packId}: option \"{o.Id}\": parent hierarchy is too deep (maximum {MaxOptionDepth})");
+            }
+        }
+
         return options.Select(o => parent[o.Id] == o.Parent ? o : o with { Parent = parent[o.Id] }).ToList();
     }
 
-    private static string CardLabel(PackManifest m, int index) =>
-        m.Cards.FirstOrDefault(c => c.Index == index) is { Id.Length: > 0 } entry
-            ? $"{m.Id}/{entry.Id}" : $"{m.Id}/(card #{index})";
+    private static string CardLabel(string packId, IReadOnlyDictionary<int, string> cardIdsByIndex, int index) =>
+        cardIdsByIndex.TryGetValue(index, out var id) && id.Length > 0
+            ? $"{packId}/{id}" : $"{packId}/(card #{index})";
 
     /// <summary>
     /// Pack-prefixes the reader's warnings; card warnings are relabelled with the card id. A warning about the
     /// field a skipped card was rejected for is dropped, since the loader's skip message already reports it.
     /// </summary>
-    private static IEnumerable<string> ReaderWarnings(PackManifest m, IReadOnlyList<string> readerWarnings,
-        Dictionary<int, string> skippedFieldByIndex)
+    private static IEnumerable<string> ReaderWarnings(string packId, IReadOnlyList<string> readerWarnings,
+        Dictionary<int, string> skippedFieldByIndex, IReadOnlyDictionary<int, string> cardIdsByIndex)
     {
         foreach (var w in readerWarnings)
         {
             var match = CardWarning().Match(w);
             if (!match.Success)
             {
-                yield return $"{m.Id}: {w}";
+                yield return $"{packId}: {w}";
                 continue;
             }
             var index = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
             var field = match.Groups[2].Success ? match.Groups[2].Value : null;
             if (field is not null && skippedFieldByIndex.TryGetValue(index, out var skipped) && IsSameField(field, skipped))
                 continue;
-            var label = CardLabel(m, index);
+            var label = CardLabel(packId, cardIdsByIndex, index);
             yield return field is null ? $"{label}: {match.Groups[3].Value}" : $"{label}: {field}: {match.Groups[3].Value}";
         }
     }
@@ -235,11 +274,29 @@ public static partial class PackLoader
         return null;
     }
 
+    /// <summary>Which behaviour parameters resolve <c>setting:</c> references and the setting type they require.</summary>
+    private static PackSettingType? SettingRefType(string behaviourType, string paramName) => (behaviourType, paramName) switch
+    {
+        ("thresholdPlaneswalk", "count") => PackSettingType.Int,
+        ("thresholdPlaneswalk", "resetAfter") => PackSettingType.Bool,
+        ("onLeaveReset", "enabled") => PackSettingType.Bool,
+        ("onLeaveReminder", "onlyIfCounters") => PackSettingType.Bool,
+        ("onLeaveReminder", "resetAfter") => PackSettingType.Bool,
+        _ => null,
+    };
+
+    private static string TypeName(PackSettingType type) => type switch
+    {
+        PackSettingType.Bool => "bool",
+        PackSettingType.Int => "int",
+        _ => "unknown",
+    };
+
     /// <returns><c>Field</c> names the card field a skip is about (null when the reason is not about one field);
     /// <c>Note</c> is a warning about a loaded (or skipped) card that is not the skip reason.</returns>
     private static (CardDef? Card, string Reason, bool Silent, string? Field, string? Note) BuildCard(IPackSource source, string folder,
-        string packId, CardEntry e, HashSet<string> optionIds, HashSet<string> settingIds, HashSet<string> seen,
-        BehaviourRegistry registry)
+        string packId, CardEntry e, HashSet<string> optionIds, IReadOnlyDictionary<string, PackSettingDecl> settingsById,
+        HashSet<string> seen, BehaviourRegistry registry, Func<IReadOnlySet<string>> listImageFiles)
     {
         string? note = null;
         (CardDef?, string, bool, string?, string?) Skip(string reason, string? field = null) => (null, reason, false, field, note);
@@ -271,6 +328,8 @@ public static partial class PackLoader
             }
         }
 
+        var counterName = string.IsNullOrWhiteSpace(e.CounterName) ? null : e.CounterName;
+
         var hasImage = !string.IsNullOrEmpty(e.Image);
         if (!hasImage && scryfallId is null) return Skip("needs an image or a scryfallId");
         if (hasImage)
@@ -278,8 +337,7 @@ public static partial class PackLoader
             if (!StaysInsidePack(e.Image!)) return Skip("image path must stay inside the pack folder");
             if (!source.FileExists(folder, e.Image!))
             {
-                var hint = source.ListFiles(folder).Any(f => string.Equals(f, e.Image, StringComparison.OrdinalIgnoreCase))
-                    ? " (check upper/lower case)" : "";
+                var hint = listImageFiles().Contains(e.Image!) ? " (check upper/lower case)" : "";
                 return Skip($"image \"{e.Image}\" not found{hint}");
             }
         }
@@ -287,25 +345,37 @@ public static partial class PackLoader
         if (e.RequiresOptionMalformed || e.RequiresOption is not null && !optionIds.Contains(e.RequiresOption))
             return Skip($"requires unknown option \"{e.RequiresOption ?? ""}\"", "requiresOption");
         if (e.BehavioursMalformed) return Skip("behaviours must be a list of objects", "behaviours");
+        if (e.BehavioursTooMany)
+            return Skip($"too many behaviours (maximum {ManifestReader.MaxBehavioursPerCard})", "behaviours");
 
         var behaviours = new List<BehaviourDef>();
         foreach (var b in e.Behaviours)
         {
-            foreach (var v in b.Params.Values)
+            foreach (var (paramName, v) in b.Params)
             {
-                if (v.StartsWith(SettingPrefix, StringComparison.Ordinal) && !settingIds.Contains(v[SettingPrefix.Length..]))
-                    return Skip($"behaviour \"{b.Type}\" refers to unknown setting \"{v[SettingPrefix.Length..]}\"");
+                if (SettingRefType(b.Type, paramName) is not { } expected) continue;
+                if (!v.StartsWith(SettingPrefix, StringComparison.Ordinal)) continue;
+                var settingId = v[SettingPrefix.Length..];
+                if (!settingsById.TryGetValue(settingId, out var decl))
+                    return Skip($"behaviour \"{b.Type}\" refers to unknown setting \"{settingId}\"");
+                if (decl.Type != expected)
+                    return Skip($"behaviour \"{b.Type}\": \"{paramName}\" must reference a setting of type {TypeName(expected)}, but \"{settingId}\" is {TypeName(decl.Type)}");
             }
             var def = new BehaviourDef(b.Type, b.Params);
             if (!registry.TryCreate(def, out _, out var error)) return Skip(error ?? $"Behaviour \"{b.Type}\" is invalid");
             behaviours.Add(def);
         }
 
-        return (new CardDef($"{packId}:{e.Id}", e.Name, kind, e.CounterName, behaviours,
+        return (new CardDef($"{packId}:{e.Id}", e.Name, kind, counterName, behaviours,
             hasImage ? e.Image : null, scryfallId), "", false, null, note);
     }
 
     private static bool StaysInsidePack(string path) =>
         !path.Contains('\\') && !Path.IsPathRooted(path) && !(path.Length >= 2 && path[1] == ':')
         && !path.Any(char.IsControl) && !path.Split('/').Contains("..");
+
+    private static void Warn(List<string> warnings, string message)
+    {
+        if (warnings.Count < ManifestReader.MaxWarnings) warnings.Add(message);
+    }
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -5,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using EternitiesMap.App.Controls;
 using EternitiesMap.App.Layout;
 using EternitiesMap.App.ViewModels;
@@ -20,6 +22,9 @@ public partial class BoardView : UserControl
 {
     private const double ReferenceHeight = 1080;
     private readonly List<CardView> _cells = [];
+    private readonly HashSet<Key> _keysDown = [];
+    private readonly HashSet<Key> _consumeKeyUp = [];
+    private BoardViewModel? _vm;
     private TopLevel? _topLevel;
     private WindowState _windowStateBeforeFullScreen = WindowState.Normal;
 
@@ -28,11 +33,6 @@ public partial class BoardView : UserControl
         InitializeComponent();
         Focusable = true;
         Diamond.LayoutChanged += ApplyScale;
-        // The OK button takes the focus whenever the message dialog appears (remote/keyboard use).
-        ModalLayer.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == IsVisibleProperty && ModalLayer.IsVisible) FocusModal();
-        };
         AddHandler(PointerPressedEvent, ExplainDisabled, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
@@ -70,10 +70,16 @@ public partial class BoardView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        if (_vm is not null) _vm.PropertyChanged -= OnBoardVmPropertyChanged;
+        _vm = null;
+        _keysDown.Clear();
+        _consumeKeyUp.Clear();
         BoardViewport.ResetView(); // a new game/board starts fit to the window
         foreach (var cell in _cells) BoardViewport.Surface.Children.Remove(cell);
         _cells.Clear();
         if (Vm is not { } vm) return;
+        _vm = vm;
+        _vm.PropertyChanged += OnBoardVmPropertyChanged;
         foreach (var cellVm in vm.Cells)
         {
             var card = new CardView { DataContext = cellVm, Command = vm.CellCommand };
@@ -82,6 +88,40 @@ public partial class BoardView : UserControl
             _cells.Add(card);
         }
         BoardViewport.Surface.Children.AddRange(_cells); // under the panels, log drawer and overlays (later siblings of the Diamond)
+        if (vm.Modal is not null) FocusModal();
+    }
+
+    /// <summary>Keeps the modal OK button focused when a queued modal replaces the current one, and restores focus afterwards.</summary>
+    private void OnBoardVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(BoardViewModel.Modal) || Vm is not { } vm) return;
+        if (vm.Modal is not null) FocusModal();
+        else RestoreFocusAfterModal();
+    }
+
+    private void RestoreFocusAfterModal() => Dispatcher.UIThread.Post(() =>
+    {
+        if (Vm is not { } vm || vm.Modal is not null) return;
+        RestoreFocus();
+    });
+
+    /// <summary>
+    /// Focus the current overlay's safe/default button when one is open, else the board itself (so Space = Planeswalk).
+    /// Posted callers use this after a covering layer has become disabled/enabled or invisible.
+    /// </summary>
+    internal void RestoreFocus()
+    {
+        if (Vm is not { } vm) return;
+        if (vm.Overlay is not null)
+        {
+            var overlay = this.GetVisualDescendants().OfType<OverlayView>().FirstOrDefault();
+            if (overlay is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
+            {
+                overlay.FocusDefault();
+                return;
+            }
+        }
+        Focus();
     }
 
     private void ApplyScale(ScreenLayout layout, Size size)
@@ -112,7 +152,9 @@ public partial class BoardView : UserControl
         if (!layout.SidePanelsAtBottom) return Math.Max(0, layout.RightPanel.Width - chrome);
         var leftShown = Diamond.Children.Any(c => DiamondPanel.GetRegion(c) == DiamondRegion.LeftPanel && c.IsVisible);
         var rightWidth = layout.BottomBar.Width * (leftShown ? 1 - DiamondPanel.PortraitLeftShare : 1);
-        return Math.Max(3 * 48 * ui, (rightWidth - 3 * chrome) / 3);
+        // Never narrower than one touch target, never wider than a third of the share: three items per row, so the
+        // portrait bottom bar stays short enough for all buttons and counters without vertical overflow.
+        return Math.Max(48 * ui, (rightWidth - 3 * chrome) / 3);
     }
 
     protected override void OnLoaded(RoutedEventArgs e)
@@ -129,13 +171,33 @@ public partial class BoardView : UserControl
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
         _topLevel?.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        _topLevel?.AddHandler(KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
+        if (_topLevel is Window window) window.Deactivated += OnTopLevelDeactivated;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _topLevel?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _topLevel?.RemoveHandler(KeyUpEvent, OnKeyUp);
+        if (_topLevel is Window window) window.Deactivated -= OnTopLevelDeactivated;
         _topLevel = null;
+        _keysDown.Clear();
+        _consumeKeyUp.Clear();
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnTopLevelDeactivated(object? sender, EventArgs e)
+    {
+        // Key-ups are lost while another window has focus: don't treat the next press as a held repeat.
+        _keysDown.Clear();
+        _consumeKeyUp.Clear();
+    }
+
+    private void OnKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Space or Key.Enter)) return;
+        _keysDown.Remove(e.Key);
+        if (_consumeKeyUp.Remove(e.Key)) e.Handled = true;
     }
 
     /// <summary>
@@ -143,9 +205,16 @@ public partial class BoardView : UserControl
     /// close/cancel and every other key goes to its focused button. Otherwise: Space = Planeswalk/Cancel (unless a
     /// button or menu item has the focus), C = Chaos, N = Next turn, Ctrl+Z = Undo, R = reset board zoom/pan,
     /// L = log, M = menu, Esc = close zoom/cancel walk, F11 = full screen.
+    /// Held Space/Enter auto-repeat is ignored until the key is released, so holding OK cannot pop queued modals.
     /// </summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if ((e.Key is Key.Space or Key.Enter) && !_keysDown.Add(e.Key))
+        {
+            _consumeKeyUp.Add(e.Key);
+            e.Handled = true;
+            return;
+        }
         if (Vm is not { } vm) return;
         // The error card over the whole window is modal: no board shortcut may fire behind it.
         if (TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel { Notice: not null }) return;
@@ -153,6 +222,7 @@ public partial class BoardView : UserControl
         {
             if (e.Key is Key.Space or Key.Enter)
             {
+                _consumeKeyUp.Add(e.Key); // the key-up must not also press the modal/overlay button newly focused underneath
                 vm.AcknowledgeModalCommand.Execute(null);
                 e.Handled = true;
             }
@@ -202,8 +272,16 @@ public partial class BoardView : UserControl
         if (vm.KeyboardTarget is { } target) BoardViewport.EnsureCellVisible(target);
     }
 
-    /// <summary>A focused button, menu item or card handles Space itself (presses it), so the Planeswalk shortcut stands aside.</summary>
-    private bool FocusOnPressable() => _topLevel?.FocusManager?.GetFocusedElement() is Button or MenuItem or CardView;
+    /// <summary>
+    /// A focused button, menu item or filled card handles Space itself (presses it), so the Planeswalk shortcut
+    /// stands aside. An empty cell does not, so Space still planeswalks even if focus somehow remains on one.
+    /// </summary>
+    private bool FocusOnPressable()
+    {
+        var focused = _topLevel?.FocusManager?.GetFocusedElement();
+        return focused is Button or MenuItem
+            || focused is CardView card && card.DataContext is CellViewModel { Cards.Count: > 0 };
+    }
 
     private static void Invoke(BoardViewModel vm, ICommand command, string? disabledReason)
     {

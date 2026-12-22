@@ -16,8 +16,15 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
     private const string RateLimited = "Scryfall asked us to slow down";
     private const string UnreachableMessage = "Scryfall couldn't be reached — using bundled images";
     private const string RateLimitedMessage = "Scryfall asked us to slow down — using bundled images";
+    private const string TooManyImagesMessage = "Too many images to download at once — using bundled images";
     private const int MaxConsecutiveUnreachable = 5;
     private const int MaxConsecutiveRateLimited = 3;
+
+    /// <summary>
+    /// Upper bound on distinct valid Scryfall ids accepted in one run. Larger requests (e.g. a malformed or hostile
+    /// mod pack) are refused up front instead of filling the disk cache without limit.
+    /// </summary>
+    public const int MaxUniqueIdsPerRun = 10_000;
 
     /// <summary>Held around each id's check-fetch-store step.</summary>
     private readonly SemaphoreSlim _step = new(1, 1);
@@ -44,6 +51,14 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
         }
         Report();
         if (ct.IsCancellationRequested) return new DownloadSummary(0, 0, 0, true, null);
+        if (ids.Count > MaxUniqueIdsPerRun)
+        {
+            done = total;
+            failed = ids.Count;
+            lastError = TooManyImagesMessage;
+            Report();
+            return new DownloadSummary(0, 0, failed, false, lastError);
+        }
 
         for (var i = 0; i < ids.Count; i++)
         {

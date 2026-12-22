@@ -10,8 +10,11 @@
   active highlights, Shadow.* drop shadows, Radius.*, Pad.*, Gap.*, Space.* spacing, Size.* sizes.
 
   Contrast (WCAG, glass composited over the brightest backdrop; docs/design-guide.md, checked by tools/contrast.py):
-  every body-text pair is at least 7:1 (AAA). Lowest: Text.Secondary on Glass.Card 7.4, Text.OnGold on the bottom of
-  Accent.Fill 7.6, Gold.Text on Glass.Card 8.1; Text.Primary on any glass at least 11.9. Change a colour, rerun the script.
+  every rendered body-text pair is at least 7:1 (AAA), including button hover/pressed fills and error-card surfaces.
+  Lowest: Text.Secondary on Glass.Card 7.4, Text.OnGold on the bottom of Accent.Fill 7.6, Text.Secondary on the
+  Error.Art highlight 7.8, Gold.Text on Glass.Card 8.1, Gold.Text on Error.TagFill 8.6; Text.Primary on any glass at
+  least 11.9. Text inside buttons inherits the button foreground (Text.Primary / Text.Hover), never a gold class.
+  Change a colour, rerun the script.
   The size resources are defaults; BoardView overrides them from the window size (sizes proportional to
   height / 1080, card text proportional to the cell height) every time the layout changes.
 -->

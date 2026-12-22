@@ -7,11 +7,14 @@ namespace EternitiesMap.Packs.Settings;
 
 /// <summary>
 /// settings.json: camelCase, indented, enums as strings. Reads leniently (comments, trailing commas, bad fields reset);
-/// a file that still can't be read is copied to "&lt;name&gt;.bad" before defaults are used. Saves atomically (temp file then move).
-/// When that backup fails, the next save retries it and refuses to overwrite the original until the backup succeeds.
+/// files larger than <see cref="MaxSettingsBytes"/> and files that still can't be read are never parsed: defaults are
+/// used and the reset path applies (the unreadable/oversized file is copied to "&lt;name&gt;.bad" when possible before
+/// defaults are used). Saves atomically (temp file then move). When that backup fails, the next save retries it and
+/// refuses to overwrite the original until the backup succeeds.
 /// </summary>
 public sealed class JsonUserSettingsStore : IUserSettingsStore
 {
+    internal const int MaxSettingsBytes = 1024 * 1024;
     private const string ResetWarning = "Your settings file couldn't be read and was reset to defaults";
     private const string FieldWarning = "Some settings were reset to defaults";
 
@@ -34,7 +37,7 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
     private readonly Action<string, string> _writeAllText;
     private bool _protectExisting;
 
-    public JsonUserSettingsStore(string path) : this(path, File.ReadAllText, File.Copy, File.WriteAllText) { }
+    public JsonUserSettingsStore(string path) : this(path, ReadAllTextBounded, File.Copy, File.WriteAllText) { }
 
     /// <summary>Test seam: replaces file IO so read and backup failures can be simulated deterministically.</summary>
     internal JsonUserSettingsStore(string path, Func<string, string> readAllText, Action<string, string, bool> copyFile,
@@ -53,12 +56,14 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
         try
         {
             if (!File.Exists(_path)) return (new UserSettings(), null);
+            if (new FileInfo(_path).Length > MaxSettingsBytes) return Unreadable();
             text = _readAllText(_path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return Unreadable();
         }
+        if (text.Length > MaxSettingsBytes) return Unreadable();
 
         try
         {
@@ -80,6 +85,22 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
         {
             return Unreadable();
         }
+    }
+
+    /// <summary>Reads at most <see cref="MaxSettingsBytes"/> + 1 chars, so an oversized file is never fully buffered or parsed.</summary>
+    private static string ReadAllTextBounded(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var reader = new StreamReader(stream);
+        var buffer = new char[MaxSettingsBytes + 1];
+        var read = 0;
+        while (read < buffer.Length)
+        {
+            var n = reader.Read(buffer, read, buffer.Length - read);
+            if (n == 0) break;
+            read += n;
+        }
+        return new string(buffer, 0, read);
     }
 
     /// <summary>Defaults; the unreadable file is kept as "&lt;name&gt;.bad" (replacing an older one) when it can be copied.</summary>

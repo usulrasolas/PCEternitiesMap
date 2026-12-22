@@ -1,3 +1,4 @@
+using EternitiesMap.App.Services;
 using EternitiesMap.App.ViewModels;
 using EternitiesMap.Core;
 using EternitiesMap.Packs.Settings;
@@ -645,6 +646,57 @@ public sealed class StartMenuViewModelTests : IDisposable
 
         Assert.Single(_f.Links.OpenedFolders);
         Assert.Equal("Couldn't open the mods folder", vm.Banner);
+    }
+
+    [Fact]
+    public async Task StartMenu_OpenModsFolder_AsyncLaunchFails_ShowsBanner()
+    {
+        OnePlayablePack();
+        var links = new DeferredFolderLinks();
+        var vm = new StartMenuViewModel(_f.Services(), links, (_, _, _) => { }, _f.User, new Core.Randomness.SystemRandom(1));
+
+        var open = vm.OpenModsFolderCommand.ExecuteAsync(null);
+        await links.FolderStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Null(vm.Banner);
+        links.Complete(false);
+        await open.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Couldn't open the mods folder", vm.Banner);
+    }
+
+    [Fact]
+    public async Task StartMenu_OpenModsFolder_LateFailure_DoesNotOverwriteNewerBanner()
+    {
+        OnePlayablePack();
+        var links = new DeferredFolderLinks();
+        var vm = new StartMenuViewModel(_f.Services(), links, (_, _, _) => { }, _f.User, new Core.Randomness.SystemRandom(1));
+
+        var open = vm.OpenModsFolderCommand.ExecuteAsync(null);
+        await links.FolderStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        _f.Store.SaveError = new IOException("disk full");
+        vm.DistanceReset = !vm.DistanceReset;
+        Assert.Equal("Settings couldn't be saved: disk full", vm.Banner);
+
+        links.Complete(false);
+        await open.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Settings couldn't be saved: disk full", vm.Banner);
+    }
+
+    private sealed class DeferredFolderLinks : ILinkOpener
+    {
+        private readonly TaskCompletionSource<bool> _folder = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource FolderStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<bool> OpenAsync(Uri uri) => Task.FromResult(true);
+
+        public Task<bool> OpenFolderAsync(string path)
+        {
+            FolderStarted.TrySetResult();
+            return _folder.Task;
+        }
+
+        public void Complete(bool opened) => _folder.TrySetResult(opened);
     }
 
     [Fact]

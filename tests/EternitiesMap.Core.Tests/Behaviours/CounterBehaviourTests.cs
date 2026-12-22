@@ -158,8 +158,87 @@ public class CounterBehaviourTests
         var r = game.RollChaos();
         var forced = Assert.Single(r.Events.OfType<ForcedPlaneswalk>());
         Assert.Equal(card, forced.Source);
-        Assert.Equal("A has 3 charge — planeswalk now", forced.Message);
+        Assert.Equal("A has 3 charge counters — planeswalk now", forced.Message);
         Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+    }
+
+    [Theory]
+    [InlineData(null, "A has 2 counters — planeswalk now")]
+    [InlineData("", "A has 2 counters — planeswalk now")]
+    [InlineData("   ", "A has 2 counters — planeswalk now")]
+    [InlineData("counters", "A has 2 counters — planeswalk now")]
+    [InlineData("counter", "A has 2 counters — planeswalk now")]
+    [InlineData("charge", "A has 2 charge counters — planeswalk now")]
+    [InlineData("time", "A has 2 time counters — planeswalk now")]
+    [InlineData("{card}", "A has 2 {card} counters — planeswalk now")]
+    public void ThresholdPlaneswalk_Message_IncludesCountersWithoutDuplicating(string? counterName, string expected)
+    {
+        var card = Special("A", counterName, B("thresholdPlaneswalk", ("count", "2")));
+        var game = StartedWith(card);
+
+        var r = game.AdjustCounter(card.Id, 2);
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Equal(expected, Assert.Single(r.Events.OfType<ForcedPlaneswalk>()).Message);
+    }
+
+    [Fact]
+    public void Walk_Planeswalked_IsBeforeEnterEffectsAndForcedPlaneswalk()
+    {
+        var all = Enumerable.Range(1, 12).Select(i => Special($"p{i}", "charge",
+            B("counterOnEnter", ("amount", "2"), ("message", "{card} enters with {counters} {counterName}")),
+            B("thresholdPlaneswalk", ("count", "2")))).ToList();
+        var game = GameFactory.Create(all, null, new SystemRandom(3));
+        Assert.True(game.Start().Ok);
+        game.CancelWalk(); // the starting plane's enter hook forced a walk
+        Assert.True(game.BeginWalk().Ok);
+        var target = ((ChoosingWalkTarget)game.State.Pending!).Targets[0];
+
+        var r = game.WalkTo(target);
+
+        Assert.True(r.Ok, r.Reason);
+        var events = r.Events.ToList();
+        var arrived = game.State.Active.Single();
+        var walked = events.FindIndex(e => e is Planeswalked);
+        var changed = events.FindIndex(e => e is CountersChanged c && c.Card == arrived);
+        var forced = events.FindIndex(e => e is ForcedPlaneswalk f && f.Source == arrived);
+        var reminder = events.FindIndex(e => e is Reminder rem && rem.Source == arrived);
+        Assert.True(walked >= 0, "no Planeswalked event");
+        Assert.True(changed > walked, $"CountersChanged at {changed}, Planeswalked at {walked}");
+        Assert.True(forced > walked, $"ForcedPlaneswalk at {forced}, Planeswalked at {walked}");
+        Assert.True(reminder > walked, $"Reminder at {reminder}, Planeswalked at {walked}");
+        Assert.Equal($"{arrived.Name} enters with 2 charge", ((Reminder)events[reminder]).Text);
+    }
+
+    [Theory]
+    [InlineData("phenomenonPickToTop", "reveal", "2")]
+    [InlineData("phenomenonMergePlanes", null, null)]
+    public void ChaosBlockedReason_IgnoresPhenomenonOnlyDeckRequirements(string type, string? key, string? value)
+    {
+        var def = key is null ? B(type) : B(type, (key, value!));
+        var card = Special("A", "c", def);
+        var game = StartedWith(card, fillers: 2);
+        Assert.Equal(0, game.State.Deck.Count);
+
+        Assert.Null(game.ChaosBlockedReason);
+        var r = game.RollChaos();
+        Assert.True(r.Ok, r.Reason);
+        Assert.Empty(r.Events.OfType<ForcedPlaneswalk>());
+    }
+
+    [Fact]
+    public void ChaosBlockedReason_CombinedCard_UsesOnlyChaosRequirement()
+    {
+        var card = Special("A", "c",
+            B("chaosRevealResolve", ("count", "2")),
+            B("phenomenonPickToTop", ("reveal", "5")));
+        var game = StartedWith(card, fillers: 6);
+        Assert.Equal(2, game.State.Deck.Count);
+
+        Assert.Null(game.ChaosBlockedReason);
+        var r = game.RollChaos();
+        Assert.True(r.Ok, r.Reason);
+        Assert.Equal(card, Assert.IsType<RevealResolve>(game.State.Pending).Source);
     }
 
     [Fact]

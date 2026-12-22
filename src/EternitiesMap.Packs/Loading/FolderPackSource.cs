@@ -1,8 +1,11 @@
+using EternitiesMap.Packs.Manifest;
+
 namespace EternitiesMap.Packs.Loading;
 
-/// <summary>A pack folder is a direct subfolder of <c>root</c> containing pack.json.</summary>
+/// <summary>A pack folder is a direct subfolder of <c>root</c> containing exactly-cased pack.json.</summary>
 public sealed class FolderPackSource(string root, string name) : IPackSource
 {
+    private const string ManifestName = "pack.json";
     private readonly object _failureLock = new();
     private IReadOnlyList<PackLoadFailure> _enumerationFailures = [];
 
@@ -11,33 +14,74 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
     public IEnumerable<string> PackFolders()
     {
         SetEnumerationFailures([]);
-        if (!Directory.Exists(root))
-        {
-            if (File.Exists(root))
-                SetEnumerationFailures([new PackLoadFailure(Name, root, "packs folder is not a directory")]);
-            else if (Name != "user")
-                SetEnumerationFailures([new PackLoadFailure(Name, root, "packs folder not found")]);
-            return [];
-        }
+        var failures = new List<PackLoadFailure>();
         try
         {
-            return Directory.EnumerateDirectories(root)
-                .Where(d => !IsReparsePoint(d) && File.Exists(Path.Combine(d, "pack.json")))
-                .Order(StringComparer.Ordinal)
-                .Select(Path.GetFileName)
-                .OfType<string>()
-                .ToList();
+            var rootAttributes = GetExistingAttributes(root);
+            if (rootAttributes is null)
+            {
+                if (Name != "user")
+                    failures.Add(new PackLoadFailure(Name, root, "packs folder not found"));
+            }
+            else if ((rootAttributes.Value & FileAttributes.Directory) == 0)
+            {
+                failures.Add(new PackLoadFailure(Name, root, "packs folder is not a directory"));
+            }
+            else
+            {
+                List<(string Name, bool IsDirectory)> entries;
+                try
+                {
+                    entries = ReadEntries(root);
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    // The root vanished between the attribute check and enumeration.
+                    if (Name != "user") failures.Add(new PackLoadFailure(Name, root, "packs folder not found"));
+                    SetEnumerationFailures(failures);
+                    return [];
+                }
+
+                var rootFull = Path.GetFullPath(root);
+                var folders = new List<string>();
+                foreach (var (entryName, isDirectory) in entries)
+                {
+                    if (!isDirectory || !IsValidFolderName(entryName)) continue;
+                    var dir = Path.Combine(rootFull, entryName);
+                    try
+                    {
+                        var children = ReadEntries(dir);
+                        if (children.Any(e => !e.IsDirectory && string.Equals(e.Name, ManifestName, StringComparison.Ordinal)))
+                            folders.Add(entryName);
+                    }
+                    catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                    {
+                        // The pack folder vanished during enumeration.
+                    }
+                    catch (IOException ex)
+                    {
+                        failures.Add(new PackLoadFailure(Name, entryName, $"pack folder couldn't be read: {ex.Message}"));
+                    }
+                }
+                folders.Sort(StringComparer.Ordinal);
+                SetEnumerationFailures(failures);
+                return folders;
+            }
         }
         catch (IOException ex)
         {
-            SetEnumerationFailures([new PackLoadFailure(Name, root, $"packs folder couldn't be read: {ex.Message}")]);
-            return [];
+            failures.Add(new PackLoadFailure(Name, root, $"packs folder couldn't be read: {ex.Message}"));
         }
         catch (UnauthorizedAccessException ex)
         {
-            SetEnumerationFailures([new PackLoadFailure(Name, root, $"packs folder couldn't be read: {ex.Message}")]);
-            return [];
+            failures.Add(new PackLoadFailure(Name, root, $"packs folder couldn't be read: {ex.Message}"));
         }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            failures.Add(new PackLoadFailure(Name, root, $"packs folder couldn't be read: {ex.Message}"));
+        }
+        SetEnumerationFailures(failures);
+        return [];
     }
 
     public IReadOnlyList<PackLoadFailure> TakeEnumerationFailures()
@@ -58,96 +102,229 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
     /// <summary>Null when missing; throws <see cref="IOException"/> when the file exists but cannot be read.</summary>
     public string? ReadText(string folder, string relativePath)
     {
-        var path = FullPath(folder, relativePath);
-        if (path is null || !File.Exists(path) || IsReparsePoint(path)) return null;
-        try { return File.ReadAllText(path); }
-        catch (UnauthorizedAccessException ex) { throw new IOException(ex.Message, ex); }
+        var packDir = PackDirectory(folder);
+        if (packDir is null || relativePath is null) return null;
+        try
+        {
+            var packAttributes = GetExistingAttributes(packDir);
+            if (packAttributes is null) return null;
+            if ((packAttributes.Value & FileAttributes.Directory) == 0
+                || (packAttributes.Value & FileAttributes.ReparsePoint) != 0)
+                return null;
+
+            var exists = ExactPathWalker.FileExists(relativePath, rel =>
+            {
+                var dir = rel.Length == 0 ? packDir : Path.Combine(packDir, rel.Replace('/', Path.DirectorySeparatorChar));
+                return ReadEntries(dir);
+            });
+            if (!exists) return null;
+
+            var full = Path.GetFullPath(Path.Combine(packDir, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+            if (string.Equals(relativePath, ManifestName, StringComparison.Ordinal) && new FileInfo(full).Length > ManifestReader.MaxManifestBytes)
+                throw new IOException($"pack.json is too large (maximum {ManifestReader.MaxManifestBytes / (1024 * 1024)} MB)");
+            return File.ReadAllText(full);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new IOException(ex.Message, ex);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     public bool FileExists(string folder, string relativePath)
     {
+        var packDir = PackDirectory(folder);
+        if (packDir is null || relativePath is null) return false;
         try
         {
-            if (FullPath(folder, relativePath) is null) return false;
-            var packDir = Path.Combine(root, folder);
+            var packAttributes = GetExistingAttributes(packDir);
+            if (packAttributes is null) return false;
+            if ((packAttributes.Value & FileAttributes.Directory) == 0
+                || (packAttributes.Value & FileAttributes.ReparsePoint) != 0)
+                return false;
             return ExactPathWalker.FileExists(relativePath, rel =>
             {
                 var dir = rel.Length == 0 ? packDir : Path.Combine(packDir, rel.Replace('/', Path.DirectorySeparatorChar));
-                return Entries(dir);
+                return ReadEntries(dir);
             });
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or ArgumentException or NotSupportedException)
         {
             return false;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new IOException(ex.Message, ex);
         }
     }
 
     public IEnumerable<string> ListFiles(string folder)
     {
-        var dir = Path.Combine(root, folder);
-        if (!Directory.Exists(dir)) return [];
+        var packDir = PackDirectory(folder);
+        if (packDir is null) return [];
         try
         {
+            var packAttributes = GetExistingAttributes(packDir);
+            if (packAttributes is null) return [];
+            if ((packAttributes.Value & FileAttributes.Directory) == 0
+                || (packAttributes.Value & FileAttributes.ReparsePoint) != 0)
+                return [];
             var files = new List<string>();
             void Walk(string physical, string relative)
             {
-                foreach (var entry in new DirectoryInfo(physical).EnumerateFileSystemInfos())
+                foreach (var (entryName, isDirectory) in ReadEntries(physical))
                 {
-                    if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-                    var rel = relative.Length == 0 ? entry.Name : relative + "/" + entry.Name;
-                    if (entry is DirectoryInfo sub) Walk(sub.FullName, rel);
+                    var rel = relative.Length == 0 ? entryName : relative + "/" + entryName;
+                    if (isDirectory) Walk(Path.Combine(physical, entryName), rel);
                     else files.Add(rel);
                 }
             }
-            Walk(dir, "");
+            Walk(packDir, "");
             return files;
         }
-        catch (IOException) { return []; }
-        catch (UnauthorizedAccessException) { return []; }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return [];
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new IOException(ex.Message, ex);
+        }
     }
 
-    /// <summary>Entries of a directory without following or listing symlinks/junctions.</summary>
-    private static IEnumerable<(string Name, bool IsDirectory)> Entries(string dir)
+    /// <summary>
+    /// Entries of a directory without following or listing symlinks/junctions. Missing directories throw
+    /// <see cref="DirectoryNotFoundException"/>; unreadable folders and attribute errors throw <see cref="IOException"/>.
+    /// </summary>
+    private static List<(string Name, bool IsDirectory)> ReadEntries(string dir)
     {
-        if (!Directory.Exists(dir)) return [];
+        var entries = new List<(string Name, bool IsDirectory)>();
         try
         {
-            var entries = new List<(string Name, bool IsDirectory)>();
             foreach (var path in Directory.EnumerateFileSystemEntries(dir))
             {
+                FileAttributes attributes;
                 try
                 {
-                    var attributes = File.GetAttributes(path);
-                    if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
-                    entries.Add((Path.GetFileName(path), (attributes & FileAttributes.Directory) != 0));
+                    attributes = File.GetAttributes(path);
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    continue;
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    throw new IOException(ex.Message, ex);
+                }
+                if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
+                entries.Add((Path.GetFileName(path), (attributes & FileAttributes.Directory) != 0));
             }
             return entries;
         }
-        catch (IOException) { return []; }
-        catch (UnauthorizedAccessException) { return []; }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            throw;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new IOException(ex.Message, ex);
+        }
     }
 
-    private static bool IsReparsePoint(string path)
-    {
-        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
-    }
-
-    /// <summary>Null when the resolved path is not inside the pack folder or is not a valid path.</summary>
-    public string? FullPath(string folder, string relativePath)
+    /// <summary>Null when the path does not exist; missing directories/files are not errors, unreadable paths are.</summary>
+    private static FileAttributes? GetExistingAttributes(string path)
     {
         try
         {
-            var packDir = Path.GetFullPath(Path.Combine(root, folder));
-            var full = Path.GetFullPath(Path.Combine(packDir, relativePath.Replace('/', Path.DirectorySeparatorChar)));
-            var prefix = packDir.EndsWith(Path.DirectorySeparatorChar) ? packDir : packDir + Path.DirectorySeparatorChar;
-            return full.StartsWith(prefix, StringComparison.Ordinal) ? full : null;
+            return File.GetAttributes(path);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
             return null;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new IOException(ex.Message, ex);
+        }
+    }
+
+    private static bool IsValidFolderName(string? folder) =>
+        !string.IsNullOrEmpty(folder)
+        && folder is not "." and not ".."
+        && !Path.IsPathRooted(folder)
+        && folder.IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar, '/', '\\', ':', '\0']) < 0;
+
+    private string? PackDirectory(string folder)
+    {
+        if (!IsValidFolderName(folder)) return null;
+        try
+        {
+            var rootFull = Path.GetFullPath(root);
+            var prefix = rootFull.EndsWith(Path.DirectorySeparatorChar) || rootFull.EndsWith(Path.AltDirectorySeparatorChar)
+                ? rootFull : rootFull + Path.DirectorySeparatorChar;
+            var packDir = Path.GetFullPath(Path.Combine(rootFull, folder));
+            if (!packDir.StartsWith(prefix, StringComparison.Ordinal)) return null;
+            var leaf = packDir[prefix.Length..];
+            if (leaf.Length == 0 || leaf.IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]) >= 0) return null;
+            return leaf == folder ? packDir : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Null when the resolved path is not a direct child of the root/pack folder or is not a valid path.</summary>
+    public string? FullPath(string folder, string relativePath)
+    {
+        var packDir = PackDirectory(folder);
+        if (packDir is null || relativePath is null || relativePath.Length == 0) return null;
+        try
+        {
+            var full = Path.GetFullPath(Path.Combine(packDir, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+            var prefix = packDir.EndsWith(Path.DirectorySeparatorChar) ? packDir : packDir + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(prefix, StringComparison.Ordinal)) return null;
+            return PathContainsReparsePoint(packDir, full) ? null : full;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>True when an existing component of the path (or its tail) is a link; attribute errors fail closed.</summary>
+    private static bool PathContainsReparsePoint(string packDir, string fullPath)
+    {
+        if (HasReparsePointIfExisting(packDir)) return true;
+        var relative = Path.GetRelativePath(packDir, fullPath);
+        if (relative == ".") return false;
+        var current = packDir;
+        foreach (var segment in relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (segment == ".") continue;
+            current = Path.Combine(current, segment);
+            if (HasReparsePointIfExisting(current)) return true;
+        }
+        return false;
+    }
+
+    private static bool HasReparsePointIfExisting(string path)
+    {
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            return (attributes & FileAttributes.ReparsePoint) != 0;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false; // Path-only resolution for a tree that does not exist yet.
         }
     }
 }

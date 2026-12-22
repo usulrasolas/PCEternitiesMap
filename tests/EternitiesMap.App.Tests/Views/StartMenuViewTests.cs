@@ -7,6 +7,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using EternitiesMap.App.Presentation;
+using EternitiesMap.Core.Geometry;
 using EternitiesMap.App.Tests.TestSupport;
 using EternitiesMap.App.Tests.ViewModels;
 using EternitiesMap.App.ViewModels;
@@ -417,5 +418,141 @@ public sealed class StartMenuViewTests : IDisposable
 
         Assert.Null(board.Overlay); // C did not roll chaos / zoom behind the error card
         Assert.NotNull(main.Notice);
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_InlineDisabledReasonsAppearAndDisappear()
+    {
+        _f.WritePack(_f.BuiltIn, "reasons", StartMenuFixture.Pack("reasons", extra: """
+            , "options": [
+              { "id": "parent", "label": "Parent option", "default": true },
+              { "id": "child", "label": "Child option", "default": true, "parent": "parent" } ],
+            "settings": [
+              { "id": "toggle", "label": "Toggle setting", "type": "bool", "default": true } ]
+            """));
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        static bool Shows(Visual view, string reason, Type? dataContextType = null) =>
+            view.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == reason
+                && (dataContextType is null || dataContextType.IsInstanceOfType(t.DataContext)));
+        CheckBox Box(string label) => view.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Content as string == label);
+
+        const string parentReason = "Turn on \"Parent option\" first";
+        const string packReason = "Turn on this card set first";
+        Assert.False(Shows(view, parentReason));
+        Assert.False(Shows(view, packReason));
+
+        var parent = Box("Parent option");
+        parent.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(Shows(view, parentReason, typeof(PackOptionItemViewModel)));
+        Assert.Equal(parentReason, ToolTip.GetTip(Box("Child option")));
+
+        parent.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.False(Shows(view, parentReason));
+
+        var pack = Box("Pack reasons");
+        pack.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(Shows(view, packReason, typeof(PackOptionItemViewModel)));
+        Assert.True(Shows(view, packReason, typeof(PackSettingItemViewModel)));
+        Assert.Equal(packReason, ToolTip.GetTip(Assert.IsType<StackPanel>(Box("Toggle setting").Parent)));
+
+        pack.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.False(Shows(view, packReason));
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ErrorCard_OnBoard_DismissRestoresBoardFocus_AndSpacePlaneswalks()
+    {
+        var cards = string.Join(", ", Enumerable.Range(0, 10)
+            .Select(i => $$"""{ "id": "p{{i}}", "name": "P{{i}}", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-{{i.ToString("D12")}}" }"""));
+        _f.WritePack(_f.BuiltIn, "many", StartMenuFixture.Pack("many", cards: cards));
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var menu = new StartMenuViewModel(_f.Services(), _f.Links, main.ShowGame, _f.User, new FixedRandom(0));
+        main.ShowMenu(menu);
+        var window = new MainWindow { DataContext = main, Width = 1280, Height = 800 };
+        window.Show();
+        menu.NewGameCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(main.Current is BoardViewModel, "game did not start: " + menu.Banner);
+        var board = Assert.IsType<BoardViewModel>(main.Current);
+        var boardView = window.GetVisualDescendants().OfType<BoardView>().Single();
+        Assert.True(boardView.Focus());
+        Assert.True(boardView.IsFocused);
+
+        main.ShowNotice(ErrorCards.Get("no-planes"), "boom");
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var ok = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ErrorOkButton");
+        Assert.True(ok.IsFocused);
+        Assert.False(boardView.IsFocused);
+
+        ok.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.Null(main.Notice);
+        Assert.True(boardView.IsFocused);
+
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+        window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+        window.UpdateLayout();
+        Assert.True(board.IsChoosingWalkTarget, "Space should planeswalk after the notice is dismissed");
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ErrorCard_OverZoomOverlay_DismissRestoresCloseFocus_AndEnterClosesOverlay()
+    {
+        var cards = string.Join(", ", Enumerable.Range(0, 10)
+            .Select(i => $$"""{ "id": "p{{i}}", "name": "P{{i}}", "kind": "plane", "scryfallId": "0000aaaa-0000-4000-8000-{{i.ToString("D12")}}" }"""));
+        _f.WritePack(_f.BuiltIn, "many", StartMenuFixture.Pack("many", cards: cards));
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var menu = new StartMenuViewModel(_f.Services(), _f.Links, main.ShowGame, _f.User, new FixedRandom(0));
+        main.ShowMenu(menu);
+        var window = new MainWindow { DataContext = main, Width = 1280, Height = 800 };
+        window.Show();
+        menu.NewGameCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(main.Current is BoardViewModel, "game did not start: " + menu.Banner);
+        var board = Assert.IsType<BoardViewModel>(main.Current);
+        board.CellCommand.Execute(Coord.Origin);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.IsType<ZoomOverlay>(board.Overlay);
+        var overlayView = window.GetVisualDescendants().OfType<OverlayView>().Single();
+        var close = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Same(overlayView, close.FindAncestorOfType<OverlayView>());
+        Assert.Equal("Close", close.Content as string);
+
+        main.ShowNotice(ErrorCards.Get("no-planes"), "boom");
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var ok = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ErrorOkButton");
+        Assert.True(ok.IsFocused);
+
+        ok.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(main.Notice);
+        var restored = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Same(overlayView, restored.FindAncestorOfType<OverlayView>());
+        Assert.Equal("Close", restored.Content as string);
+
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+        window.UpdateLayout();
+        Assert.Null(board.Overlay);
     }
 }

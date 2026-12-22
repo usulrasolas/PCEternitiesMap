@@ -243,7 +243,8 @@ public sealed class BoardViewport : Panel
                 (_pinchOrigin.Y - _pinchStartPan.Y) / _pinchStartZoom);
         }
         var zoom = Math.Clamp(_pinchStartZoom * e.Scale, MinZoom, MaxZoom);
-        var pan = new Vector(_pinchOrigin.X - _pinchAnchor.X * zoom, _pinchOrigin.Y - _pinchAnchor.Y * zoom);
+        // The anchor content point stays under the current midpoint, so moving both fingers pans while zooming.
+        var pan = new Vector(e.ScaleOrigin.X - _pinchAnchor.X * zoom, e.ScaleOrigin.Y - _pinchAnchor.Y * zoom);
         SetView(zoom, pan);
         e.Handled = true;
     }

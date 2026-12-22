@@ -1,3 +1,4 @@
+using Avalonia.Platform.Storage;
 using EternitiesMap.App.Services;
 using EternitiesMap.Packs.Settings;
 
@@ -120,4 +121,38 @@ public sealed class AppServicesTests : IDisposable
     [InlineData("good", "good", "good: good")]
     public void QualifyWarning_PrefixesUnlessAlreadyQualified(string id, string warning, string expected) =>
         Assert.Equal(expected, AppServices.QualifyWarning(id, warning));
+
+    private sealed class ThrowingLauncher : ILauncher
+    {
+        public Task<bool> LaunchUriAsync(Uri uri) => throw new InvalidOperationException("launcher failed");
+
+        public Task<bool> LaunchFileAsync(IStorageItem storageItem) => throw new InvalidOperationException("launcher failed");
+    }
+
+    [Fact]
+    public async Task LauncherLinkOpener_NullTopLevel_ReturnsFalse()
+    {
+        var opener = new LauncherLinkOpener(() => null);
+
+        Assert.False(await opener.OpenAsync(new Uri("https://example.com")));
+        Assert.False(await opener.OpenFolderAsync(Path.GetTempPath()));
+    }
+
+    [Fact]
+    public async Task LauncherLinkOpener_ThrowingTopLevelProvider_ReturnsFalse()
+    {
+        var opener = new LauncherLinkOpener(() => throw new InvalidOperationException("no window yet"));
+
+        Assert.False(await opener.OpenAsync(new Uri("https://example.com")));
+        Assert.False(await opener.OpenFolderAsync(Path.GetTempPath()));
+    }
+
+    [Fact]
+    public async Task LauncherLinkOpener_ThrowingLauncher_ReturnsFalse()
+    {
+        var opener = new LauncherLinkOpener(() => new ThrowingLauncher(), useLauncherProvider: true);
+
+        Assert.False(await opener.OpenAsync(new Uri("https://example.com")));
+        Assert.False(await opener.OpenFolderAsync(Path.GetTempPath()));
+    }
 }

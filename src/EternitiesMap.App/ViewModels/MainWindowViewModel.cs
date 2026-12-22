@@ -111,11 +111,45 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// </summary>
     public void ShowGame(Game game, AppServices services, IReadOnlyList<GameEvent> startEvents)
     {
-        _services = services;
         var useScryfall = services.Settings.UseScryfallImages;
+        var reuseImages = _images is not null && ReferenceEquals(services.Catalog, _imagesCatalog)
+            && useScryfall == _imagesUseScryfall;
+        IImageSource images;
+        var createdNewImages = false;
+        if (reuseImages)
+        {
+            images = _images!;
+        }
+        else
+        {
+            // Build the new image source before touching the old board/cache: a throwing factory or board
+            // constructor must leave the previous game (and its images) fully intact.
+            images = _imagesFor(services.Catalog, useScryfall);
+            createdNewImages = !ReferenceEquals(images, _images);
+        }
+
+        BoardViewModel board;
+        try
+        {
+            board = new BoardViewModel(game, images, _clock, _links, BackToMenu, startEvents);
+        }
+        catch
+        {
+            if (createdNewImages) (images as IDisposable)?.Dispose();
+            throw;
+        }
+
+        // Commit: switch the screen first, then release the previous board and (if replaced) its image cache.
         CancelDownload();
-        (Current as BoardViewModel)?.Dispose();
-        Current = new BoardViewModel(game, ImagesFor(services.Catalog, useScryfall), _clock, _links, BackToMenu, startEvents);
+        var oldBoard = Current as BoardViewModel;
+        var oldImages = _images;
+        _images = images;
+        _imagesCatalog = services.Catalog;
+        _imagesUseScryfall = useScryfall;
+        _services = services;
+        Current = board;
+        oldBoard?.Dispose();
+        if (!ReferenceEquals(oldImages, images)) (oldImages as IDisposable)?.Dispose();
         if (useScryfall && _downloader is not null)
             StartDownload(_downloader, DeckAssembler.EnabledCards(services.Catalog, services.Resolve()));
     }
@@ -127,42 +161,34 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         // Task.Run: even the first (synchronous) part of a request must not hold up showing the board.
         var download = Task.Run(() => downloader.DownloadMissingAsync(cards, null, cts.Token));
         BackgroundDownload = download;
-        // Dispose only after the download finishes: it may still read the token while running.
+        // Dispose only after the download finishes, and only while holding the gate so a concurrent Cancel can't
+        // overlap a callback still reading the token.
         _ = download.ContinueWith(_ =>
         {
             lock (_downloadGate)
             {
                 if (ReferenceEquals(_download, cts)) _download = null;
-                cts.Dispose();
+                try { cts.Dispose(); }
+                catch (Exception) { /* disposal must never escape into an unobserved continuation */ }
             }
         }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
     private void CancelDownload()
     {
-        CancellationTokenSource? cts;
         lock (_downloadGate)
         {
-            cts = _download;
+            var cts = _download;
             _download = null;
+            if (cts is null) return;
+            // Cancel while holding the gate: the continuation can then only dispose after Cancel returns.
+            try { cts.Cancel(); }
+            catch (Exception) { /* already disposed, or a token callback threw: cancelling must not crash the UI */ }
         }
-        if (cts is null) return;
-        // Cancel only: the running download may still be reading the token; its continuation disposes the source.
-        try { cts.Cancel(); }
-        catch (ObjectDisposedException) { /* the download finished and its continuation already disposed it */ }
     }
 
     /// <summary>On the downloading thread: the cache is touched on the UI thread only.</summary>
     private void OnImageStored(string scryfallId) => _dispatcher!.Post(() => _images?.Invalidate(scryfallId));
-
-    private IImageSource ImagesFor(PackCatalog catalog, bool useScryfall)
-    {
-        if (_images is not null && ReferenceEquals(catalog, _imagesCatalog) && useScryfall == _imagesUseScryfall) return _images;
-        ReleaseImages(); // the previous game's board is replaced right after this, so its images can go
-        _imagesCatalog = catalog;
-        _imagesUseScryfall = useScryfall;
-        return _images = _imagesFor(catalog, useScryfall);
-    }
 
     private void ReleaseImages()
     {
