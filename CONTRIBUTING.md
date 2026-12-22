@@ -1,39 +1,55 @@
-# Did you find a bug? (Bug Report)
+# Contributing to Eternities Map
 
-We have a small amount of guidelines to make sure things go smoothly for all of us!
+Thanks for helping improve Eternities Map! Below are a few guidelines to keep contributions smooth and easy to review.
+
+## Did you find a bug? (Bug Report)
 
 * Ensure the bug was not already reported by searching on GitHub under Issues.
-* If you're unable to find an open issue addressing the problem, open a new one. Be sure to include a title and clear description, as much relevant information as possible, including (if possible) a screenshot and the expected behavior.
-* Please use the existing bug report template found on our issue tracker!
+* If you're unable to find an open issue addressing the problem, open a new one using the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md).
+* Include a clear title, reproduction steps, expected behavior, app version (`EternitiesMap --version`), and screenshots if helpful.
+* If the app showed an error card or closed unexpectedly, check `<user data>/EternitiesMap/logs/crash-*.txt` (`%APPDATA%\EternitiesMap\logs` on Windows, `~/Library/Application Support/EternitiesMap/logs` on macOS, `~/.local/share/EternitiesMap/logs` on Linux). Crash reports are local-only; feel free to attach or paste one, and redact any local file paths or usernames you do not want to share.
 
-# Do you have an enhancement/feature you want to suggest? (Feature Request)
+## Do you have an enhancement/feature you want to suggest? (Feature Request)
 
-We can't guarantee all requests will be possible or a high priority but we want to make this as good as possible so all requests are encouraged!
+We can't guarantee all requests will be possible or a high priority, but we want to make this as good as possible so all requests are encouraged!
 
-*Ensure the request is not already open by searching on Github under Issues
-*Please use existing bug report template and include as much information as possible
-*Pictures and/or step-by-step helps greatly
+* Ensure the request is not already open by searching on GitHub under Issues.
+* Please use the [feature request template](.github/ISSUE_TEMPLATE/feature_request.md) and include as much information as possible.
+* Pictures and/or step-by-step descriptions help greatly.
 
-# Did you write a patch that fixes a bug? (Pull Request)
+## Development & pull request checks
 
-* Open a new GitHub pull request with the patch.
-* Please only one pull request per bug/issue. Multiple "atomic" pulls are preferred to one large "nuclear" one.
-* Ensure the PR description clearly describes the problem and solution. Include the relevant issue number if applicable.
-* Before submitting, please make sure code is readable, and commented where necessicary.
+The 2.0 codebase (`EternitiesMap2.sln`) uses the **.NET 10 SDK** (pinned via `global.json`) and **Python 3** (standard library only for the contrast checker):
 
-# Did you fix whitespace, format code, or make a purely cosmetic patch? (Make Prettier)
+```bash
+dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Network"
+python3 tools/contrast.py
+```
 
-* Feel free to send this pull request if you have made your formatting standards and fixes clearly marked.
-* These requests may be be denied if they do not add to the readabillity, functionality, or robustness of the code.
+* **UI changes:** Follow [docs/design-guide.md](docs/design-guide.md). Do not add new hex colour literals outside `src/EternitiesMap.App/Styles/Theme.axaml` (and the Fluent palette line in `src/EternitiesMap.App/App.axaml`), and verify contrast with `python3 tools/contrast.py`.
+* **No card names or IDs in code:** Card data belongs in `packs/<packId>/pack.json`, not in `src/` or `tools/`. `NoCardNamesInSourceTests` enforces this automatically.
+* **Card packs:** See the [pack format](docs/superpowers/specs/2026-12-19-avalonia-rework-design.md#82-packjson) in the design spec for adding or updating packs.
 
-# Do you intend to add a new feature or change an existing one? (Write your own feature)
+## Did you write a patch that fixes a bug? (Pull Request)
 
-* Suggest your change in the Issues section and start writing code.
-* Use issue tracker and communication tools to verify code and recieve feedback BEFORE submitting pull request
+* Open a new GitHub pull request targeting `master`.
+* Please keep to one pull request per bug/issue. Multiple atomic pull requests are preferred over one large one.
+* Ensure the PR description clearly describes the problem, solution, and verification steps. Include the relevant issue number if applicable.
+* Before submitting, please make sure code is readable and commented where necessary.
 
-# Do you want to contribute to the documentation?
+## Did you fix whitespace, format code, or make a purely cosmetic patch?
 
-* Feel free to submit a pull request to any of our documentation, following our (Pull Request) guidelines as well as possible.
-* Documentation is critical so recieve extra kudos from us!
+* Feel free to send this pull request with formatting changes clearly marked.
+* These requests may be denied if they do not add to the readability, functionality, or robustness of the code.
+
+## Do you intend to add a new feature or change an existing one?
+
+* Suggest your change in the Issues section before starting large work.
+* Use the issue tracker to confirm scope and receive feedback before submitting a pull request.
+
+## Do you want to contribute to the documentation?
+
+* Feel free to submit a pull request to any of our documentation, following the pull request guidelines above.
+* Documentation is critical, so receive extra kudos from us!
 
 Thanks for your interest! ❤️ ❤️ ❤️

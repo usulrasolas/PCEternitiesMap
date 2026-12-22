@@ -29,9 +29,9 @@ The owner's goals, in their words: *"rebase/rework to newest/widest supported .N
 - Unfinished/disabled cards: Spatial Twining (full), Norn's Seedcore, Salivation/Digestion/Eradication Chamber, Past Blast, Steamflogger Workshop contraptions, Glacial Prison, bosses (Marit Lage, God-Pharaoh), Skylight Tower.
 - Schemes, Vanguard, Challenge decks (different game modes).
 - Mod scripting (option B) — the format must leave room for it (§8.5), but none is built.
-- Mobile and browser builds — the architecture must not block them (§13), but none ships.
+- Mobile and browser builds — the architecture must not block them (§14), but none ships.
 - Life totals or other per-player tracking beyond turn order.
-- Start-menu redesign: its layout stays the same; only its card-set checkboxes become generated from packs.
+- Deeper start-menu UX redesign (e.g. search/filtering or a custom deck builder): 2.0 moved to the Blind Eternities themed tabbed start menu (Game modes, Settings, Phenomena, Card sets, Players, Credits), with card-set checkboxes generated from packs.
 
 **Anti-goals (would be failure even if it "works")**
 - Any card id, name or image referenced in C# code.
@@ -262,7 +262,7 @@ Reads the 1.x `Resources/` tree and the 1.x code's id ranges/flags (encoded as a
 
 - Pack split mirrors 1.x checkboxes: `pca` (1–86), `moc` (254–278), `amonkhet-me` (87–91), `fiora-me` (92–96), `ixalan` (97–110), `geekchase` (111–140), `pc2019` (141–183), `pc2017` (184–223), `ixalan-me` (224–227), `kaladesh-me` (228–232), `extras-me` (233–239), `phenomena-me` (240–243), `tarkir-me` (244–248), `theros-me` (249–253).
 - Card names and Scryfall ids: built as a reviewed mapping table (1.x number → set code + collector number → Scryfall id/name) using Scryfall set data. Non-Scryfall sets (Geekchase, Multiverse Expansion) get names typed from the card images.
-- Cards 1.x deals as ordinary planes today (including option-gated ones like Steamflogger Workshop, Throne Room of Paliano, Skylight Tower, Ixalan the Binding Isle) ship as plain planes behind their `requiresOption`, so nothing playable is lost; their automation comes later. Only cards 1.x itself disables (e.g. Norn's Seedcore, Past Blast, the three Chambers, Glacial Prison, ) get `status: "unsupported"` — my call, following the "lose nothing" anti-goal.
+- Cards 1.x deals as ordinary planes today (including option-gated ones like Steamflogger Workshop, Throne Room of Paliano, Skylight Tower, Ixalan the Binding Isle) ship as plain planes behind their `requiresOption`, so nothing playable is lost; their automation comes later. Only cards 1.x itself disables (Norn's Seedcore, Past Blast, the three Chambers, Glacial Prison, and Your God-Pharaoh Has Returned — the 7 cards recorded in `tools/PackConverter/reviewed-unsupported.json`) get `status: "unsupported"` — my call, following the "lose nothing" anti-goal.
 - Output check: the tool fails unless every 1.x card id 1–278 is either in exactly one pack or listed as deliberately excluded (`c0` is the card back, not a card). A test enforces this.
 
 ## 11. 1.x bugs to fix (not port)
@@ -302,6 +302,8 @@ Found while reading the code; the new engine's tests cover each.
 - **Scaling**: the diamond is a 7×7 grid with cell aspect = plane-card aspect `r = 88/63 ≈ 1.397` (landscape) and gap fraction `k = 0.04` (gap = k × cell width horizontally and k × cell height vertically, so 7w + 6kw across). Given the board area `W × H` inside the outer margin and panels/top bars, cell width `w = min(W, r·H) / (7 + 6k)` and height `h = w/r`; the grid is centred. UI sizes scale with `windowHeight / 1080`, while card text scales with the cell height (`h / 143`). Side panels collapse into a bottom bar when the window is narrower than it is tall.
 - **Cards**: counter badge on the card shows "7 scroll" (`counterName` or "counters"); tap a card to zoom it (full-screen overlay, counters editable there); a merged cell shows both cards side-by-side, split.
 - **Toasts**: 4–6 s, max 3 stacked, each also written to the Log panel (scrollable, newest first, cleared on New Game).
+- **Zoom & pan**: `BoardViewport` supports pointer-anchored mouse-wheel/pinch zoom, drag pan, clipped board bounds, and a Reset view control/shortcut (issue `#68`).
+- **Counter controls**: counter controls in the side panel and zoom overlay are shown only for cards that declare a counter (`CardDef.UsesCounters`) or currently hold counters (issue `#69`).
 - **Disabled controls** show their reason as a tooltip (and on tap on touch screens).
 - Look: dark theme, high contrast for a TV across the room; minimum touch target 48 px at 1080p-equivalent. Exact colours/visual style left to the builder.
 
