@@ -9,6 +9,7 @@ public sealed partial class PackSettingItemViewModel : ViewModelBase
 {
     private readonly string _key;
     private readonly SettingsUpdate _update;
+    private bool _normalising;
 
     /// <param name="value">The resolved value text ("true"/"false" or an invariant integer).</param>
     public PackSettingItemViewModel(string packId, PackSettingDecl decl, string? value, SettingsUpdate update,
@@ -24,8 +25,12 @@ public sealed partial class PackSettingItemViewModel : ViewModelBase
         _update = update;
         _isEnabled = isEnabled;
         if (IsBool) _boolValue = value == "true";
-        if (IsInt && int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n)) _intValue = n;
+        if (IsInt && decimal.TryParse(value?.Trim(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var n))
+            _intValue = Normalise(n);
     }
+
+    private int Normalise(decimal value) => (int)Math.Clamp(Math.Round(value), Minimum, Maximum);
 
     /// <summary>False while the owning card set is off; the saved value is kept for when it is enabled again.</summary>
     [ObservableProperty]
@@ -53,8 +58,14 @@ public sealed partial class PackSettingItemViewModel : ViewModelBase
 
     partial void OnIntValueChanged(decimal? value)
     {
-        if (value is not { } v) return;
-        var n = (int)Math.Clamp(Math.Round(v), Minimum, Maximum);
+        if (_normalising || value is not { } v) return;
+        var n = Normalise(v);
+        if (IntValue != n)
+        {
+            _normalising = true;
+            try { IntValue = n; }
+            finally { _normalising = false; }
+        }
         Save(n.ToString(CultureInfo.InvariantCulture));
     }
 

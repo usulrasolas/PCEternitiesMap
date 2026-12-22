@@ -67,7 +67,8 @@ public sealed partial class PackOptionItemViewModel : ViewModelBase
 
     internal bool IsDescendantOf(string optionId)
     {
-        for (var p = _parent; p is not null; p = p._parent)
+        var visited = new HashSet<PackOptionItemViewModel>();
+        for (var p = _parent; p is not null && visited.Add(p); p = p._parent)
             if (p.Id == optionId) return true;
         return false;
     }
@@ -81,18 +82,34 @@ public sealed partial class PackOptionItemViewModel : ViewModelBase
 
     internal void UpdateDepth(int depth)
     {
-        Depth = depth;
-        OnPropertyChanged(nameof(Depth));
-        OnPropertyChanged(nameof(Indent));
-        foreach (var child in _children) child.UpdateDepth(depth + 1);
+        var visited = new HashSet<PackOptionItemViewModel>();
+        var stack = new Stack<(PackOptionItemViewModel Node, int Depth)>();
+        stack.Push((this, depth));
+        while (stack.Count > 0)
+        {
+            var (node, d) = stack.Pop();
+            if (!visited.Add(node)) continue;
+            node.Depth = d;
+            node.OnPropertyChanged(nameof(Depth));
+            node.OnPropertyChanged(nameof(Indent));
+            for (var i = node._children.Count - 1; i >= 0; i--) stack.Push((node._children[i], d + 1));
+        }
     }
 
     internal void RefreshEnabled()
     {
-        var wasEnabled = IsEnabled;
-        var wasReason = DisabledReason;
-        IsEnabled = _packEnabled && (_parent is null || (_parent.IsEnabled && _parent.IsOn));
-        if (IsEnabled == wasEnabled && DisabledReason != wasReason) OnPropertyChanged(nameof(DisabledReason));
-        foreach (var child in _children) child.RefreshEnabled();
+        var visited = new HashSet<PackOptionItemViewModel>();
+        var stack = new Stack<PackOptionItemViewModel>();
+        stack.Push(this);
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            if (!visited.Add(node)) continue;
+            var wasEnabled = node.IsEnabled;
+            var wasReason = node.DisabledReason;
+            node.IsEnabled = node._packEnabled && (node._parent is null || (node._parent.IsEnabled && node._parent.IsOn));
+            if (node.IsEnabled == wasEnabled && node.DisabledReason != wasReason) node.OnPropertyChanged(nameof(DisabledReason));
+            for (var i = node._children.Count - 1; i >= 0; i--) stack.Push(node._children[i]);
+        }
     }
 }

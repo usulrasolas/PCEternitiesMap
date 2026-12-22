@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using EternitiesMap.App.Services;
 using EternitiesMap.App.Tests.TestSupport;
 using EternitiesMap.App.ViewModels;
@@ -206,18 +208,78 @@ public sealed class ScryfallIntegrationTests : IDisposable
         };
 
         var task = menu.DownloadImagesCommand.ExecuteAsync(null);
+        var deadline = Stopwatch.StartNew();
         while (!task.IsCompleted)
         {
             dispatcher.RunAll();
+            if (deadline.Elapsed > TimeSpan.FromSeconds(10))
+                Assert.Fail($"Download didn't finish within 10s: IsDownloading={menu.IsDownloading}, pending={dispatcher.Pending}, " +
+                    $"message={menu.DownloadMessage}, task={task.Status}");
             await Task.Delay(1, TestContext.Current.CancellationToken);
         }
         dispatcher.RunAll();
-        await task;
+        await task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.False(menu.IsDownloading);
         Assert.Equal("Done: 2 downloaded, 0 already saved, 0 failed", menu.DownloadMessage);
         Assert.True(menu.DownloadImagesCommand.CanExecute(null));
         Assert.False(menu.CancelDownloadCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task StartMenu_DownloadMessageSubscriberThrows_ThrottledQueuedDispatcherStillFinishes()
+    {
+        var ids = NewIds(2);
+        WritePack("one", ids);
+        _handler.Serve(ids);
+        var dispatcher = new QueuedDispatcher();
+        var menu = Menu(dispatcher);
+        menu.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(StartMenuViewModel.DownloadMessage))
+                throw new InvalidOperationException("boom");
+        };
+
+        var task = menu.DownloadImagesCommand.ExecuteAsync(null);
+        var deadline = Stopwatch.StartNew();
+        while (!task.IsCompleted)
+        {
+            // Throttled UI thread: one queued callback per turn instead of draining the whole queue at once.
+            if (!dispatcher.RunOne())
+                await Task.Delay(1, TestContext.Current.CancellationToken);
+            if (deadline.Elapsed > TimeSpan.FromSeconds(10))
+                Assert.Fail($"Download didn't finish within 10s: IsDownloading={menu.IsDownloading}, pending={dispatcher.Pending}, " +
+                    $"message={menu.DownloadMessage}, task={task.Status}");
+        }
+        await task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.False(menu.IsDownloading);
+        Assert.True(menu.DownloadImagesCommand.CanExecute(null));
+        Assert.False(menu.CancelDownloadCommand.CanExecute(null));
+        Assert.Equal("Done: 2 downloaded, 0 already saved, 0 failed", menu.DownloadMessage);
+    }
+
+    [Fact]
+    public async Task StartMenu_DownloadDispatcherPostThrows_StillFinishesAndCanDownloadAgain()
+    {
+        var ids = NewIds(2);
+        WritePack("one", ids);
+        _handler.Serve(ids);
+        var dispatcher = new ThrowingDispatcher();
+        var menu = Menu(dispatcher);
+
+        var task = menu.DownloadImagesCommand.ExecuteAsync(null);
+        await task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.False(menu.IsDownloading);
+        Assert.True(menu.DownloadImagesCommand.CanExecute(null));
+        Assert.False(menu.CancelDownloadCommand.CanExecute(null));
+
+        // The previous cancellation source was cleared/disposed: another run must also finish.
+        var again = menu.DownloadImagesCommand.ExecuteAsync(null);
+        await again.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.False(menu.IsDownloading);
+        Assert.True(dispatcher.Posts > 0);
     }
 
     [Fact]
@@ -468,6 +530,44 @@ public sealed class ScryfallIntegrationTests : IDisposable
         Assert.True((await download.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Cancelled);
     }
 
+    [Fact]
+    public async Task BackgroundDownload_CancelAndDisposeRace_NoExceptionAndCompletes()
+    {
+        for (var iteration = 0; iteration < 5; iteration++)
+        {
+            var ids = NewIds(3);
+            WritePack("one", ids);
+            _f.Store = new StartMenuFixture.FakeStore(new UserSettings { UseScryfallImages = true });
+            var handler = new FakeScryfallHandler().Hold(ids);
+            var downloader = new ScryfallDownloader(new ScryfallClient(handler, new RequestGate(TimeSpan.Zero, TimeProvider.System)), _cache);
+            var ui = new QueuedDispatcher();
+            var main = new MainWindowViewModel(new FakeClock(), _f.Links, NewCache, downloader, ui);
+            var menu = new StartMenuViewModel(_f.Services(), _f.Links, main.ShowGame, _f.User, new SystemRandom(1), downloader, ui);
+            main.ShowMenu(menu);
+            menu.NewGameCommand.Execute(null);
+            var download = main.BackgroundDownload!;
+            await handler.Entered.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+            var errors = new ConcurrentBag<Exception>();
+            var cancel = Task.Run(() =>
+            {
+                try { main.Dispose(); }
+                catch (Exception ex) { errors.Add(ex); }
+            }, TestContext.Current.CancellationToken);
+            var release = Task.Run(() =>
+            {
+                try { handler.Release(); }
+                catch (Exception ex) { errors.Add(ex); }
+            }, TestContext.Current.CancellationToken);
+            await Task.WhenAll(cancel, release).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            var summary = await download.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            ui.RunAll();
+
+            Assert.Empty(errors);
+            Assert.NotNull(summary);
+        }
+    }
+
     // ---- Board ----
 
     /// <summary>Each card's image is a new object after <see cref="Change"/>; counts subscribers.</summary>
@@ -530,6 +630,33 @@ public sealed class ScryfallIntegrationTests : IDisposable
         Assert.Equal(1, images.Subscribers);
         board.Dispose();
         Assert.Equal(0, images.Subscribers);
+    }
+
+    [Fact]
+    public void Board_ReleasesCacheImagesNoLongerDisplayed_KeepsVisibleCells()
+    {
+        var ids = NewIds(7);
+        var cards = string.Join(", ", Enumerable.Range(0, ids.Length).Select(i => i == 0
+            ? $$"""{ "id": "c{{i}}", "name": "C{{i}}", "kind": "plane", "image": "c.jpg", "scryfallId": "{{ids[i]}}", "behaviours": [ { "type": "chaosRevealResolve", "count": 2 } ] }"""
+            : $$"""{ "id": "c{{i}}", "name": "C{{i}}", "kind": "plane", "image": "c.jpg", "scryfallId": "{{ids[i]}}" }"""));
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one", cards: cards));
+        File.WriteAllText(Path.Combine(_f.BuiltIn, "one", "c.jpg"), "x");
+        var catalog = _f.Services().Catalog;
+        var game = TestGames.Create(catalog.Find("one")!.Cards, start: true);
+        var board = new BoardViewModel(game, NewCache(catalog, useScryfall: false), new FakeClock(), _f.Links, () => { });
+
+        board.ChaosCommand.Execute(null);
+        var reveal = Assert.IsType<RevealOverlay>(board.Overlay);
+        var revealedImages = reveal.Cards.Select(c => Assert.IsType<FakeBitmap>(c.Image)).ToList();
+        Assert.Equal(2, revealedImages.Count);
+        Assert.All(revealedImages, b => Assert.False(b.Disposed));
+
+        board.ChooseCommand.Execute("done");
+
+        Assert.Null(board.Overlay);
+        Assert.All(revealedImages, b => Assert.True(b.Disposed)); // deck cards no longer shown were released
+        Assert.All(board.Cells.Where(c => c.Tiles.Count > 0),
+            c => Assert.False(Assert.IsType<FakeBitmap>(c.Tiles[0].Image).Disposed)); // visible cells stay cached
     }
 
     [Fact]

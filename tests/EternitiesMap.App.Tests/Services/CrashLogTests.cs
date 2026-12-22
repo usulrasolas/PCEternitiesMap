@@ -126,4 +126,127 @@ public sealed class CrashLogTests : IDisposable
         try { Assert.Null(new CrashLog(file).Write(Thrown(), fatal: true)); }
         finally { File.Delete(file); }
     }
+
+    [Fact]
+    public void Write_PublicClock_UsesUtcTimestamps()
+    {
+        var path = new CrashLog(_dir).Write(Thrown(), fatal: false)!;
+        var line = File.ReadAllLines(path).Single(l => l.StartsWith("Time: ", StringComparison.Ordinal));
+        var timestamp = line["Time: ".Length..].Split(' ')[0];
+
+        Assert.EndsWith("Z", timestamp, StringComparison.Ordinal);
+        Assert.Contains($"(UTC {timestamp})", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Write_MultipleInstancesSameTimestamp_CreatesOneFilePerWrite()
+    {
+        var now = new DateTime(2026, 1, 2, 3, 4, 5, 678);
+        const int instances = 4;
+        const int perInstance = 4;
+        var logs = Enumerable.Range(0, instances).Select(_ => new CrashLog(_dir, () => now)).ToList();
+        using var start = new ManualResetEventSlim(false);
+
+        var tasks = logs.SelectMany((log, instance) => Enumerable.Range(0, perInstance).Select(i => Task.Run(() =>
+        {
+            start.Wait();
+            return log.Write(Thrown($"instance {instance} write {i}"), fatal: false);
+        }))).ToArray();
+        start.Set();
+        var paths = await Task.WhenAll(tasks);
+
+        Assert.All(paths, path => Assert.NotNull(path));
+        Assert.Equal(instances * perInstance, paths.Distinct().Count());
+        var files = Directory.GetFiles(_dir, "crash-*.txt");
+        Assert.Equal(instances * perInstance, files.Length);
+        var text = string.Join("\n", files.Select(File.ReadAllText));
+        for (var instance = 0; instance < instances; instance++)
+            for (var i = 0; i < perInstance; i++)
+                Assert.Contains($"instance {instance} write {i}", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TakeUnseenFatal_ClockMovedBackward_StillReturnsNewestWrittenReport()
+    {
+        var now = new DateTime(2026, 1, 2, 3, 4, 5, 678);
+        var log = new CrashLog(_dir, () => now);
+        log.Write(Thrown("first"), fatal: true);
+        Thread.Sleep(20); // distinct filesystem write times
+        now = now.AddMinutes(-10);
+        var backwards = log.Write(Thrown("written later with an older filename"), fatal: true)!;
+        Assert.Contains("20260102-025405-678", Path.GetFileName(backwards));
+
+        var seen = new CrashLog(_dir).TakeUnseenFatal();
+
+        Assert.NotNull(seen);
+        Assert.Contains("written later with an older filename", File.ReadAllText(seen!));
+        Assert.False(File.Exists(backwards));
+        Assert.Empty(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
+    }
+
+    [Fact]
+    public void Prune_ClockMovedBackward_NeverDeletesJustWrittenReport()
+    {
+        var now = new DateTime(2026, 2, 1, 0, 0, 0);
+        var log = new CrashLog(_dir, () => now);
+        for (var i = 0; i < CrashLog.KeepReports; i++)
+        {
+            log.Write(Thrown("newer " + i), fatal: false);
+            now = now.AddMilliseconds(1);
+        }
+        now = now.AddDays(-1); // its filename now sorts as the oldest report
+        Thread.Sleep(20);
+        var backwards = log.Write(Thrown("backward clock"), fatal: false)!;
+
+        Assert.NotNull(backwards);
+        Assert.True(File.Exists(backwards));
+        var remaining = Directory.GetFiles(_dir, "crash-*.txt");
+        Assert.Equal(CrashLog.KeepReports, remaining.Length);
+        Assert.Contains(backwards, remaining);
+    }
+
+    [Fact]
+    public void TakeUnseenFatal_ExistingSeenFile_IsNotOverwritten()
+    {
+        var written = new CrashLog(_dir).Write(Thrown("fresh crash"), fatal: true)!;
+        var existingSeen = written[..^".txt".Length] + "-seen.txt";
+        File.WriteAllText(existingSeen, "older seen report");
+
+        var seen = new CrashLog(_dir).TakeUnseenFatal();
+
+        Assert.NotNull(seen);
+        Assert.NotEqual(existingSeen, seen);
+        Assert.True(File.Exists(seen));
+        Assert.Contains("fresh crash", File.ReadAllText(seen!));
+        Assert.Equal("older seen report", File.ReadAllText(existingSeen));
+        Assert.False(File.Exists(written));
+    }
+
+    [Fact]
+    public async Task TakeUnseenFatal_MultipleInstances_AreAtomicAndLoseNoReports()
+    {
+        var now = new DateTime(2026, 1, 2, 3, 4, 5, 678);
+        var log = new CrashLog(_dir, () => now);
+        log.Write(Thrown("newest crash"), fatal: true);
+        Thread.Sleep(20);
+        now = now.AddMilliseconds(1);
+        log.Write(Thrown("older crash"), fatal: true);
+        using var start = new ManualResetEventSlim(false);
+
+        var tasks = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+        {
+            start.Wait();
+            return new CrashLog(_dir).TakeUnseenFatal();
+        })).ToArray();
+        start.Set();
+        var results = await Task.WhenAll(tasks);
+
+        Assert.All(results.Where(r => r is not null), seen => Assert.True(File.Exists(seen)));
+        Assert.Empty(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
+        var seenFiles = Directory.GetFiles(_dir, "crash-*-seen.txt");
+        Assert.Equal(2, seenFiles.Length);
+        var text = string.Join("\n", seenFiles.Select(File.ReadAllText));
+        Assert.Contains("newest crash", text);
+        Assert.Contains("older crash", text);
+    }
 }

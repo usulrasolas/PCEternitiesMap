@@ -40,13 +40,20 @@ public sealed partial class PackItemViewModel : ViewModelBase
         foreach (var option in options.Where(o => !o.HasParent)) option.RefreshEnabled();
 
         // Depth-first: each option is immediately followed by its subtree; roots keep manifest order.
+        // Iterative so a very deep option chain cannot overflow the stack; visited keeps cycles finite.
         var ordered = new List<PackOptionItemViewModel>(options.Count);
         var visited = new HashSet<PackOptionItemViewModel>();
-        void AddSubtree(PackOptionItemViewModel option)
+        var stack = new Stack<PackOptionItemViewModel>();
+        void AddSubtree(PackOptionItemViewModel root)
         {
-            if (!visited.Add(option)) return;
-            ordered.Add(option);
-            foreach (var child in option.Children) AddSubtree(child);
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var option = stack.Pop();
+                if (!visited.Add(option)) continue;
+                ordered.Add(option);
+                for (var i = option.Children.Count - 1; i >= 0; i--) stack.Push(option.Children[i]);
+            }
         }
         foreach (var option in options.Where(o => !o.HasParent)) AddSubtree(option);
         foreach (var option in options) AddSubtree(option); // defensive: never drop an option in an unexpected cycle
