@@ -59,7 +59,7 @@ Data is stored in the platform's user application-data folder (`%APPDATA%\Eterni
 - [Error cards](docs/error-cards.md) — error card copy and crash report notes
 - [2.0 parity checklist](docs/parity-checklist.md) — 1.x features/settings mapped to 2.0 code and tests
 - [2.0 rework design spec](docs/superpowers/specs/2026-12-19-avalonia-rework-design.md)
-- Implementation plans: [Core](docs/superpowers/plans/2026-12-19-plan-1-core-engine.md), [Packs](docs/superpowers/plans/2026-12-20-plan-2-packs.md), [Avalonia app](docs/superpowers/plans/2026-12-20-plan-3-avalonia-app.md), [Scryfall images](docs/superpowers/plans/2026-12-20-plan-4-scryfall-images.md)
+- Implementation plans: [Core](docs/superpowers/plans/2026-12-19-plan-1-core-engine.md), [Packs](docs/superpowers/plans/2026-12-20-plan-2-packs.md), [Avalonia app](docs/superpowers/plans/2026-12-20-plan-3-avalonia-app.md), [Scryfall images](docs/superpowers/plans/2026-12-20-plan-4-scryfall-images.md), [Release and legacy removal](docs/superpowers/plans/2026-12-22-plan-5-release-and-legacy-removal.md)
 
 ## License and credits
 
