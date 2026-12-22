@@ -246,6 +246,7 @@
   <Style Selector="Button:not(.card):disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Button.FillDisabled}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Gold.EdgeFaint}" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
   </Style>
   <!-- Keyboard focus: a gold ring and halo (the board's main buttons are never focused, only overlay / modal ones). -->
@@ -428,6 +429,11 @@
     <Setter Property="BorderThickness" Value="3" />
     <Setter Property="BorderBrush" Value="{DynamicResource Gold.Bright}" />
   </Style>
+  <!-- Keyboard focus on a board cell: the same gold ring, so remote/keyboard users can see which cell Enter/Space acts on. -->
+  <Style Selector="controls|CardView:focus-visible Border#Glow">
+    <Setter Property="BorderThickness" Value="3" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Gold.Bright}" />
+  </Style>
   <!-- Cards in the overlay: a drop shadow with a faint gold halo around the clipped card. -->
   <Style Selector="Border.cardshadow">
     <Setter Property="Background" Value="Transparent" />
@@ -523,7 +529,7 @@
   </Style>
   <Style Selector="TextBlock.errorfooter">
     <Setter Property="FontSize" Value="14" />
-    <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="Margin" Value="0,6,4,0" />
   </Style>

@@ -75,6 +75,7 @@ public class ManifestReaderTests
         Assert.Equal("phenomenon", m.Cards[1].Kind);
         Assert.Equal("persistUntilPlaneswalk", Assert.Single(m.Cards[1].Behaviours).Type);
         Assert.Equal("ixalanGame", m.Cards[2].RequiresOption);
+        Assert.False(m.Cards[2].RequiresOptionMalformed);
         Assert.Equal("unsupported", m.Cards[2].Status);
         Assert.Null(m.Cards[2].ScryfallId);
         Assert.Empty(m.Cards[2].Behaviours);
@@ -220,6 +221,7 @@ public class ManifestReaderTests
     {
         var r = ManifestReader.Read(OneCard("\"kind\": \"plane\", \"image\": \"i.jpg\", \"requiresOption\": " + json));
         Assert.Equal(marker, r.Manifest!.Cards[0].RequiresOption);
+        Assert.True(r.Manifest.Cards[0].RequiresOptionMalformed);
         Assert.Contains("cards[0].requiresOption: expected text", r.Warnings);
     }
 
@@ -230,6 +232,7 @@ public class ManifestReaderTests
             + "\"scryfallId\": null, \"counterName\": null, \"behaviours\": null"));
         var c = r.Manifest!.Cards[0];
         Assert.Null(c.RequiresOption);
+        Assert.False(c.RequiresOptionMalformed);
         Assert.Null(c.Status);
         Assert.Null(c.ScryfallId);
         Assert.Null(c.CounterName);
@@ -321,5 +324,33 @@ public class ManifestReaderTests
         var r = ManifestReader.Read("{ \"formatVersion\": 1.0, \"id\": \"a\", \"name\": \"A\" }");
         Assert.Null(r.Error);
         Assert.Equal(1, r.Manifest!.FormatVersion);
+    }
+
+    [Fact]
+    public void Read_OptionParent_ParsesAndDefaultsToNull()
+    {
+        var r = ManifestReader.Read("""
+            { "formatVersion": 1, "id": "a", "name": "A", "options": [
+              { "id": "parent", "label": "P", "default": true },
+              { "id": "child", "label": "C", "default": false, "parent": "parent" },
+              { "id": "other", "label": "O", "default": false, "parent": null } ] }
+            """);
+        Assert.Null(r.Error);
+        Assert.Empty(r.Warnings);
+        Assert.Null(r.Manifest!.Options[0].Parent);
+        Assert.Equal("parent", r.Manifest.Options[1].Parent);
+        Assert.Null(r.Manifest.Options[2].Parent);
+    }
+
+    [Fact]
+    public void Read_WrongTypedOptionParent_WarnsAndIsAbsent()
+    {
+        var r = ManifestReader.Read("""
+            { "formatVersion": 1, "id": "a", "name": "A", "options": [
+              { "id": "child", "label": "C", "default": false, "parent": 5 } ] }
+            """);
+        Assert.Null(r.Error);
+        Assert.Null(r.Manifest!.Options[0].Parent);
+        Assert.Contains("options[0].parent: expected text", r.Warnings);
     }
 }

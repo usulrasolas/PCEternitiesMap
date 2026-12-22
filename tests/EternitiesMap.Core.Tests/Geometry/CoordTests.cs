@@ -42,13 +42,21 @@ public class CoordTests
         Assert.Equal(new Coord(0, 1), Coord.Orthogonals[0]);
     }
 
-    [Theory, InlineData(2, -1, 1, 1)]
-    public void Subtracting_Target_MovesTargetToOrigin(int x, int y, int tx, int ty)
+    [Theory]
+    [InlineData(2, -1, 1, 1, -1, 2)]
+    [InlineData(0, 0, 0, 0, 0, 0)]
+    [InlineData(-3, 4, -3, 4, 5, -1)]
+    [InlineData(5, 2, -2, 7, -4, 3)]
+    [InlineData(-4, -4, 2, -3, 1, 1)]
+    public void Subtracting_Target_MovesTargetToOrigin(int x, int y, int tx, int ty, int qx, int qy)
     {
-        var t = new Coord(tx, ty);
-        Assert.Equal(Coord.Origin, t - t);
+        var target = new Coord(tx, ty);
         var p = new Coord(x, y);
-        var q = new Coord(-1, 2);
-        Assert.Equal(p - q, (p - t) - (q - t)); // offsets preserved
+        var q = new Coord(qx, qy);
+
+        Assert.Equal(Coord.Origin, target - target);
+        Assert.Equal(new Coord(x - tx, y - ty), p - target);
+        Assert.Equal(new Coord(qx - tx, qy - ty), q - target);
+        Assert.Equal(p - q, (p - target) - (q - target)); // offsets preserved
     }
 }

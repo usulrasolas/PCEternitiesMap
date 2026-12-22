@@ -16,14 +16,36 @@ public sealed class ScryfallDiskCache
         _writeTemp = writeTemp;
     }
 
-    /// <summary>The cached file (.jpg or .png), or null when absent or <paramref name="scryfallId"/> is not a GUID.</summary>
+    /// <summary>The cached file (.jpg or .png) when it exists and holds a valid image, or null when absent, corrupt
+    /// or <paramref name="scryfallId"/> is not a GUID.</summary>
     public string? PathFor(string scryfallId)
     {
         if (!Guid.TryParse(scryfallId, out var guid)) return null;
         var stem = Path.Combine(_directory, guid.ToString("D"));
         foreach (var ext in new[] { ".jpg", ".png" })
-            if (File.Exists(stem + ext)) return stem + ext;
+        {
+            var candidate = stem + ext;
+            if (IsUsableImageFile(candidate)) return candidate;
+        }
         return null;
+    }
+
+    private static bool IsUsableImageFile(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists || file.Length <= 0 || file.Length > ImageBytes.MaxBytes) return false;
+            var header = new byte[4];
+            int read;
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            return ImageBytes.ExtensionFor(header[..read]) is not null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Validates, writes atomically and returns the final path; null when rejected or the write failed.</summary>

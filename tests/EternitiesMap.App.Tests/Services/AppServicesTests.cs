@@ -89,6 +89,20 @@ public sealed class AppServicesTests : IDisposable
     }
 
     [Fact]
+    public void Reload_AfterSuccessfulSave_DropsTheSettingsResetWarning()
+    {
+        WritePack(BuiltIn, "one", Pack("one"));
+        var store = new FakeStore(warning: "settings were reset");
+        var svc = AppServices.Load(BuiltIn, User, store);
+        Assert.Equal("settings were reset", Assert.Single(svc.StartupWarnings));
+
+        Assert.Null(svc.Save(new UserSettings()));
+        svc.Reload();
+
+        Assert.Empty(svc.StartupWarnings);
+    }
+
+    [Fact]
     public void Reload_PicksUpNewPacks()
     {
         WritePack(BuiltIn, "one", Pack("one"));

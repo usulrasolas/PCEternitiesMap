@@ -5,6 +5,7 @@
              xmlns:controls="using:EternitiesMap.App.Controls"
              x:Class="EternitiesMap.App.Views.OverlayView"
              x:DataType="vm:OverlayViewModel"
+             KeyboardNavigation.TabNavigation="Cycle"
              Background="{DynamicResource Scrim}">
   <!-- A pending choice, a zoomed card or a confirmation, centred over the board (at most 90% of the window). -->
   <UserControl.Styles>
@@ -65,21 +66,25 @@
                     </Border>
                   </Panel>
                 </Border></Border>
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}" HorizontalAlignment="Center">
-                  <Border Classes="explain">
-                    <Button Content="−" Command="{Binding Counter.Minus}"
-                            ToolTip.Tip="{Binding Counter.DisabledReason}" ToolTip.ShowOnDisabled="True" />
-                  </Border>
-                  <Border Classes="pill" VerticalAlignment="Center">
-                    <TextBlock>
-                      <Run Text="{Binding Counter.Value}" />
-                      <Run Text="{Binding Counter.CounterName}" />
-                    </TextBlock>
-                  </Border>
-                  <Border Classes="explain">
-                    <Button Content="+" Command="{Binding Counter.Plus}"
-                            ToolTip.Tip="{Binding Counter.DisabledReason}" ToolTip.ShowOnDisabled="True" />
-                  </Border>
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}" HorizontalAlignment="Center"
+                            IsVisible="{Binding HasCounterOrDetails}">
+                  <StackPanel Name="ZoomCounterRow" Orientation="Horizontal" Spacing="{DynamicResource Space.M}"
+                              VerticalAlignment="Center" IsVisible="{Binding HasCounter}">
+                    <Border Classes="explain">
+                      <Button Content="−" Command="{Binding Counter.Minus}"
+                              ToolTip.Tip="{Binding Counter.DisabledReason}" ToolTip.ShowOnDisabled="True" />
+                    </Border>
+                    <Border Classes="pill" VerticalAlignment="Center">
+                      <TextBlock>
+                        <Run Text="{Binding Counter.Value}" />
+                        <Run Text="{Binding Counter.CounterName}" />
+                      </TextBlock>
+                    </Border>
+                    <Border Classes="explain">
+                      <Button Content="+" Command="{Binding Counter.Plus}"
+                              ToolTip.Tip="{Binding Counter.DisabledReason}" ToolTip.ShowOnDisabled="True" />
+                    </Border>
+                  </StackPanel>
                   <Button Content="Card details" Command="{Binding CardDetailsCommand}" IsVisible="{Binding HasCardDetails}" />
                 </StackPanel>
               </StackPanel>

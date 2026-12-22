@@ -414,7 +414,7 @@
   public ActionResult NextTurn();                          // Active = NextOverride ?? player after Active; clear override; run OnUpkeep for every Active card; emit TurnAdvanced(player, Extra: override was used)
   public ActionResult ExtraTurn(string? player = null);    // default current Active; sets NextOverride
   public ActionResult SetActivePlayer(string player);      // no upkeep
-  public ActionResult RemovePlayer(string player);         // if Active removed → next player becomes Active (no upkeep); clears NextOverride if it was them
+  public ActionResult RemovePlayer(string player);         // if Active removed -> next turn starts at once (upkeep included), honoring NextOverride; clears NextOverride if it was them
   public string? NextTurnBlockedReason { get; }
   ```
   `Game` constructor: `players` null → `Turns == null`; else 2–12 distinct non-empty names, first = Active (UI handles "random first player" by ordering), else `ArgumentException`.

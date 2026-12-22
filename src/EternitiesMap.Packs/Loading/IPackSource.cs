@@ -9,6 +9,9 @@ public interface IPackSource
     /// <summary>One entry per pack folder (opaque key).</summary>
     IEnumerable<string> PackFolders();
 
+    /// <summary>Failures from the last <see cref="PackFolders"/> enumeration; clears them as they are taken.</summary>
+    IReadOnlyList<PackLoadFailure> TakeEnumerationFailures() => [];
+
     /// <summary>File text, or null if missing. Throws <see cref="IOException"/> if the file exists but cannot be read.</summary>
     string? ReadText(string folder, string relativePath);
 

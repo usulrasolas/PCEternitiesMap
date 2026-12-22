@@ -38,6 +38,9 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     /// <summary>The save error currently in <see cref="Banner"/>, so a later successful save or a reload knows whether to touch it.</summary>
     private string? _saveError;
 
+    /// <summary>The startup-warnings summary; a successful save resets transient banner messages back to it.</summary>
+    private string? _startupBanner;
+
     /// <param name="userPacksDir">The mods folder (normally <see cref="AppPaths.UserPacks"/>), opened by "Open mods folder".</param>
     /// <param name="random">Used for "random first player".</param>
     /// <param name="downloader">Used by "Download images now"; null disables it.</param>
@@ -73,7 +76,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         _loading = false;
 
         LoadPacks();
-        Banner = StartupSummary(services.StartupWarnings);
+        Banner = _startupBanner = StartupSummary(services.StartupWarnings);
     }
 
     /// <summary>Inverse of <see cref="GameSettings.CullDistantPlanes"/>.</summary>
@@ -208,7 +211,13 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     /// <summary>Reports progress on the UI thread.</summary>
     private sealed class DispatchedProgress(IUiDispatcher dispatcher, Action<DownloadProgress> apply) : IProgress<DownloadProgress>
     {
-        public void Report(DownloadProgress value) => dispatcher.Post(() => apply(value));
+        // Guard the UI subscriber: on a queued dispatcher a throwing binding would escape asynchronously and could
+        // abort the rest of the posted work.
+        public void Report(DownloadProgress value) => dispatcher.Post(() =>
+        {
+            try { apply(value); }
+            catch (Exception) { }
+        });
     }
 
     /// <summary>The services this menu uses (for crash reports).</summary>
@@ -282,10 +291,11 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         {
             Banner = _saveError = error;
         }
-        else if (_saveError is not null)
+        else
         {
-            if (Banner == _saveError) Banner = null;
+            // A successful save clears a stale save or transient banner (e.g. a failed link launch), keeping startup warnings.
             _saveError = null;
+            Banner = _startupBanner;
         }
     }
 
@@ -383,8 +393,9 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     {
         _services.Reload();
         LoadPacks();
+        _startupBanner = StartupSummary(_services.StartupWarnings);
         // A settings save error stays visible until a save succeeds.
-        if (_saveError is null || Banner != _saveError) Banner = StartupSummary(_services.StartupWarnings);
+        Banner = _saveError ?? _startupBanner;
     }
 
     private void LoadPacks()

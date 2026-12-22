@@ -8,8 +8,11 @@ namespace EternitiesMap.App.Services;
 /// <summary>Loads card images for <see cref="ImageCache"/>, keeping memory reasonable for a full catalog.</summary>
 public static class BitmapLoader
 {
-    /// <summary>Card images are never shown wider than this; larger files are decoded down to it.</summary>
-    public const int MaxCardWidth = 1000;
+    /// <summary>
+    /// Card images are never shown wider than this; larger files are decoded down to it. 1680 px covers the
+    /// ~1660 px maximum card display at 3840×2160 (the single-card overlay and 4× board zoom).
+    /// </summary>
+    public const int MaxCardWidth = 1680;
 
     private static readonly Uri CardBackUri = new("avares://EternitiesMap.App/Assets/card-back.jpg");
 

@@ -1,5 +1,6 @@
 using EternitiesMap.Core;
 using EternitiesMap.Core.Behaviours;
+using EternitiesMap.Packs.Manifest;
 using EternitiesMap.Packs.Settings;
 using EternitiesMap.Packs.Tests.TestSupport;
 
@@ -93,6 +94,115 @@ public sealed class UserSettingsTests : IDisposable
         var (_, warning) = new JsonUserSettingsStore(FilePath).Load();
         Assert.Equal(Reset + SavedAsBad, warning);
         Assert.Equal("garbage", File.ReadAllText(FilePath + ".bad"));
+    }
+
+    [Fact]
+    public void Store_ReadFailsAndCopyFails_DefaultsWithResetWarning_AndSaveProtectsOriginal()
+    {
+        const string original = "{ \"useScryfallImages\": true }";
+        Write(original);
+        var failCopy = true;
+        var store = new JsonUserSettingsStore(FilePath,
+            _ => throw new IOException("read failed"),
+            (source, dest, overwrite) =>
+            {
+                if (failCopy) throw new IOException("copy failed");
+                File.Copy(source, dest, overwrite);
+            });
+
+        var (s, warning) = store.Load();
+        Assert.Equal(Reset, warning);
+        Assert.Equal(new GameSettings(), s.Game);
+        Assert.False(File.Exists(FilePath + ".bad"));
+
+        Assert.Throws<IOException>(() => store.Save(new UserSettings { UseScryfallImages = true }));
+        Assert.Equal(original, File.ReadAllText(FilePath));
+        Assert.False(File.Exists(FilePath + ".bad"));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(FilePath)!, "*.tmp"));
+    }
+
+    [Fact]
+    public void Store_ReadFailsThenCopyWorks_SaveBacksUpOriginalAndWritesNewSettings()
+    {
+        const string original = "{ \"useScryfallImages\": true }";
+        Write(original);
+        var failRead = true;
+        var failCopy = true;
+        var store = new JsonUserSettingsStore(FilePath,
+            path => failRead ? throw new IOException("read failed") : File.ReadAllText(path),
+            (source, dest, overwrite) =>
+            {
+                if (failCopy) throw new IOException("copy failed");
+                File.Copy(source, dest, overwrite);
+            });
+
+        var (s, warning) = store.Load();
+        Assert.Equal(Reset, warning);
+        Assert.False(s.UseScryfallImages);
+        Assert.False(File.Exists(FilePath + ".bad"));
+
+        failRead = false;
+        failCopy = false;
+        store.Save(new UserSettings { UseScryfallImages = true });
+        Assert.Equal(original, File.ReadAllText(FilePath + ".bad"));
+        var (saved, saveWarning) = new JsonUserSettingsStore(FilePath).Load();
+        Assert.Null(saveWarning);
+        Assert.True(saved.UseScryfallImages);
+
+        // The backup flag was cleared, so a later save doesn't depend on copying again.
+        failCopy = true;
+        store.Save(new UserSettings { UseScryfallImages = false });
+        Assert.Equal(original, File.ReadAllText(FilePath + ".bad"));
+        Assert.False(new JsonUserSettingsStore(FilePath).Load().Settings.UseScryfallImages);
+    }
+
+    [Fact]
+    public void Store_CorruptCopyFails_DefaultsWithoutSavedCopy_ThenSaveRetriesBackup()
+    {
+        const string corrupt = "garbage";
+        Write(corrupt);
+        var failCopy = true;
+        var store = new JsonUserSettingsStore(FilePath, File.ReadAllText,
+            (source, dest, overwrite) =>
+            {
+                if (failCopy) throw new IOException("copy failed");
+                File.Copy(source, dest, overwrite);
+            });
+
+        var (s, warning) = store.Load();
+        Assert.Equal(Reset, warning);
+        Assert.Equal(new GameSettings(), s.Game);
+        Assert.False(File.Exists(FilePath + ".bad"));
+
+        Assert.Throws<IOException>(() => store.Save(new UserSettings { UseScryfallImages = true }));
+        Assert.Equal(corrupt, File.ReadAllText(FilePath));
+
+        failCopy = false;
+        store.Save(new UserSettings { UseScryfallImages = true });
+        Assert.Equal(corrupt, File.ReadAllText(FilePath + ".bad"));
+        Assert.True(new JsonUserSettingsStore(FilePath).Load().Settings.UseScryfallImages);
+    }
+
+    [Fact]
+    public void Store_CorruptBackupSucceeds_SaveDoesNotCopyAgain()
+    {
+        const string corrupt = "garbage";
+        Write(corrupt);
+        var copies = 0;
+        var store = new JsonUserSettingsStore(FilePath, File.ReadAllText, (source, dest, overwrite) =>
+        {
+            if (copies++ > 0) throw new IOException("unexpected second copy");
+            File.Copy(source, dest, overwrite);
+        });
+
+        var (_, warning) = store.Load();
+        Assert.Equal(Reset + SavedAsBad, warning);
+        Assert.Equal(corrupt, File.ReadAllText(FilePath + ".bad"));
+
+        store.Save(new UserSettings { UseScryfallImages = true });
+        Assert.Equal(1, copies);
+        Assert.Equal(corrupt, File.ReadAllText(FilePath + ".bad"));
+        Assert.True(new JsonUserSettingsStore(FilePath).Load().Settings.UseScryfallImages);
     }
 
     [Fact]
@@ -220,6 +330,33 @@ public sealed class UserSettingsTests : IDisposable
         Assert.True(r2.IsPackEnabled("p2"));
         Assert.False(r2.IsOptionOn("p1", "o1"));
         Assert.Equal("false", r2.Get("p1", "b"));
+    }
+
+    [Fact]
+    public void Settings_KindOptions_DefaultOn_AndPersistInSettingsJson()
+    {
+        var catalog = Catalog();
+        var defaults = new ResolvedPackSettings(catalog, new UserSettings());
+        Assert.True(defaults.IsOptionOn("p1", StandardPackOptions.IncludePlanesId));
+        Assert.True(defaults.IsOptionOn("p1", StandardPackOptions.IncludePhenomenaId));
+
+        var store = new JsonUserSettingsStore(FilePath);
+        store.Save(new UserSettings
+        {
+            Options = new Dictionary<string, bool>
+            {
+                ["p1/includePlanes"] = false,
+                ["p1/includePhenomena"] = true,
+            },
+        });
+        var text = File.ReadAllText(FilePath);
+        Assert.Contains("\"p1/includePlanes\": false", text);
+        var (loaded, warning) = store.Load();
+        Assert.Null(warning);
+        Assert.Equal(new Dictionary<string, bool> { ["p1/includePlanes"] = false, ["p1/includePhenomena"] = true }, loaded.Options);
+        var resolved = new ResolvedPackSettings(catalog, loaded);
+        Assert.False(resolved.IsOptionOn("p1", StandardPackOptions.IncludePlanesId));
+        Assert.True(resolved.IsOptionOn("p1", StandardPackOptions.IncludePhenomenaId));
     }
 
     [Fact]

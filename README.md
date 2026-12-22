@@ -1,27 +1,66 @@
-# PCEternitiesMap
- A Planechase Eternities Map Program (Currently for Windows PC or other .NET compatible systems)
+# Eternities Map
 
-This is a program to emulate the Blind Eternities Map variant of planechase (https://magic.wizards.com/en/articles/archive/feature/eternities-map-2010-07-19-0) for Magic the Gathering. This is a fan project, 100% free and open source and monitization free. Created to be simple to use, allow players to play in a more convenient way than using a secondary or oversized table, as well as making this format more accessible to a variety of players old and new.
+A free, open-source companion app for the **Blind Eternities Map** variant of Magic: The Gathering Planechase. It runs the map on a TV or monitor so the table does not need a second table of cards.
 
-We're dedicated to being an open-source program with no in-app purchases, ads, monitization and no internet connection required once downloaded. We only wanted to play this format on our tv without using a 2nd table and the extra time and hassle of tracking a large eternities map game. Commits/Pulls/Contributions are welcome as this is a labor of love put together with extra time and metal willpower!
+The current **2.0 rework** is a cross-platform .NET 10 / C# / Avalonia desktop app. The original 1.x VB.NET WinForms app is still kept under `EternitiesMap/` while the 2.0 parity checklist and release packaging are finished; it is not part of `EternitiesMap2.sln`.
 
-Featured on Tolarian Academy Video about Blind Eternites Map variant! (https://www.youtube.com/watch?v=TGJaJ29Zs6o) It's an honor! Thanks for all the great praise!
+## Features
 
-So far features include:
+- Scalable 25-cell Eternities Map board that fits any window (720p to 4K, ultrawide, portrait), with mouse-wheel/pinch zoom, drag pan, and a Reset view control/shortcut.
+- Card packs loaded at runtime from `packs/` and the user mods folder; no card names or images are baked into code.
+- Per-pack **Include planes** / **Include phenomena** toggles, nested pack options, and pack-declared settings.
+- Classic, Official (in-deck) and On-the-map phenomena modes; the classic default is a 25% hellride phenomenon chance (0% on a normal walk).
+- Toasts, event log, status line, glowing legal targets, must-acknowledge reminders, and undo.
+- Named counters with automatic upkeep/chaos/enter/threshold behaviours where packs declare them.
+- Optional 2–12 player turn tracker with upkeep triggers, extra turns, active-player overrides, and player removal.
+- Bundled card images, plus an opt-in Scryfall high-resolution image downloader/cache (the game never waits for the network).
+- 12 themed error cards and local crash reports.
 
-* New game/refresh table
-* 3 Distance diagonal grid to see all adjacent discovered planes
-* choosing new planes
-* Putting counters on planes (Aretopolis, Kilnspire District, etc.)
-* Finite Persistant Map Mode
-* card event handling
-* chaos triggers that involve extra card display
-* Phenomenon Support
-* a bunch of options to customize gameplay
-* percentage chance for helljump phenomenon (0% to disable)(Default: 50%)
-* percentage chance for normal movement phenomenon (0% to disable)(Default: 0%)
-* disable/enable normal planeschase. (after 1.0)
+## Build, run and test
 
-Development and Expansion Resumed 6/2021 after hiatus
- Now implementing Codacy code review and rating system! Feel free to fork and pull request. If we like you're work you probably will be invited to work with us! This is a community labor of love, we want to make sure anyone who wants to be involved is and there's complete transparency!
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/9a426a15bae646598aaccd7e6b18da40)](https://www.codacy.com/gh/usulrasolas/PCEternitiesMap/dashboard?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=usulrasolas/PCEternitiesMap&amp;utm_campaign=Badge_Grade)
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) (and Python 3 for the contrast check).
+
+```bash
+dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Network"
+python tools/contrast.py
+dotnet run --project src/EternitiesMap.Desktop
+```
+
+Release publish profiles (`win-x64`, `osx-arm64`, `osx-x64`, `linux-x64`) are under `src/EternitiesMap.Desktop/Properties/PublishProfiles/`:
+
+```bash
+dotnet publish src/EternitiesMap.Desktop -c Release -p:PublishProfile=win-x64
+```
+
+The publish output contains the app, the `packs/` folder, and the licence/notice files (`LICENSE`, `THIRD-PARTY-NOTICES.txt`, `OFL.txt`).
+
+## Card packs and mods
+
+Built-in packs live in `packs/<packId>/`; user packs/mods live in the app-data `EternitiesMap/packs/` folder (opened by **Open mods folder** in the start menu). A user pack with the same `id` as a built-in pack replaces it whole.
+
+A pack is a folder with `pack.json` and its images. Every pack automatically gets the standard `includePlanes` and `includePhenomena` options (both default on); packs can declare options, nested `parent` options, settings, and cards with behaviours. See the [pack format in the design spec](docs/superpowers/specs/2026-12-19-avalonia-rework-design.md#82-packjson) and the built-in packs for examples.
+
+## Images
+
+Bundled images are used by default and the app works offline. Turning on **Use Scryfall images when available** makes the app prefer cached images from Scryfall, download missing ones in the background at a polite rate, and cache them under the app-data `EternitiesMap/cache/scryfall/` folder. Failures fall back to the bundled image or the card-back placeholder.
+
+## Settings, mods and logs
+
+Data is stored in the platform's user application-data folder (`%APPDATA%\EternitiesMap` on Windows, `~/Library/Application Support/EternitiesMap` on macOS, `~/.local/share/EternitiesMap` on Linux):
+
+- `settings.json` — game settings, pack enable/option/setting choices, Scryfall image preference
+- `packs/` — user mods
+- `cache/scryfall/` — downloaded Scryfall images
+- `logs/` — local crash reports (`crash-*.txt`); nothing is sent automatically
+
+## Documentation
+
+- [Design guide](docs/design-guide.md) — Blind Eternities theme tokens and contrast rules
+- [Error cards](docs/error-cards.md) — error card copy and crash report notes
+- [2.0 parity checklist](docs/parity-checklist.md) — 1.x features/settings mapped to 2.0 code and tests
+- [2.0 rework design spec](docs/superpowers/specs/2026-12-19-avalonia-rework-design.md)
+- Implementation plans: [Core](docs/superpowers/plans/2026-12-19-plan-1-core-engine.md), [Packs](docs/superpowers/plans/2026-12-20-plan-2-packs.md), [Avalonia app](docs/superpowers/plans/2026-12-20-plan-3-avalonia-app.md), [Scryfall images](docs/superpowers/plans/2026-12-20-plan-4-scryfall-images.md)
+
+## License and credits
+
+This project is licensed under the GNU GPL v3 — see [LICENSE](LICENSE). The embedded Planewalker and Planewalker Dings fonts remain separately licensed under the SIL Open Font License 1.1 ([`OFL.txt`](src/EternitiesMap.App/Assets/Fonts/OFL.txt)). It is an unofficial fan project, not endorsed by Wizards of the Coast; Magic: The Gathering, Planechase, and all card art and assets belong to their original owners. Third-party library/font notices are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt); card-set credits, font licences, and symbol provenance are listed in [`src/EternitiesMap.App/Assets/credits.txt`](src/EternitiesMap.App/Assets/credits.txt) and [`docs/design-guide.md`](docs/design-guide.md).

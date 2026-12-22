@@ -82,6 +82,15 @@ public class BoardViewTests
     private static Rect BoundsIn(Visual control, Visual root) =>
         new(control.TranslatePoint(default, root) ?? throw new InvalidOperationException("not in tree"), control.Bounds.Size);
 
+    /// <summary>Like <see cref="BoundsIn"/>, but includes render transforms (zoom/pan on the board surface).</summary>
+    private static Rect VisualRect(Visual control, Visual root)
+    {
+        var topLeft = control.TranslatePoint(default, root) ?? throw new InvalidOperationException("not in tree");
+        var bottomRight = control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), root)
+                          ?? throw new InvalidOperationException("not in tree");
+        return new Rect(topLeft, bottomRight);
+    }
+
     private static Point Centre(Visual control, Visual root) => BoundsIn(control, root).Center;
 
     /// <summary>The geometry DiamondPanel uses: BoardLayout for the window, inside the theme's outer margin (Space.Outer).</summary>
@@ -108,6 +117,33 @@ public class BoardViewTests
         window.UpdateLayout();
     }
 
+    private static BoardViewport Viewport(BoardView view) => Named<BoardViewport>(view, "BoardViewport");
+
+    private static void Wheel(Window window, Point at, double notches)
+    {
+        window.MouseWheel(at, new Vector(0, notches), RawInputModifiers.None);
+        window.UpdateLayout();
+    }
+
+    private static void Drag(Window window, Point from, Vector by)
+    {
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(from + by, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(from + by, MouseButton.Left);
+        window.UpdateLayout();
+    }
+
+    private static Rect Union(IReadOnlyList<Rect> rects) => new(
+        rects.Min(r => r.X), rects.Min(r => r.Y),
+        rects.Max(r => r.Right) - rects.Min(r => r.X), rects.Max(r => r.Bottom) - rects.Min(r => r.Y));
+
+    private static void AssertRectEqual(Rect expected, Rect actual, string what = "")
+    {
+        Assert.True(Math.Abs(expected.X - actual.X) < Eps && Math.Abs(expected.Y - actual.Y) < Eps
+                    && Math.Abs(expected.Width - actual.Width) < Eps && Math.Abs(expected.Height - actual.Height) < Eps,
+            $"{what}: expected {expected}, got {actual}");
+    }
+
     private static void Key(Window window, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         window.KeyPress(key, modifiers, PhysicalKey.None, null);
@@ -118,7 +154,7 @@ public class BoardViewTests
     private static bool Inside(Rect inner, Rect outer) =>
         inner.X >= outer.X - Eps && inner.Y >= outer.Y - Eps && inner.Right <= outer.Right + Eps && inner.Bottom <= outer.Bottom + Eps;
 
-    private static readonly string[] MainButtons = ["PlaneswalkButton", "ChaosButton", "UndoButton", "LogButton", "MenuButton"];
+    private static readonly string[] MainButtons = ["PlaneswalkButton", "ChaosButton", "UndoButton", "LogButton", "MenuButton", "ResetViewButton"];
 
     [AvaloniaTheory]
     [InlineData(1280, 720)]
@@ -674,16 +710,175 @@ public class BoardViewTests
         Assert.Equal(1, vm.ActiveCounters[0].Value); // and didn't roll Chaos again
         Key(window, Avalonia.Input.Key.Escape);
 
-        // The board's main buttons never take keyboard focus; overlay/modal buttons do.
+        // The board's main buttons never take keyboard focus; tracker and overlay/modal buttons do.
         var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
-        var main = MainButtons.Append("StatusCancelButton").Select(n => Named<Button>(view, n))
-            .Concat([Named<Button>(strip, "NextTurnButton"), Named<Button>(strip, "ExtraTurnButton")])
-            .Concat(strip.GetVisualDescendants().OfType<Button>().Where(b => b.CommandParameter is "Ann" or "Bob"))
+        var boardButtons = MainButtons.Append("StatusCancelButton").Select(n => Named<Button>(view, n))
             .Concat(view.GetVisualDescendants().OfType<Button>().Where(b => b.Content as string is "+" or "−"))
             .ToList();
-        Assert.Equal(12, main.Count);
-        Assert.All(main, b => Assert.False(b.Focusable, b.Name ?? b.Content?.ToString() ?? b.CommandParameter?.ToString()));
+        Assert.Equal(9, boardButtons.Count);
+        Assert.All(boardButtons, b => Assert.False(b.Focusable, b.Name ?? b.Content?.ToString() ?? b.CommandParameter?.ToString()));
+        var trackerButtons = new[] { Named<Button>(strip, "NextTurnButton"), Named<Button>(strip, "ExtraTurnButton") }
+            .Concat(strip.GetVisualDescendants().OfType<Button>().Where(b => b.CommandParameter is "Ann" or "Bob"))
+            .ToList();
+        Assert.Equal(4, trackerButtons.Count);
+        Assert.All(trackerButtons, b => Assert.True(b.Focusable, b.Name ?? b.Content?.ToString() ?? b.CommandParameter?.ToString()));
         Assert.True(Named<Button>(view, "ModalOkButton").Focusable);
+    }
+
+    [AvaloniaFact]
+    public void Board_CardView_KeyboardFocus_EnterAndSpaceZoomCard()
+    {
+        var game = Started();
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+
+        var east = CardAt(view, East);
+        Assert.True(east.Focusable);
+        Assert.True(east.Focus(NavigationMethod.Tab));
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(east.IsFocused);
+        Assert.Contains(":focus-visible", east.Classes);
+        var glow = Named<Border>(east, "Glow");
+        Assert.Equal(new Thickness(3), glow.BorderThickness);
+        Assert.Same(Token<Avalonia.Media.IBrush>("Gold.Bright"), glow.BorderBrush);
+
+        Key(window, Avalonia.Input.Key.Enter);
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        Assert.Null(game.State.Pending);
+        Key(window, Avalonia.Input.Key.Escape);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(vm.Overlay);
+
+        var origin = CardAt(view, Coord.Origin);
+        Assert.True(origin.Focus(NavigationMethod.Tab));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(origin.IsFocused);
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ZoomOverlay>(vm.Overlay); // Space zoomed the focused card instead of planeswalking
+        Assert.Null(game.State.Pending);
+        Key(window, Avalonia.Input.Key.Escape);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(vm.Overlay);
+
+        // Clicking a card that opens the zoom overlay leaves the focus on the overlay's button.
+        Click(window, Centre(east, window));
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var focused = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Same(overlay, focused.FindAncestorOfType<OverlayView>());
+        Key(window, Avalonia.Input.Key.Escape);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(vm.Overlay);
+
+        // Clicking an empty cell does not leave focus on its card: Space still planeswalks.
+        var empty = CardAt(view, new Coord(2, 0));
+        Click(window, Centre(empty, window));
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(view.IsFocused);
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+    }
+
+    [AvaloniaFact]
+    public void Board_TrackerMouseClick_NextTurn_LeavesSpaceToPlaneswalk()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
+        var next = Named<Button>(strip, "NextTurnButton");
+
+        Click(window, Centre(next, window));
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.Equal("Bob", game.State.Turns!.Active);
+        Assert.True(view.IsFocused);
+        Assert.Same(view, window.FocusManager?.GetFocusedElement());
+
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending); // Space planeswalked
+        Assert.Equal("Bob", game.State.Turns!.Active); // and did not advance the turn again
+    }
+
+    [AvaloniaFact]
+    public void Board_TrackerKeyboard_ButtonsActivate()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
+        Button Player(string name) => strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == name);
+
+        var next = Named<Button>(strip, "NextTurnButton");
+        Assert.True(next.Focusable);
+        Assert.True(next.Focus());
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Equal("Bob", game.State.Turns!.Active);
+        Assert.Null(game.State.Pending); // Space pressed the focused button, not Planeswalk
+        Assert.True(next.IsFocused); // keyboard activation does not move focus to the board
+
+        var extra = Named<Button>(strip, "ExtraTurnButton");
+        Assert.True(extra.Focusable);
+        Assert.True(extra.Focus());
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Equal("Bob", game.State.Turns!.NextOverride);
+        Assert.Null(game.State.Pending);
+        Assert.True(extra.IsFocused);
+
+        var ann = Player("Ann");
+        Assert.True(ann.Focusable);
+        Assert.True(ann.Focus());
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Equal("Ann", game.State.Turns!.Active);
+        Assert.Null(game.State.Pending);
+    }
+
+    [AvaloniaFact]
+    public void Board_TrackerKeyboard_PlayerContextMenu_OpensAndExecutes()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        var strip = view.GetVisualDescendants().OfType<TrackerStrip>().Single();
+        Button Player(string name) => strip.GetVisualDescendants().OfType<Button>().Single(b => b.CommandParameter as string == name);
+
+        var ann = Player("Ann");
+        Assert.True(ann.Focus());
+        Key(window, Avalonia.Input.Key.F10, RawInputModifiers.Shift);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var menu = Assert.IsType<ContextMenu>(strip.PlayerMenu);
+        Assert.True(menu.IsOpen);
+        var items = menu.Items.Cast<MenuItem>().ToList();
+        Assert.Equal(["Takes the next turn", "Remove from the game"], items.Select(i => i.Header as string));
+        Assert.All(items, i => Assert.Equal("Ann", i.CommandParameter));
+        Assert.True(items[0].IsFocused);
+
+        items[0].Command!.Execute(items[0].CommandParameter);
+        menu.Close();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.Equal("Ann", game.State.Turns!.NextOverride);
+
+        // The keyboard menu shortcut opens the same menu for another player.
+        var bob = Player("Bob");
+        Assert.True(bob.Focus());
+        Key(window, Avalonia.Input.Key.F10, RawInputModifiers.Shift);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var appsMenu = Assert.IsType<ContextMenu>(strip.PlayerMenu);
+        Assert.True(appsMenu.IsOpen);
+        var bobItems = appsMenu.Items.Cast<MenuItem>().ToList();
+        Assert.Equal(["Takes the next turn", "Remove from the game"], bobItems.Select(i => i.Header as string));
+        Assert.All(bobItems, i => Assert.Equal("Bob", i.CommandParameter));
+        Assert.True(bobItems[0].IsFocused);
+        appsMenu.Close();
     }
 
     [AvaloniaTheory]
@@ -889,6 +1084,7 @@ public class BoardViewTests
         Assert.Equal("Second", vm.Modal?.Text);
         Assert.Null(game.State.Pending); // Space acknowledged instead of planeswalking
 
+        _clock.Advance(TimeSpan.FromMilliseconds(300)); // the acknowledgement guard ignores a second press within 300 ms
         Key(window, Avalonia.Input.Key.Enter);
         Assert.Null(vm.Modal);
         Assert.Null(game.State.Pending);
@@ -923,13 +1119,644 @@ public class BoardViewTests
         Assert.Equal(new PlayerMessage("Finish the current step first", MessageKind.Warning), vm.Toasts.Visible.Last());
         Assert.Equal(0, vm.ActiveCounters[0].Value);
 
-        // The zoom overlay's counter buttons get the same treatment.
+        // Idle zoom overlay counter buttons are enabled and use the same explain wrapper.
         vm.PlaneswalkCommand.Execute(null);
         vm.CellCommand.Execute(Coord.Origin);
         window.UpdateLayout();
         var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
         var zoomButtons = overlay.GetVisualDescendants().OfType<Button>().Where(b => b.Content as string is "+" or "−").ToList();
         Assert.Equal(2, zoomButtons.Count);
-        Assert.All(zoomButtons, b => Assert.Contains("explain", ((Border)b.Parent!).Classes));
+        Assert.All(zoomButtons, b =>
+        {
+            Assert.True(b.IsEffectivelyEnabled);
+            Assert.Contains("explain", ((Border)b.Parent!).Classes);
+        });
+    }
+
+    [AvaloniaFact]
+    public void Board_ZoomOverlayBehindModal_CounterButtonsDisabledWithReason()
+    {
+        var card = Plane("P0", "scroll");
+        var vm = Board(Started(card), initial: [new ChaosRolled(card, false), new Reminder(card, "Wait", true)]);
+        var (window, view) = Show(vm);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        Assert.NotNull(vm.Modal);
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var zoomButtons = overlay.GetVisualDescendants().OfType<Button>().Where(b => b.Content as string is "+" or "−").ToList();
+        Assert.Equal(2, zoomButtons.Count);
+        Assert.All(zoomButtons, b =>
+        {
+            Assert.False(b.IsEffectivelyEnabled);
+            Assert.Equal(BoardViewModel.AcknowledgeFirst, ToolTip.GetTip(b));
+            Assert.Contains("explain", ((Border)b.Parent!).Classes);
+        });
+    }
+
+    // ---- Board zoom and pan (issue #68) ----
+
+    [AvaloniaFact]
+    public void Board_WheelZoom_ScalesCells_AndClamps()
+    {
+        var (window, view) = Show(Board(Started()), 1920, 1080);
+        var viewport = Viewport(view);
+        var origin = CardAt(view, Coord.Origin);
+        var fit = VisualRect(origin, window);
+        var boardCentre = VisualRect(viewport, window).Center;
+
+        Wheel(window, boardCentre, 1);
+
+        Assert.True(viewport.Zoom > 1, $"zoom {viewport.Zoom}");
+        var zoomed = VisualRect(origin, window);
+        Assert.Equal(fit.Width * viewport.Zoom, zoomed.Width, 1.0);
+        Assert.Equal(fit.Height * viewport.Zoom, zoomed.Height, 1.0);
+        Assert.True(zoomed.Width > fit.Width + Eps && zoomed.Height > fit.Height + Eps, $"{fit} -> {zoomed}");
+
+        Wheel(window, boardCentre, 50);
+        Assert.Equal(BoardViewport.MaxZoom, viewport.Zoom, 3);
+        Wheel(window, boardCentre, -100);
+        Assert.Equal(BoardViewport.MinZoom, viewport.Zoom, 3);
+        AssertRectEqual(fit, VisualRect(origin, window), "reset by zooming out");
+        Assert.Equal(0, viewport.Pan.X, 3);
+        Assert.Equal(0, viewport.Pan.Y, 3);
+    }
+
+    [AvaloniaFact]
+    public void Board_WheelZoom_KeepsThePointUnderTheCursorFixed()
+    {
+        var (window, view) = Show(Board(Started()), 1920, 1080);
+        var viewport = Viewport(view);
+        var boardCentre = VisualRect(viewport, window).Center;
+        Wheel(window, boardCentre, 2); // zoom in around the centre so the next zoom has room to pan
+
+        var card = CardAt(view, East);
+        var before = VisualRect(card, window);
+        var pointer = new Point(before.X + 0.7 * before.Width, before.Y + 0.35 * before.Height);
+        var relBefore = new Point((pointer.X - before.X) / before.Width, (pointer.Y - before.Y) / before.Height);
+
+        Wheel(window, pointer, 1);
+
+        var after = VisualRect(card, window);
+        Assert.True(viewport.Zoom > 1.3, $"zoom {viewport.Zoom}");
+        var relAfter = new Point((pointer.X - after.X) / after.Width, (pointer.Y - after.Y) / after.Height);
+        Assert.Equal(relBefore.X, relAfter.X, 0.02);
+        Assert.Equal(relBefore.Y, relAfter.Y, 0.02);
+    }
+
+    [AvaloniaFact]
+    public void Board_DragPansZoomedBoard_AndClickWithoutDragStillActivatesCell()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm, 1920, 1080);
+        var viewport = Viewport(view);
+        Wheel(window, VisualRect(viewport, window).Center, 4);
+        Assert.True(viewport.Zoom > 1.3, $"zoom {viewport.Zoom}");
+
+        var origin = CardAt(view, Coord.Origin);
+        var before = VisualRect(origin, window);
+        var delta = new Vector(40, 25);
+        Drag(window, before.Center, delta);
+
+        var after = VisualRect(origin, window);
+        Assert.Equal(before.X + delta.X, after.X, 1.0);
+        Assert.Equal(before.Y + delta.Y, after.Y, 1.0);
+        Assert.Null(vm.Overlay); // a drag is not a tap
+        Assert.False(vm.IsChoosingWalkTarget);
+
+        Click(window, after.Center);
+
+        Assert.IsType<ZoomOverlay>(vm.Overlay); // a click without drag still activates the cell
+    }
+
+    [AvaloniaFact]
+    public void Board_WalkTargetClick_WorksWhileZoomedAndPanned()
+    {
+        var game = Started();
+        var vm = Board(game);
+        var (window, view) = Show(vm, 1920, 1080);
+        var viewport = Viewport(view);
+        var viewportRect = VisualRect(viewport, window);
+        Wheel(window, viewportRect.Center, 3);
+
+        var east = CardAt(view, East);
+        var before = VisualRect(east, window);
+        var delta = new Vector(-30, -15);
+        Drag(window, before.Center, delta);
+        var moved = VisualRect(east, window);
+        Assert.Equal(before.X + delta.X, moved.X, 1.0);
+        Assert.Equal(before.Y + delta.Y, moved.Y, 1.0);
+        Assert.True(Inside(moved, viewportRect), $"target {moved} outside board area {viewportRect}");
+
+        Click(window, Centre(Named<Button>(view, "PlaneswalkButton"), window));
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        Click(window, moved.Center);
+
+        Assert.Null(game.State.Pending);
+        Assert.Equal("P3", Assert.Single(game.State.Map[Coord.Origin]).Name);
+        Assert.Contains("Planeswalked to P3", vm.Toasts.Visible.Select(m => m.Text));
+    }
+
+    [AvaloniaFact]
+    public void Board_ResetControlAndShortcut_RestoreFitLayout()
+    {
+        var (window, view) = Show(Board(Started()), 1920, 1080);
+        var viewport = Viewport(view);
+        var layout = ExpectedLayout(1920, 1080);
+        var origin = CardAt(view, Coord.Origin);
+        var fit = VisualRect(origin, window);
+        var reset = Named<Button>(view, "ResetViewButton");
+        Assert.True(reset.IsEffectivelyVisible);
+        Assert.True(Inside(VisualRect(reset, window), new Rect(0, 0, 1920, 1080)));
+
+        Wheel(window, VisualRect(viewport, window).Center, 4);
+        Drag(window, VisualRect(viewport, window).Center, new Vector(30, 20));
+        Assert.True(viewport.Zoom > 1.3, $"zoom {viewport.Zoom}");
+        Assert.True(Math.Abs(viewport.Pan.X) > Eps || Math.Abs(viewport.Pan.Y) > Eps, $"pan {viewport.Pan}");
+
+        Click(window, Centre(reset, window));
+
+        Assert.Equal(BoardViewport.MinZoom, viewport.Zoom, 6);
+        Assert.Equal(0, viewport.Pan.X, 6);
+        Assert.Equal(0, viewport.Pan.Y, 6);
+        AssertRectEqual(fit, VisualRect(origin, window), "reset button");
+        Assert.Equal(layout.CellWidth, VisualRect(origin, window).Width, 0.5);
+
+        Wheel(window, VisualRect(viewport, window).Center, 4);
+        Assert.True(viewport.Zoom > 1.3);
+        Key(window, Avalonia.Input.Key.R);
+
+        Assert.Equal(BoardViewport.MinZoom, viewport.Zoom, 6);
+        Assert.Equal(0, viewport.Pan.X, 6);
+        Assert.Equal(0, viewport.Pan.Y, 6);
+        AssertRectEqual(fit, VisualRect(origin, window), "R shortcut");
+    }
+
+    [AvaloniaFact]
+    public void Board_ZoomPan_OnlyMovesCells_ClippedToBoardArea_PanelsToastsOverlayFixed()
+    {
+        var vm = Board(Started(players: ["Ann", "Bob"]));
+        var (window, view) = Show(vm, 1920, 1080);
+        var viewport = Viewport(view);
+        var boardArea = ExpectedLayout(1920, 1080).Board;
+        var viewportRect = VisualRect(viewport, window);
+        Assert.True(viewport.ClipToBounds);
+        Assert.True(Inside(viewportRect, boardArea) && Inside(boardArea, viewportRect), $"viewport {viewportRect} vs board {boardArea}");
+        Assert.All(Cards(view), c => Assert.True(c.GetVisualAncestors().Contains(viewport), "card outside board viewport"));
+
+        vm.ShowReason("Stay put");
+        window.UpdateLayout();
+        var panels = view.GetVisualDescendants().OfType<Control>()
+            .Where(c => c.Parent is DiamondPanel && DiamondPanel.GetRegion(c) is DiamondRegion.TopBars or DiamondRegion.LeftPanel or DiamondRegion.RightPanel)
+            .ToDictionary(c => c, c => VisualRect(c, window));
+        Assert.NotEmpty(panels);
+        var toast = view.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("toast"));
+        var toastBefore = VisualRect(toast, window);
+
+        Wheel(window, viewportRect.Center, 4);
+        var originCard = CardAt(view, Coord.Origin);
+        var eastCard = CardAt(view, East);
+        var gap = new Point((VisualRect(originCard, window).Right + VisualRect(eastCard, window).Left) / 2,
+            VisualRect(originCard, window).Center.Y);
+        var panBefore = viewport.Pan;
+        Drag(window, gap, new Vector(30, 20)); // drag on the board background (gap between cells)
+        Assert.True(Math.Abs(viewport.Pan.X - panBefore.X) > Eps || Math.Abs(viewport.Pan.Y - panBefore.Y) > Eps,
+            $"drag on the background did not pan: {panBefore} -> {viewport.Pan}");
+        Assert.True(viewport.Zoom > 1.3, $"zoom {viewport.Zoom}");
+        foreach (var (control, before) in panels)
+            AssertRectEqual(before, VisualRect(control, window), $"panel {DiamondPanel.GetRegion(control)}");
+        AssertRectEqual(toastBefore, VisualRect(toast, window), "toast");
+
+        // Zoomed cells extend past the board area (and are clipped by the viewport).
+        Assert.True(Cards(view).Any(c => !Inside(VisualRect(c, window), boardArea)), "zoomed cells should reach the board edge");
+
+        // The overlay still sits centred over the whole window, unaffected by the board transform.
+        Click(window, VisualRect(CardAt(view, Coord.Origin), window).Center);
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        var overlay = VisualRect(Named<Border>(view, "OverlayPanel"), window);
+        Assert.Equal(960, overlay.Center.X, 1.0);
+        Assert.Equal(540, overlay.Center.Y, 1.0);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    [InlineData(1080, 1920)]
+    [InlineData(3840, 2160)]
+    public void Board_ZoomAtWindowSizes_ClampsAndStaysInBoardArea(double width, double height)
+    {
+        var (window, view) = Show(Board(Started()), width, height);
+        var viewport = Viewport(view);
+        var layout = ExpectedLayout(width, height);
+        var viewportRect = VisualRect(viewport, window);
+        Assert.True(Inside(viewportRect, layout.Board) && Inside(layout.Board, viewportRect), $"viewport {viewportRect} vs board {layout.Board}");
+        var origin = CardAt(view, Coord.Origin);
+        var fit = VisualRect(origin, window);
+
+        Wheel(window, viewportRect.Center, 50);
+
+        Assert.Equal(BoardViewport.MaxZoom, viewport.Zoom, 3);
+        var zoomed = VisualRect(origin, window);
+        Assert.Equal(layout.CellWidth * BoardViewport.MaxZoom, zoomed.Width, 1.0);
+        Assert.Equal(layout.CellHeight * BoardViewport.MaxZoom, zoomed.Height, 1.0);
+        // The clamped grid still covers the board area: no card can be lost off-screen.
+        var grid = Union(Cards(view).Select(c => VisualRect(c, window)).ToList());
+        Assert.True(grid.X <= viewportRect.X + Eps && grid.Y <= viewportRect.Y + Eps
+                    && grid.Right >= viewportRect.Right - Eps && grid.Bottom >= viewportRect.Bottom - Eps,
+            $"grid {grid} does not cover viewport {viewportRect} at {width}x{height}");
+
+        Key(window, Avalonia.Input.Key.R);
+        Assert.Equal(BoardViewport.MinZoom, viewport.Zoom, 6);
+        AssertRectEqual(fit, VisualRect(origin, window), "reset");
+    }
+
+    [AvaloniaFact]
+    public void Board_ResizeWhileZoomed_ClampsView_NewBoardResets()
+    {
+        var (window, view) = Show(Board(Started()), 1920, 1080);
+        var viewport = Viewport(view);
+        Wheel(window, VisualRect(viewport, window).Center, 5);
+        Drag(window, VisualRect(viewport, window).Center, new Vector(-300, -50));
+        var zoom = viewport.Zoom;
+        Assert.True(zoom > 1.5, $"zoom {zoom}");
+        Assert.True(Math.Abs(viewport.Pan.X) > Eps, $"pan {viewport.Pan}");
+
+        window.Width = 1280;
+        window.Height = 720;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.Equal(new Size(1280, 720), window.ClientSize);
+        Assert.Equal(zoom, viewport.Zoom, 6);
+        var viewportRect = VisualRect(viewport, window);
+        var boardArea = ExpectedLayout(1280, 720).Board;
+        Assert.True(Inside(viewportRect, boardArea) && Inside(boardArea, viewportRect), $"viewport {viewportRect} vs board {boardArea}");
+        var grid = Union(Cards(view).Select(c => VisualRect(c, window)).ToList());
+        Assert.True(grid.X <= viewportRect.X + Eps && grid.Y <= viewportRect.Y + Eps
+                    && grid.Right >= viewportRect.Right - Eps && grid.Bottom >= viewportRect.Bottom - Eps,
+            $"grid {grid} does not cover viewport {viewportRect} after resize");
+
+        // A new game/board starts fit to the current window.
+        view.DataContext = Board(Started());
+        window.UpdateLayout();
+        Assert.Equal(BoardViewport.MinZoom, viewport.Zoom, 6);
+        Assert.Equal(0, viewport.Pan.X, 6);
+        Assert.Equal(0, viewport.Pan.Y, 6);
+        var layout = ExpectedLayout(1280, 720);
+        var expected = layout.Cells.Single(c => c.Cell == Coord.Origin);
+        var origin = VisualRect(CardAt(view, Coord.Origin), window);
+        Assert.Equal(expected.X, origin.X, 0.5);
+        Assert.Equal(expected.Y, origin.Y, 0.5);
+        Assert.Equal(expected.Width, origin.Width, 0.5);
+        Assert.Equal(expected.Height, origin.Height, 0.5);
+    }
+
+    [AvaloniaFact]
+    public void Board_PinchZoom_UsesCumulativeScale_AnchorsAndClamps()
+    {
+        var (window, view) = Show(Board(Started()), 1920, 1080);
+        var viewport = Viewport(view);
+        Assert.Single(viewport.GestureRecognizers);
+        var board = VisualRect(viewport, window);
+        var origin = new Point(board.Width * 0.55, board.Height * 0.45);
+
+        viewport.RaiseEvent(new PinchEventArgs(1.5, origin));
+        window.UpdateLayout();
+        Assert.Equal(1.5, viewport.Zoom, 3);
+        var card = CardAt(view, East);
+        var at = new Point(board.X + origin.X, board.Y + origin.Y);
+        var before = VisualRect(card, window);
+        var relBefore = new Point((at.X - before.X) / before.Width, (at.Y - before.Y) / before.Height);
+
+        // Scale is cumulative from the start of the pinch, not incremental.
+        viewport.RaiseEvent(new PinchEventArgs(2.0, origin));
+        window.UpdateLayout();
+        Assert.Equal(2.0, viewport.Zoom, 3);
+        var after = VisualRect(card, window);
+        var relAfter = new Point((at.X - after.X) / after.Width, (at.Y - after.Y) / after.Height);
+        Assert.Equal(relBefore.X, relAfter.X, 0.02);
+        Assert.Equal(relBefore.Y, relAfter.Y, 0.02);
+
+        viewport.RaiseEvent(new PinchEventArgs(100.0, origin));
+        Assert.Equal(BoardViewport.MaxZoom, viewport.Zoom, 3);
+        viewport.RaiseEvent(new PinchEndedEventArgs());
+        viewport.RaiseEvent(new PinchEventArgs(0.01, origin));
+        Assert.Equal(BoardViewport.MinZoom, viewport.Zoom, 3);
+        Assert.Equal(0, viewport.Pan.X, 6);
+        Assert.Equal(0, viewport.Pan.Y, 6);
+    }
+
+    [AvaloniaFact]
+    public void Board_PinchTouch_TwoFingersZoomBoard()
+    {
+        var (window, view) = Show(Board(Started()), 1920, 1080);
+        var viewport = Viewport(view);
+        var centre = VisualRect(viewport, window).Center;
+        using var first = window.TouchBegin(centre + new Vector(-50, 0));
+        using var second = window.TouchBegin(centre + new Vector(50, 0));
+        window.UpdateLayout();
+
+        window.TouchMove(first, centre + new Vector(-100, 0));
+        window.TouchMove(second, centre + new Vector(100, 0));
+        window.UpdateLayout();
+
+        Assert.True(viewport.Zoom > 1.5, $"zoom {viewport.Zoom}");
+        window.TouchEnd(first, centre + new Vector(-100, 0));
+        window.TouchEnd(second, centre + new Vector(100, 0));
+        window.UpdateLayout();
+        Assert.Null(((BoardViewModel)view.DataContext!).Overlay); // a pinch is not a tap
+    }
+
+    [AvaloniaFact]
+    public void Board_NonCounterCard_NoCounterControlsInSidePanelOrZoom()
+    {
+        var vm = Board(Started(Plane("Plain") with { ScryfallId = "abc" }));
+        var (window, view) = Show(vm);
+
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBlock>(),
+            t => t.Name == "CounterLabel" && t.IsEffectivelyVisible);
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<Button>(),
+            b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible);
+
+        Click(window, Centre(CardAt(view, Coord.Origin), window));
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.DoesNotContain(overlay.GetVisualDescendants().OfType<Button>(),
+            b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible);
+        Assert.DoesNotContain(overlay.GetVisualDescendants().OfType<StackPanel>(),
+            s => s.Name == "ZoomCounterRow" && s.IsEffectivelyVisible);
+        Assert.Contains(overlay.GetVisualDescendants().OfType<Button>(),
+            b => b.Content as string == "Card details" && b.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
+    public void Board_CounterCard_ShowsControlsInSidePanelAndZoom()
+    {
+        var vm = Board(Started(Plane("Scrolls", "scroll")));
+        var (window, view) = Show(vm);
+
+        var label = Named<TextBlock>(view, "CounterLabel");
+        Assert.Equal("Scrolls · scroll", label.Inlines!.Text);
+        Assert.Contains(view.GetVisualDescendants().OfType<Button>(),
+            b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible);
+
+        Click(window, Centre(CardAt(view, Coord.Origin), window));
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.Single(overlay.GetVisualDescendants().OfType<StackPanel>(),
+            s => s.Name == "ZoomCounterRow" && s.IsEffectivelyVisible);
+        var zoomButtons = overlay.GetVisualDescendants().OfType<Button>()
+            .Where(b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible).ToList();
+        Assert.Equal(2, zoomButtons.Count);
+    }
+
+    [AvaloniaFact]
+    public void Board_MergedCell_MixedCards_OnlyCounterCardHasControls()
+    {
+        var merge = Phen("Merge", B("phenomenonMergePlanes"));
+        var settings = new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100, PhenomenonHellrideChance = 0 };
+        var game = TestGames.Create([.. Planes(5), Plane("A", "scroll"), Plane("B"), .. Planes(6, from: 7), merge], settings, start: true);
+        var vm = Board(game, new FakeImages("t:A", "t:B"));
+        vm.PlaneswalkCommand.Execute(null);
+        vm.CellCommand.Execute(East);
+        vm.ChooseCommand.Execute("continue");
+        var (window, view) = Show(vm);
+
+        var label = Assert.Single(view.GetVisualDescendants().OfType<TextBlock>(),
+            t => t.Name == "CounterLabel" && t.IsEffectivelyVisible);
+        Assert.Equal("A · scroll", label.Inlines!.Text);
+
+        Click(window, Centre(CardAt(view, Coord.Origin), window));
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.Single(overlay.GetVisualDescendants().OfType<StackPanel>(),
+            s => s.Name == "ZoomCounterRow" && s.IsEffectivelyVisible);
+        var zoomButtons = overlay.GetVisualDescendants().OfType<Button>()
+            .Where(b => (b.Content as string is "+" or "−") && b.IsEffectivelyVisible).ToList();
+        Assert.Equal(2, zoomButtons.Count);
+    }
+
+    [AvaloniaFact]
+    public void Board_ZoomOverlay_BlocksBoardShortcuts_EscapeCloses()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        var viewport = Viewport(view);
+        Wheel(window, VisualRect(viewport, window).Center, 3);
+        var zoom = viewport.Zoom;
+        var pan = viewport.Pan;
+        Assert.True(zoom > 1.3, $"zoom {zoom}");
+
+        Key(window, Avalonia.Input.Key.C); // P0 has no automated chaos: opens the zoom overlay
+        var overlay = Assert.IsType<ZoomOverlay>(vm.Overlay);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        // Focused overlay buttons still take Space normally; move the focus away so Space tests the blocked shortcut.
+        view.Focusable = true;
+        Assert.True(view.Focus());
+
+        var active = game.State.Turns!.Active;
+        Key(window, Avalonia.Input.Key.C);
+        Assert.Same(overlay, vm.Overlay);
+        Key(window, Avalonia.Input.Key.N);
+        Assert.Equal(active, game.State.Turns.Active);
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.Null(game.State.Pending);
+        Assert.Same(overlay, vm.Overlay);
+        Key(window, Avalonia.Input.Key.Z, RawInputModifiers.Control);
+        Assert.Equal(active, game.State.Turns.Active);
+        Key(window, Avalonia.Input.Key.R);
+        Assert.Equal(zoom, viewport.Zoom, 3);
+        Assert.Equal(pan.X, viewport.Pan.X, 3);
+        Assert.Equal(pan.Y, viewport.Pan.Y, 3);
+        Key(window, Avalonia.Input.Key.L);
+        Assert.False(vm.IsLogOpen);
+        Key(window, Avalonia.Input.Key.M);
+        Assert.Same(overlay, vm.Overlay);
+
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.Null(vm.Overlay);
+    }
+
+    [AvaloniaFact]
+    public void Board_RShortcut_BlockedWhileModalOrConfirmOpen()
+    {
+        var game = Started();
+        var vm = Board(game, initial: [new Reminder(Plane("P0"), "Read this first", true)]);
+        var (window, view) = Show(vm);
+        var viewport = Viewport(view);
+        viewport.ZoomAt(new Point(400, 300), 3);
+        window.UpdateLayout();
+        var zoom = viewport.Zoom;
+        var pan = viewport.Pan;
+        Assert.True(zoom > 1.5 && (Math.Abs(pan.X) > 0.5 || Math.Abs(pan.Y) > 0.5), $"zoom {zoom} pan {pan}");
+
+        Key(window, Avalonia.Input.Key.R);
+        Assert.Equal(zoom, viewport.Zoom, 3);
+        Assert.Equal(pan.X, viewport.Pan.X, 3);
+        Assert.Equal(pan.Y, viewport.Pan.Y, 3);
+        Assert.NotNull(vm.Modal);
+
+        Key(window, Avalonia.Input.Key.Enter); // acknowledges the modal
+        Assert.Null(vm.Modal);
+
+        vm.MenuCommand.Execute(null);
+        window.UpdateLayout();
+        Assert.IsType<ConfirmOverlay>(vm.Overlay);
+        Key(window, Avalonia.Input.Key.R);
+        Assert.Equal(zoom, viewport.Zoom, 3);
+        Assert.Equal(pan.X, viewport.Pan.X, 3);
+        Assert.Equal(pan.Y, viewport.Pan.Y, 3);
+        Assert.IsType<ConfirmOverlay>(vm.Overlay);
+
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.Null(vm.Overlay);
+    }
+
+    [AvaloniaFact]
+    public void Board_Overlay_FocusesButton_AndKeepsFocusAcrossCounterRebuild()
+    {
+        var vm = Board(Started(Plane("P0", "scroll")));
+        var (window, view) = Show(vm);
+
+        vm.CellCommand.Execute(Coord.Origin);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        Assert.Equal(KeyboardNavigationMode.Cycle, KeyboardNavigation.GetTabNavigation(overlay));
+        var focused = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Same(overlay, focused.FindAncestorOfType<OverlayView>());
+
+        var plus = overlay.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "+");
+        Assert.True(plus.Focus());
+        Click(window, Centre(plus, window));
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.Equal(1, vm.ActiveCounters[0].Value);
+        var rebuilt = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var kept = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Same(rebuilt, kept.FindAncestorOfType<OverlayView>());
+        Assert.Equal("+", kept.Content as string);
+    }
+
+    [AvaloniaFact]
+    public void Board_ZoomOverlay_CounterButton_KeyboardIncrements_AndKeepsFocus()
+    {
+        var vm = Board(Started(Plane("P0", "scroll")));
+        var (window, view) = Show(vm);
+
+        var card = CardAt(view, Coord.Origin);
+        Assert.True(card.Focus(NavigationMethod.Tab));
+        Key(window, Avalonia.Input.Key.Enter);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var plus = overlay.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "+");
+        Assert.True(plus.Focus());
+        Assert.True(plus.IsFocused);
+        Key(window, Avalonia.Input.Key.Space);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.Equal(1, vm.ActiveCounters[0].Value);
+        var rebuilt = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var focused = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Same(rebuilt, focused.FindAncestorOfType<OverlayView>());
+        Assert.Equal("+", focused.Content as string);
+    }
+
+    [AvaloniaFact]
+    public void Board_ArrowTargetOffScreen_PansTargetIntoView()
+    {
+        var game = Started();
+        var vm = Board(game);
+        var (window, view) = Show(vm, 1920, 1080);
+        var viewport = Viewport(view);
+        var viewportRect = VisualRect(viewport, window);
+        Wheel(window, viewportRect.Center, 50);
+        Assert.Equal(BoardViewport.MaxZoom, viewport.Zoom, 3);
+        viewport.PanBy(new Vector(-10000, -10000));
+        window.UpdateLayout();
+        Assert.False(Inside(VisualRect(CardAt(view, East), window), viewportRect), "target should start off-screen");
+
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        Key(window, Avalonia.Input.Key.Right);
+
+        Assert.Equal(East, vm.KeyboardTarget);
+        var targetRect = VisualRect(CardAt(view, East), window);
+        Assert.True(Inside(targetRect, viewportRect), $"selected target {targetRect} outside viewport {viewportRect}");
+    }
+
+    [AvaloniaFact]
+    public void Board_F11_RestoresPreviousWindowState()
+    {
+        var vm = Board(Started());
+        var (window, _) = Show(vm);
+        Assert.Equal(WindowState.Normal, window.WindowState);
+
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.FullScreen, window.WindowState);
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.Normal, window.WindowState);
+
+        window.WindowState = WindowState.Maximized;
+        Assert.Equal(WindowState.Maximized, window.WindowState);
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.FullScreen, window.WindowState);
+        Key(window, Avalonia.Input.Key.F11);
+        Assert.Equal(WindowState.Maximized, window.WindowState);
+    }
+
+    [AvaloniaFact]
+    public void Board_DragNearViewportEdge_ContinuesIntoRightPanel()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm, 1920, 1080);
+        var viewport = Viewport(view);
+        var rect = VisualRect(viewport, window);
+        Wheel(window, rect.Center, 50);
+        Assert.Equal(BoardViewport.MaxZoom, viewport.Zoom, 3);
+        var before = viewport.Pan;
+
+        var from = new Point(rect.Right - 3, rect.Center.Y);
+        var to = new Point(rect.Right + 80, rect.Center.Y + 20);
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(to, MouseButton.Left);
+        window.UpdateLayout();
+
+        Assert.True(Math.Abs(viewport.Pan.X - before.X) > Eps || Math.Abs(viewport.Pan.Y - before.Y) > Eps,
+            $"drag across the board edge did not pan: {before} -> {viewport.Pan}");
+        Assert.Null(vm.Overlay);
+        Assert.False(vm.IsChoosingWalkTarget);
+    }
+
+    [AvaloniaFact]
+    public void Board_Keyboard_LTogglesLog_AndMOpensMenu()
+    {
+        var vm = Board(Started(players: ["Ann", "Bob"]));
+        var (window, _) = Show(vm);
+        Assert.False(vm.IsLogOpen);
+
+        Key(window, Avalonia.Input.Key.L);
+        Assert.True(vm.IsLogOpen);
+        Key(window, Avalonia.Input.Key.L);
+        Assert.False(vm.IsLogOpen);
+
+        Key(window, Avalonia.Input.Key.M);
+        Assert.IsType<ConfirmOverlay>(vm.Overlay);
+        Assert.Equal(BoardViewModel.LeaveQuestion, vm.Overlay.Title);
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.Null(vm.Overlay);
     }
 }

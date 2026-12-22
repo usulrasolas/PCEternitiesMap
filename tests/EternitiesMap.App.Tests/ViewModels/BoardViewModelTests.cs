@@ -1,4 +1,5 @@
 using EternitiesMap.App.Presentation;
+using EternitiesMap.App.Services;
 using EternitiesMap.App.Tests.TestSupport;
 using EternitiesMap.App.ViewModels;
 using EternitiesMap.Core;
@@ -231,7 +232,7 @@ public class BoardViewModelTests
     }
 
     [Fact]
-    public void BoardVm_MergedPlanes_TwoCardsInCentreCell_TwoCounterItems()
+    public void BoardVm_MergedPlanes_MixedCards_OnlyCounterCardHasItem()
     {
         var game = MergeGame(Plane("A", "scroll"), Plane("B"));
         var board = Board(game);
@@ -249,12 +250,82 @@ public class BoardViewModelTests
         var centre = Cell(board, Coord.Origin);
         Assert.Equal(["A", "B"], centre.Cards.Select(c => c.Name));
         Assert.Equal(["img:t:A", "img:t:B"], centre.Images);
-        Assert.Equal([("A", "scroll", 0), ("B", "counters", 0)],
+        Assert.Equal([("A", "scroll", 0)],
             board.ActiveCounters.Select(c => (c.Name, c.CounterName, c.Value)));
 
-        board.ActiveCounters[1].Plus.Execute(null);
-        Assert.Equal(1, board.ActiveCounters[1].Value);
-        Assert.Equal("1 counters", centre.Badge);
+        board.ActiveCounters[0].Plus.Execute(null);
+        Assert.Equal(1, board.ActiveCounters[0].Value);
+        Assert.Equal("1 scroll", centre.Badge);
+
+        board.CellCommand.Execute(Coord.Origin);
+        var zoom = Assert.IsType<ZoomOverlay>(board.Overlay);
+        Assert.Equal(["A", "B"], zoom.Items.Select(i => i.Name));
+        Assert.Equal(("A", "scroll", 1), (zoom.Items[0].Counter!.Name, zoom.Items[0].Counter!.CounterName, zoom.Items[0].Counter!.Value));
+        Assert.Null(zoom.Items[1].Counter);
+        Assert.False(zoom.Items[1].HasCounter);
+    }
+
+    [Fact]
+    public void BoardVm_CardWithCounterName_ShowsCounterControls()
+    {
+        var board = Board(Started(Plane("Scrolls", "scroll")));
+
+        var item = Assert.Single(board.ActiveCounters);
+        Assert.Equal(("Scrolls", "scroll", 0), (item.Name, item.CounterName, item.Value));
+
+        board.CellCommand.Execute(Coord.Origin);
+        var zoomItem = Assert.Single(Assert.IsType<ZoomOverlay>(board.Overlay).Items);
+        var counter = Assert.IsType<CounterPanelItem>(zoomItem.Counter);
+        Assert.Equal(("Scrolls", "scroll", 0), (counter.Name, counter.CounterName, counter.Value));
+    }
+
+    [Fact]
+    public void BoardVm_CardWithCounterBehaviour_ShowsCounterControls()
+    {
+        var board = Board(Started(Plane("Flicker", null, B("counterOnChaos", ("amount", "1")))));
+
+        Assert.Equal(("Flicker", "counters", 0),
+            (Assert.Single(board.ActiveCounters).Name, board.ActiveCounters[0].CounterName, board.ActiveCounters[0].Value));
+        board.ChaosCommand.Execute(null);
+        Assert.Equal(1, Assert.Single(board.ActiveCounters).Value);
+
+        board.CellCommand.Execute(Coord.Origin);
+        var zoomItem = Assert.Single(Assert.IsType<ZoomOverlay>(board.Overlay).Items);
+        var counter = Assert.IsType<CounterPanelItem>(zoomItem.Counter);
+        Assert.Equal(("Flicker", "counters", 1), (counter.Name, counter.CounterName, counter.Value));
+    }
+
+    [Fact]
+    public void BoardVm_NonCounterCard_HasNoCounterControls()
+    {
+        var board = Board(Started());
+
+        Assert.Empty(board.ActiveCounters);
+
+        board.CellCommand.Execute(Coord.Origin);
+        var zoomItem = Assert.Single(Assert.IsType<ZoomOverlay>(board.Overlay).Items);
+        Assert.Null(zoomItem.Counter);
+        Assert.False(zoomItem.HasCounter);
+    }
+
+    [Fact]
+    public void BoardVm_NonCounterCardWithCounters_StaysVisibleAndEditable()
+    {
+        var card = Plane("Plain");
+        var game = Started(card);
+        Assert.True(game.AdjustCounter(card.Id, 2).Ok);
+        var board = Board(game);
+
+        var item = Assert.Single(board.ActiveCounters);
+        Assert.Equal(("Plain", "counters", 2), (item.Name, item.CounterName, item.Value));
+        item.Plus.Execute(null);
+        Assert.Equal(3, Assert.Single(board.ActiveCounters).Value);
+
+        board.CellCommand.Execute(Coord.Origin);
+        var zoomItem = Assert.Single(Assert.IsType<ZoomOverlay>(board.Overlay).Items);
+        var counter = Assert.IsType<CounterPanelItem>(zoomItem.Counter);
+        Assert.Equal(3, counter.Value);
+        Assert.True(zoomItem.HasCounter);
     }
 
     [Fact]
@@ -311,7 +382,9 @@ public class BoardViewModelTests
     {
         BehaviourDef Leave(string text) =>
             B("onLeaveReminder", ("message", text), ("onlyIfCounters", "false"), ("resetAfter", "false"));
-        var game = Started(Plane("Mount", null, Leave("First"), Leave("Second")), players: ["Ann", "Bob"]);
+        var planes = Planes(12, from: 1).Select(p => p with { CounterName = "scroll" }).ToList();
+        var game = TestGames.Create([Plane("Mount", null, Leave("First"), Leave("Second")), .. planes],
+            players: ["Ann", "Bob"], start: true);
         var board = Board(game);
         board.PlaneswalkCommand.Execute(null);
         board.CellCommand.Execute(East);
@@ -349,6 +422,7 @@ public class BoardViewModelTests
         Assert.Equal("Second", board.Modal?.Text);
         Assert.False(board.ChaosCommand.CanExecute(null));
 
+        _clock.Advance(TimeSpan.FromMilliseconds(300));
         board.AcknowledgeModalCommand.Execute(null);
         Assert.Null(board.Modal);
         Assert.True(board.ChaosCommand.CanExecute(null));
@@ -356,6 +430,35 @@ public class BoardViewModelTests
         Assert.Null(board.ChaosDisabledReason);
         Assert.True(Assert.Single(board.ActiveCounters).Plus.CanExecute(null));
         Assert.True(tracker.NextTurnCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Reminders_DoubleAcknowledgeWithinGuard_IsIgnored()
+    {
+        BehaviourDef Leave(string text) =>
+            B("onLeaveReminder", ("message", text), ("onlyIfCounters", "false"), ("resetAfter", "false"));
+        var planes = Planes(12, from: 1).Select(p => p with { CounterName = "scroll" }).ToList();
+        var game = TestGames.Create([Plane("Mount", null, Leave("First"), Leave("Second")), .. planes],
+            players: ["Ann", "Bob"], start: true);
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(East);
+        Assert.Equal("First", board.Modal?.Text);
+
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Second", board.Modal?.Text);
+
+        // A second acknowledgement inside the 300 ms guard is ignored: a double-click must not pop the next modal.
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Second", board.Modal?.Text);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(299));
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Second", board.Modal?.Text);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Null(board.Modal);
     }
 
     [Fact]
@@ -401,7 +504,7 @@ public class BoardViewModelTests
     [Fact]
     public void Zoom_CardDetails_OpensScryfallSearch()
     {
-        var game = Started(Plane("Big Plane") with { ScryfallId = "abc" });
+        var game = Started(Plane("Big Plane", "scroll") with { ScryfallId = "abc" });
         var board = Board(game);
 
         board.CellCommand.Execute(Coord.Origin);
@@ -414,10 +517,10 @@ public class BoardViewModelTests
         Assert.Equal("https://scryfall.com/search?q=%21%22Big%20Plane%22", Assert.Single(_links.Opened).OriginalString);
 
         // Counters are editable from the zoom; it stays open with the new value.
-        item.Counter.Plus.Execute(null);
+        Assert.IsType<CounterPanelItem>(item.Counter).Plus.Execute(null);
         zoom = Assert.IsType<ZoomOverlay>(board.Overlay);
-        Assert.Equal(1, zoom.Items[0].Counter.Value);
-        Assert.Equal("1 counters", Cell(board, Coord.Origin).Badge);
+        Assert.Equal(1, zoom.Items[0].Counter!.Value);
+        Assert.Equal("1 scroll", Cell(board, Coord.Origin).Badge);
 
         var close = Assert.Single(zoom.Buttons);
         Assert.Equal("Close", close.Label);
@@ -437,8 +540,9 @@ public class BoardViewModelTests
         Assert.Equal("P3", item.Name);
         Assert.False(item.HasCardDetails);
         Assert.Null(item.CardDetailsCommand);
-        item.Counter.Plus.Execute(null); // any card on the map
-        Assert.Equal(1, game.State.GetCounters(Cell(board, East).Cards[0]));
+        Assert.Null(item.Counter);
+        Assert.False(item.HasCounter);
+        Assert.Equal(0, game.State.GetCounters(Cell(board, East).Cards[0]));
 
         board.CellCommand.Execute(new Coord(3, 0)); // empty cell while zoomed: nothing changes
         Assert.IsType<ZoomOverlay>(board.Overlay);
@@ -701,6 +805,52 @@ public class BoardViewModelTests
     }
 
     [Fact]
+    public void BoardVm_MergedPlanes_ManualChaosZoomsAfterPendingChoiceResolves()
+    {
+        var game = MergeGame(Plane("A"), Plane("B", null, Scry));
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(East);
+        Assert.IsType<AcknowledgeOverlay>(board.Overlay);
+        board.ChooseCommand.Execute("continue");
+
+        board.ChaosCommand.Execute(null);
+
+        Assert.IsType<ScryOverlay>(board.Overlay);
+        board.ChooseCommand.Execute("top");
+
+        var zoom = Assert.IsType<ZoomOverlay>(board.Overlay);
+        Assert.Equal(["A"], zoom.Items.Select(i => i.Name));
+
+        board.EscapeCommand.Execute(null);
+        Assert.Null(board.Overlay);
+    }
+
+    [Fact]
+    public async Task BoardVm_CardDetailsCompletesAfterDispose_DoesNotToastOrScheduleTimer()
+    {
+        var links = new DeferredLinks();
+        var game = Started(Plane("Big Plane") with { ScryfallId = "abc" });
+        var board = new BoardViewModel(game, new FakeImages(), _clock, links, () => _backToMenu++);
+        board.CellCommand.Execute(Coord.Origin);
+        var details = Assert.Single(Assert.IsType<ZoomOverlay>(board.Overlay).Items).CardDetailsCommand!;
+        details.Execute(null);
+        var logCount = board.Toasts.Log.Count;
+
+        board.Dispose();
+        links.Complete(false);
+        await Task.Yield();
+
+        Assert.Equal(logCount, board.Toasts.Log.Count);
+        Assert.Empty(board.Toasts.Visible);
+        Assert.Equal(0, _clock.PendingCount);
+
+        board.ShowReason("late warning");
+        Assert.Equal(logCount, board.Toasts.Log.Count);
+        Assert.Equal(0, _clock.PendingCount);
+    }
+
+    [Fact]
     public void BoardVm_ToggleLog_AndShowReason()
     {
         var board = Board(Started());
@@ -712,5 +862,14 @@ public class BoardViewModelTests
 
         board.ShowReason("Nothing to undo");
         Assert.Equal(new PlayerMessage("Nothing to undo", MessageKind.Warning), board.Toasts.Visible.Last());
+    }
+
+    private sealed class DeferredLinks : ILinkOpener
+    {
+        private readonly TaskCompletionSource<bool> _open = new();
+
+        public Task<bool> OpenAsync(Uri uri) => _open.Task;
+        public Task<bool> OpenFolderAsync(string path) => Task.FromResult(true);
+        public void Complete(bool opened) => _open.TrySetResult(opened);
     }
 }

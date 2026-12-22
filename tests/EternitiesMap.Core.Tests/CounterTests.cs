@@ -21,6 +21,56 @@ public class CounterTests
         Assert.True(g.WalkTo(t).Ok);
     }
 
+    [Theory]
+    [InlineData("counterOnChaos")]
+    [InlineData("counterOnUpkeep")]
+    [InlineData("counterOnEnter")]
+    [InlineData("thresholdPlaneswalk")]
+    [InlineData("onLeaveReset")]
+    [InlineData("onLeaveReminder")]
+    public void CardDef_UsesCounters_FromCounterBehaviours(string type)
+    {
+        var card = new CardDef("test:c", "C", CardKind.Plane, null, [new BehaviourDef(type, new Dictionary<string, string>())]);
+        Assert.True(card.UsesCounters);
+    }
+
+    [Fact]
+    public void CardDef_UsesCounters_FromCounterNameOnly_NotOtherBehaviours()
+    {
+        Assert.True(TestCards.Plane("c", "charge").UsesCounters);
+        Assert.False(TestCards.Plane("plain").UsesCounters);
+        var other = new CardDef("test:o", "O", CardKind.Plane, null, [new BehaviourDef("chaosReminder", new Dictionary<string, string>())]);
+        Assert.False(other.UsesCounters);
+    }
+
+    [Theory]
+    [InlineData("chaosReminder", "roll at {counters}")]
+    [InlineData("chaosReminder", "roll at {counterName}")]
+    [InlineData("chaosPlaneswalkThenChaos", "walk at {counters}")]
+    [InlineData("chaosPlaneswalkThenChaos", "walk at {counterName}")]
+    public void CardDef_UsesCounters_FromPlaceholderInBehaviourParams(string type, string message)
+    {
+        var card = new CardDef("test:c", "C", CardKind.Plane, null,
+            [new BehaviourDef(type, new Dictionary<string, string> { ["message"] = message })]);
+        Assert.True(card.UsesCounters);
+    }
+
+    [Fact]
+    public void CardDef_UsesCounters_EmptyParamChaosReminder_StaysFalse()
+    {
+        var card = new CardDef("test:c", "C", CardKind.Plane, null,
+            [new BehaviourDef("chaosReminder", new Dictionary<string, string>())]);
+        Assert.False(card.UsesCounters);
+    }
+
+    [Fact]
+    public void CardDef_UsesCounters_BehaviourMessageWithoutCounterPlaceholders_StaysFalse()
+    {
+        var card = new CardDef("test:c", "C", CardKind.Plane, null,
+            [new BehaviourDef("chaosReminder", new Dictionary<string, string> { ["message"] = "{card} does a thing" })]);
+        Assert.False(card.UsesCounters);
+    }
+
     [Fact]
     public void AdjustCounter_ChangesAndEmits()
     {

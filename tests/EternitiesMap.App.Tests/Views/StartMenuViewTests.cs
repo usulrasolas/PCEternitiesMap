@@ -20,13 +20,23 @@ public sealed class StartMenuViewTests : IDisposable
 
     public void Dispose() => _f.Dispose();
 
-    private (Window Window, StartMenuView View) Show(StartMenuViewModel vm)
+    private (Window Window, StartMenuView View) Show(StartMenuViewModel vm, double width = 1280, double height = 800)
     {
         var view = new StartMenuView { DataContext = vm };
-        var window = new Window { Width = 1280, Height = 800, Content = view };
+        var window = new Window { Width = width, Height = height, Content = view };
         window.Show();
         return (window, view);
     }
+
+    private static Rect BoundsIn(Control control, Visual root)
+    {
+        var topLeft = control.TranslatePoint(default, root) ?? throw new InvalidOperationException("not in tree");
+        return new Rect(topLeft, control.Bounds.Size);
+    }
+
+    private static bool Inside(Rect inner, Rect outer) =>
+        inner.X >= outer.X - 0.5 && inner.Y >= outer.Y - 0.5
+        && inner.Right <= outer.Right + 0.5 && inner.Bottom <= outer.Bottom + 0.5;
 
     [AvaloniaFact]
     public void StartMenuView_HasSixTabs()
@@ -97,6 +107,85 @@ public sealed class StartMenuViewTests : IDisposable
         Assert.Contains("Turn on to use your version", texts);
         Assert.Contains(view.GetVisualDescendants().OfType<CheckBox>(),
             c => c.Content as string == "Pack two" && c.IsChecked == false);
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_NestedAndPackOptionsDisableInUi()
+    {
+        _f.WritePack(_f.BuiltIn, "nested", StartMenuFixture.Pack("nested", extra: """
+            , "options": [
+              { "id": "parent", "label": "Parent option", "default": true },
+              { "id": "child", "label": "Child option", "default": true, "parent": "parent" },
+              { "id": "grandchild", "label": "Grandchild option", "default": true, "parent": "child" } ]
+            """));
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        CheckBox Box(string label) => view.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Content as string == label);
+        var pack = Box("Pack nested");
+        var parent = Box("Parent option");
+        var child = Box("Child option");
+        var grandchild = Box("Grandchild option");
+        Assert.True(parent.IsEffectivelyEnabled && child.IsEffectivelyEnabled && grandchild.IsEffectivelyEnabled);
+
+        parent.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(parent.IsEffectivelyEnabled);
+        Assert.False(child.IsEffectivelyEnabled);
+        Assert.False(grandchild.IsEffectivelyEnabled);
+        Assert.True(child.IsChecked);
+
+        parent.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(child.IsEffectivelyEnabled && grandchild.IsEffectivelyEnabled);
+        Assert.True(child.IsChecked);
+
+        pack.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.False(parent.IsEffectivelyEnabled);
+        Assert.False(child.IsEffectivelyEnabled);
+        Assert.False(grandchild.IsEffectivelyEnabled);
+        Assert.True(child.IsChecked);
+
+        pack.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(parent.IsEffectivelyEnabled && child.IsEffectivelyEnabled && grandchild.IsEffectivelyEnabled);
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_ShowsKindOptionsForBuiltInAndUserPacks()
+    {
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
+        _f.WritePack(_f.User, "mod", StartMenuFixture.Pack("mod"));
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        var boxes = view.GetVisualDescendants().OfType<CheckBox>()
+            .Where(c => c.Content as string is "Include planes" or "Include phenomena").ToList();
+        Assert.Equal(4, boxes.Count);
+        Assert.All(boxes, b => Assert.True(b.IsChecked));
+
+        var onePlanes = vm.Packs[0].Options.Single(o => o.Id == "includePlanes");
+        var onePlanesBox = view.GetVisualDescendants().OfType<CheckBox>()
+            .Single(c => ReferenceEquals(c.DataContext, onePlanes));
+        onePlanesBox.IsChecked = false;
+        Assert.False(onePlanes.IsOn);
+        Assert.False(_f.Store.Saved!.Options["one/includePlanes"]);
+
+        var modPhenomena = vm.Packs[1].Options.Single(o => o.Id == "includePhenomena");
+        var modPhenomenaBox = view.GetVisualDescendants().OfType<CheckBox>()
+            .Single(c => ReferenceEquals(c.DataContext, modPhenomena));
+        modPhenomenaBox.IsChecked = false;
+        Assert.False(modPhenomena.IsOn);
+        Assert.False(_f.Store.Saved!.Options["mod/includePhenomena"]);
     }
 
     [AvaloniaFact]
@@ -195,6 +284,115 @@ public sealed class StartMenuViewTests : IDisposable
         Assert.Null(main.Notice);
         Assert.False(layer.IsVisible);
         Assert.True(content.IsEnabled);
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_SmallWindow_ScrollsPhenomenaSlidersIntoView()
+    {
+        var vm = _f.Menu();
+        vm.PhenomenonMode = Core.PhenomenonMode.Classic;
+        vm.Banner = "A startup warning that is long enough to wrap onto more than one line in a narrow window, "
+                    + "leaving the Phenomena page taller than the space below the banner.";
+        var (window, view) = Show(vm, 640, 480);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 2;
+        window.UpdateLayout();
+
+        var sliders = view.GetVisualDescendants().OfType<Slider>().ToList();
+        Assert.Equal(2, sliders.Count);
+        var hellride = sliders[1];
+        var scroll = hellride.FindAncestorOfType<ScrollViewer>();
+        Assert.NotNull(scroll);
+        window.UpdateLayout();
+        Assert.True(scroll!.Extent.Height > scroll.Viewport.Height,
+            $"Phenomena tab should scroll at 640x480: extent {scroll.Extent}, viewport {scroll.Viewport}");
+
+        scroll.ScrollToEnd();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var rect = BoundsIn(hellride, window);
+        Assert.True(rect.Width > 0 && rect.Height > 0, $"Hellride slider bounds {rect}");
+        Assert.True(Inside(rect, new Rect(0, 0, 640, 480)), $"Hellride slider {rect} is outside the window after scrolling");
+        Assert.True(Inside(rect, BoundsIn(scroll, window)), $"Hellride slider {rect} is outside its scroll viewport");
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_OptionsRenderDepthFirst()
+    {
+        _f.WritePack(_f.BuiltIn, "ordered", StartMenuFixture.Pack("ordered", extra: """
+            , "options": [
+              { "id": "child", "label": "Child option", "default": true, "parent": "parent" },
+              { "id": "parent", "label": "Parent option", "default": true },
+              { "id": "planesChild", "label": "Planes child option", "default": true, "parent": "includePlanes" },
+              { "id": "plain", "label": "Plain option", "default": true } ]
+            """));
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        var expected = new[]
+        {
+            "Parent option", "Child option", "Plain option",
+            "Include planes", "Planes child option", "Include phenomena",
+        };
+        var rendered = view.GetVisualDescendants().OfType<CheckBox>()
+            .Where(c => c.Content is string label && expected.Contains(label))
+            .Select(c => (string)c.Content!)
+            .ToList();
+        Assert.Equal(expected, rendered);
+    }
+
+    [AvaloniaFact]
+    public void StartMenuView_CardSetsTab_DisabledOptionsAndSettingsShowReason()
+    {
+        _f.WritePack(_f.BuiltIn, "reasons", StartMenuFixture.Pack("reasons", extra: """
+            , "options": [
+              { "id": "parent", "label": "Parent option", "default": true },
+              { "id": "child", "label": "Child option", "default": true, "parent": "parent" } ],
+            "settings": [
+              { "id": "toggle", "label": "Toggle setting", "type": "bool", "default": true } ]
+            """));
+        var vm = _f.Menu();
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
+        window.UpdateLayout();
+
+        var pack = vm.Packs[0];
+        var child = pack.Options.Single(o => o.Id == "child");
+        var setting = pack.Settings.Single();
+        CheckBox Box(string label) => view.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Content as string == label);
+        var parentBox = Box("Parent option");
+        var childBox = Box("Child option");
+        var settingBox = Box("Toggle setting");
+        var settingPanel = Assert.IsType<StackPanel>(settingBox.Parent);
+
+        Assert.True(child.IsEnabled);
+        Assert.Null(child.DisabledReason);
+        Assert.Null(ToolTip.GetTip(childBox));
+        Assert.True(setting.IsEnabled);
+        Assert.Null(setting.DisabledReason);
+        Assert.Null(ToolTip.GetTip(settingPanel));
+
+        parentBox.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.False(child.IsEnabled);
+        Assert.Equal("Turn on \"Parent option\" first", child.DisabledReason);
+        Assert.Equal("Turn on \"Parent option\" first", ToolTip.GetTip(childBox));
+
+        Box("Pack reasons").IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.False(setting.IsEnabled);
+        Assert.Equal("Turn on this card set first", setting.DisabledReason);
+        Assert.Equal("Turn on this card set first", ToolTip.GetTip(settingPanel));
+        Assert.False(settingPanel.IsEffectivelyEnabled);
+        Assert.Equal("Turn on this card set first", child.DisabledReason);
+        Assert.Equal("Turn on this card set first", ToolTip.GetTip(childBox));
     }
 
     [AvaloniaFact]

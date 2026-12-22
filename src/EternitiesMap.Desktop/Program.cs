@@ -10,6 +10,11 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] is "--version" or "-v")
+        {
+            Console.WriteLine(CrashLog.AppVersion);
+            return;
+        }
         // First thing: a crash anywhere after this line, start-up included, leaves a report in the logs folder.
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(AppPaths.Logs()));
         reporter.InstallProcessHandlers();

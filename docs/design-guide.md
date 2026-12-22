@@ -105,13 +105,14 @@ Then, with WCAG 2.x relative luminance:
 | `Text.OnGold` | `Accent.Fill` (top / mid / bottom) | 12.6 / 9.8 / **7.6** | — |
 | `Gold.Text` | `Glass.Badge` on a card | 11.5 | – |
 | `Text.Primary` | `Glass.Warning` / `Glass.Tag` / `Error.TagFill` | 12.5 / 9.4 / 12.8 | – |
+| `Text.Secondary` | `Error.Frame` (error-card footer) | 9.4 | – |
 | `Text.Link` | `Glass.Panel` (30 px tab headers, large text) | 6.1 (≥ 4.5 large-text AAA) | 7.0 |
 | `Text.Disabled` | `Button.FillDisabled` | 5.0 (disabled text is exempt from WCAG; still above AA 4.5) | – |
 
 All body-text rows are ≥ 7:1, so body text meets AAA, and the large-text and AA thresholds (3:1 and 4.5:1) follow.
 The only unchecked cases are single star pixels behind glass. They are a few pixels and don't affect readability.
-**To change a colour, edit `Theme.axaml`, update the value in [`tools/contrast.py`](../tools/contrast.py) and run
-`python3 tools/contrast.py`. It exits non-zero if any body-text pair drops below 7:1 (or a large-text pair below 4.5:1).**
+**To change a colour, edit `Theme.axaml` and run `python3 tools/contrast.py`. The script reads the tokens directly
+from the theme. It exits non-zero if any body-text pair drops below 7:1 (or a large-text pair below 4.5:1).**
 CI runs the script with the tests.
 
 ## 5. Typography and symbols
@@ -122,14 +123,15 @@ CI runs the script with the tests.
 | `SymbolFont` | *Planewalker Dings* (Pixel Sagas) | packaged but unused for now (the buttons use vector symbols); available for future glyphs |
 | (default) | Inter | all body text, buttons, toasts, the log |
 
-Sizes scale with the window: `UiFontSize` 20, `StatusFontSize` 26, tab headers 30, all at 1080p.
+Sizes scale with the window: `UiFontSize` 20, `StatusFontSize` 26 at 1080p (`BoardView` scales the theme's 24 default), tab headers 30, all at 1080p.
 `CardFontSize` follows the cell height. Never use the title font for sentences; it is a display face.
 
 The **planeswalker** and **chaos** symbols are vector `StreamGeometry` resources (`PlaneswalkerSymbol`,
 `ChaosSymbol`) drawn with `Path.symbol`. They are filled with the button's foreground, sized by `Size.Symbol`
 (30 at 1080p, scaled), and dimmed to `Opacity.DisabledSymbol` on a disabled button. Being vectors, they stay
 sharp at any size and don't depend on the fonts. See [`Assets/Fonts/README.md`](../src/EternitiesMap.App/Assets/Fonts/README.md)
-for the font licence and the symbols' origin (Wizards of the Coast Fan Content Policy).
+and [`Assets/Fonts/OFL.txt`](../src/EternitiesMap.App/Assets/Fonts/OFL.txt) for the fonts' SIL Open Font License
+1.1 (separate from this project's GPLv3) and the symbols' origin (Wizards of the Coast Fan Content Policy).
 
 ## 6. Scaling rules
 

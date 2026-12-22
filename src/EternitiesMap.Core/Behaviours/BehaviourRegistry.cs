@@ -40,7 +40,7 @@ public sealed class BehaviourRegistry
             return false;
         }
         var p = new BehaviourParams(def.Type, def.Params);
-        IBehaviour created;
+        IBehaviour? created;
         try { created = factory(p); }
         catch (Exception ex)
         {
@@ -50,6 +50,16 @@ public sealed class BehaviourRegistry
         if (p.Errors.Count > 0)
         {
             error = p.Errors[0];
+            return false;
+        }
+        if (created is null)
+        {
+            error = $"Behaviour \"{def.Type}\" returned null";
+            return false;
+        }
+        if (p.UnknownKeys.FirstOrDefault() is { } unknown)
+        {
+            error = $"Behaviour \"{def.Type}\": unknown parameter \"{unknown}\"";
             return false;
         }
         behaviour = created;

@@ -1,4 +1,5 @@
 using EternitiesMap.Core.Cards;
+using EternitiesMap.Packs.Manifest;
 using EternitiesMap.Packs.Settings;
 
 namespace EternitiesMap.Packs;
@@ -11,7 +12,10 @@ public static class DeckAssembler
     private const string NothingEnabled = "No cards are enabled — turn on at least one card set";
     private const string NoPlanes = "No planes are enabled — turn on at least one card set with planes";
 
-    /// <summary>Cards of enabled packs in catalog order, without those whose required option is off.</summary>
+    /// <summary>
+    /// Cards of enabled packs in catalog order, without those whose required option or standard kind toggle
+    /// (include planes / include phenomena) is off.
+    /// </summary>
     public static IReadOnlyList<CardDef> EnabledCards(PackCatalog catalog, ResolvedPackSettings settings)
     {
         var cards = new List<CardDef>();
@@ -25,6 +29,7 @@ public static class DeckAssembler
                 var localId = card.Id[(packId.Length + 1)..];
                 if (pack.RequiredOptionByCardId.TryGetValue(localId, out var option)
                     && !settings.IsOptionOn(packId, option)) continue;
+                if (!settings.IsOptionOn(packId, StandardPackOptions.OptionIdFor(card.Kind))) continue;
                 cards.Add(card);
             }
         }

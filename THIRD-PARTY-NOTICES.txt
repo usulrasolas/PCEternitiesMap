@@ -1,0 +1,38 @@
+Eternities Map — third-party notices
+====================================
+
+Eternities Map is licensed under the GNU General Public License v3.0 (see LICENSE).
+It is an unofficial fan project and is not endorsed by Wizards of the Coast LLC.
+Magic: The Gathering, Planechase, and all card names, art, and assets belong to
+their original owners.
+
+Runtime libraries
+-----------------
+Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter,
+Avalonia.Skia — Copyright (c) AvaloniaUI OÜ — MIT License
+  https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md
+
+CommunityToolkit.Mvvm — Copyright (c) .NET Foundation and Contributors — MIT License
+  https://github.com/CommunityToolkit/dotnet/blob/main/License.md
+
+SkiaSharp, HarfBuzzSharp — Copyright (c) Microsoft Corporation — MIT License
+  https://github.com/mono/SkiaSharp/blob/main/LICENSE.md
+
+Inter font — Copyright (c) The Inter Project Authors — SIL Open Font License 1.1
+  https://github.com/rsms/inter/blob/master/LICENSE.txt
+
+Bundled fonts
+-------------
+Planewalker and Planewalker Dings by Neale Davidson (Pixel Sagas) — SIL Open Font
+License 1.1, separately licensed (not GPL). Original copyright notices:
+  Planewalker © (Neale Davidson). 2011. All Rights Reserved
+  Planewalker Dings © (Neale Davidson). 2011-2014. All Rights Reserved
+Full OFL text: OFL.txt (also embedded with the app and kept at
+src/EternitiesMap.App/Assets/Fonts/OFL.txt in the source repository).
+Pixel Sagas licensing policy: https://www.pixelsagas.com/?page_id=8484
+
+Card packs, images, symbols and credits
+---------------------------------------
+Card-set credits, error-card credits, symbol provenance and fan-content notices are
+listed in src/EternitiesMap.App/Assets/credits.txt (also shown in the app's Credits
+tab) and in docs/design-guide.md.

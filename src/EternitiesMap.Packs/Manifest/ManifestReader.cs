@@ -55,13 +55,17 @@ public static partial class ManifestReader
 
         var manifest = new PackManifest(
             format, id, name, Str(root, "description", "description", w), Bool(root, "defaultEnabled", "defaultEnabled", w),
-            Items(root, "options", w, (o, p) => new PackOption(Str(o, "id", p + ".id", w) ?? "", Str(o, "label", p + ".label", w) ?? "", Bool(o, "default", p + ".default", w))),
+            Items(root, "options", w, ReadOption),
             Items(root, "settings", w, ReadSetting),
             Items(root, "cards", w, ReadCard));
         return new ManifestReadResult(manifest, null, w);
     }
 
     private static ManifestReadResult Fail(string error) => new(null, error, []);
+
+    private static PackOption ReadOption(JsonElement e, string path, List<string> w) => new(
+        Str(e, "id", path + ".id", w) ?? "", Str(e, "label", path + ".label", w) ?? "",
+        Bool(e, "default", path + ".default", w), Str(e, "parent", path + ".parent", w));
 
     private static PackSettingDecl ReadSetting(JsonElement e, string path, List<string> w)
     {
@@ -87,12 +91,16 @@ public static partial class ManifestReader
         Str(e, "image", path + ".image", w), Str(e, "scryfallId", path + ".scryfallId", w),
         Str(e, "counterName", path + ".counterName", w), RawIfWrongType(e, "requiresOption", path + ".requiresOption", w),
         RawIfWrongType(e, "status", path + ".status", w), Items(e, "behaviours", w, ReadBehaviour, path + "."),
-        BehavioursMalformed(e), index);
+        BehavioursMalformed(e), index, RequiresOptionMalformed(e));
 
     /// <summary>Present (not null) but not a list whose every entry is an object.</summary>
     private static bool BehavioursMalformed(JsonElement card) =>
         Present(card, "behaviours", out var b)
         && (b.ValueKind != JsonValueKind.Array || b.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.Object));
+
+    /// <summary>Present (not null) but not a string.</summary>
+    private static bool RequiresOptionMalformed(JsonElement card) =>
+        Present(card, "requiresOption", out var r) && r.ValueKind != JsonValueKind.String;
 
     private static BehaviourEntry ReadBehaviour(JsonElement e, string path, List<string> w)
     {

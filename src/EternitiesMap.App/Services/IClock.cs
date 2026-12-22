@@ -4,6 +4,9 @@ namespace EternitiesMap.App.Services;
 
 public interface IClock
 {
+    /// <summary>Current UTC time; used for short debounce guards around user input.</summary>
+    DateTimeOffset UtcNow { get; }
+
     /// <summary>Runs <paramref name="action"/> once after <paramref name="delay"/>; disposing cancels it.</summary>
     IDisposable Schedule(TimeSpan delay, Action action);
 }
@@ -11,6 +14,8 @@ public interface IClock
 /// <summary>One-shot timers on the Avalonia UI thread.</summary>
 public sealed class DispatcherClock : IClock
 {
+    public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+
     public IDisposable Schedule(TimeSpan delay, Action action)
     {
         var timer = new DispatcherTimer { Interval = delay };

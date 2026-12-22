@@ -34,6 +34,26 @@ public class ScryfallClientTests
     private static Task<FetchResult> Fetch(ScryfallClient c, string id, FakeTimeProvider t) => Pump(c.FetchImageAsync(id, CancellationToken.None), t);
 
     [Fact]
+    public void Constructor_RedirectEnabledSocketsHttpHandler_Throws()
+    {
+        using var handler = new SocketsHttpHandler { AllowAutoRedirect = true };
+        var gate = new RequestGate(TimeSpan.FromMilliseconds(100), TimeProvider.System);
+        var ex = Assert.Throws<ArgumentException>(() => new ScryfallClient(handler, gate));
+        Assert.Equal("handler", ex.ParamName);
+        Assert.StartsWith("ScryfallClient needs a handler with redirects disabled.", ex.Message);
+    }
+
+    [Fact]
+    public void Constructor_RedirectEnabledHttpClientHandler_Throws()
+    {
+        using var handler = new HttpClientHandler { AllowAutoRedirect = true };
+        var gate = new RequestGate(TimeSpan.FromMilliseconds(100), TimeProvider.System);
+        var ex = Assert.Throws<ArgumentException>(() => new ScryfallClient(handler, gate));
+        Assert.Equal("handler", ex.ParamName);
+        Assert.StartsWith("ScryfallClient needs a handler with redirects disabled.", ex.Message);
+    }
+
+    [Fact]
     public async Task Client_ValidCard_ReturnsJpegBytes()
     {
         var (c, h, t) = Make();
@@ -166,6 +186,60 @@ public class ScryfallClientTests
     }
 
     [Fact]
+    public async Task Client_429WithRetryAfter_BackoffUsesHeader()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.TooManyRequests, []);
+            r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(3));
+            return r;
+        });
+        Assert.Equal("Scryfall asked us to slow down", (await Fetch(c, Id, t)).Error);
+
+        await Fetch(c, Id, t);
+        Assert.Equal(2, h.Requests.Count);
+        Assert.True(h.Requests[1].At - h.Requests[0].At >= TimeSpan.FromSeconds(3),
+            $"gap was {h.Requests[1].At - h.Requests[0].At}");
+    }
+
+    [Fact]
+    public async Task Client_429WithRetryAfterDate_BackoffUsesDate()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.TooManyRequests, []);
+            r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(t.GetUtcNow().AddSeconds(2));
+            return r;
+        });
+        Assert.Equal("Scryfall asked us to slow down", (await Fetch(c, Id, t)).Error);
+
+        await Fetch(c, Id, t);
+        Assert.Equal(2, h.Requests.Count);
+        Assert.True(h.Requests[1].At - h.Requests[0].At >= TimeSpan.FromSeconds(2),
+            $"gap was {h.Requests[1].At - h.Requests[0].At}");
+    }
+
+    [Fact]
+    public async Task Client_429WithHugeRetryAfter_BackoffClampedToThirtySeconds()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.TooManyRequests, []);
+            r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromHours(1));
+            return r;
+        });
+        Assert.Equal("Scryfall asked us to slow down", (await Fetch(c, Id, t)).Error);
+
+        await Fetch(c, Id, t);
+        Assert.Equal(2, h.Requests.Count);
+        var gap = h.Requests[1].At - h.Requests[0].At;
+        Assert.True(gap >= TimeSpan.FromSeconds(30) && gap < TimeSpan.FromSeconds(35), $"gap was {gap}");
+    }
+
+    [Fact]
     public async Task Client_NetworkException_Unreachable()
     {
         var (c, h, t) = Make();
@@ -246,6 +320,24 @@ public class ScryfallClientTests
         {
             var r = FakeHttpHandler.Bytes(HttpStatusCode.OK, Jpeg, "image/jpeg");
             r.RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://evil.example.com/x.jpg");
+            return r;
+        });
+        var res = await Fetch(c, Id, t);
+        Assert.Equal("unexpected image host", res.Error);
+        Assert.Null(res.Bytes);
+    }
+
+    [Theory]
+    [InlineData("https://cards.scryfall.io:8443/large/x.jpg")]
+    [InlineData("https://user@cards.scryfall.io/large/x.jpg")]
+    [InlineData("https://user:pw@cards.scryfall.io/large/x.jpg")]
+    public async Task Client_FollowedRedirectWithNonDefaultPortOrUserInfo_Refused(string finalUrl)
+    {
+        var (c, h, t) = Make();
+        h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.OK, Jpeg, "image/jpeg");
+            r.RequestMessage = new HttpRequestMessage(HttpMethod.Get, finalUrl);
             return r;
         });
         var res = await Fetch(c, Id, t);

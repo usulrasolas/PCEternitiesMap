@@ -13,16 +13,21 @@ public sealed class ScryfallClient
     public const int MaxImageBytes = ImageBytes.MaxBytes;
     private const int MaxJsonBytes = 1024 * 1024;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan MinRetryDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
     private const string ImageHost = "cards.scryfall.io";
 
     private readonly HttpClient _http;
     private readonly RequestGate _gate;
     private readonly TimeProvider _time;
 
-    /// <param name="handler">Should be created with <c>AllowAutoRedirect = false</c>; redirects are treated as errors,
-    /// and a response whose final URI is not the expected host is refused either way.</param>
+    /// <param name="handler">Must have <c>AllowAutoRedirect = false</c>; a redirect-following handler is rejected.
+    /// Redirects are treated as errors, and a response whose final URI is not the expected host is refused either way.</param>
     public ScryfallClient(HttpMessageHandler handler, RequestGate gate, TimeProvider? time = null)
     {
+        if (handler is SocketsHttpHandler { AllowAutoRedirect: true }
+            or HttpClientHandler { AllowAutoRedirect: true })
+            throw new ArgumentException("ScryfallClient needs a handler with redirects disabled.", nameof(handler));
         _time = time ?? TimeProvider.System;
         _http = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
         _gate = gate;
@@ -77,12 +82,13 @@ public sealed class ScryfallClient
             var code = (int)resp.StatusCode;
             if (resp.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                _gate.Pause(TimeSpan.FromSeconds(1));
+                _gate.Pause(RetryDelay(resp.Headers.RetryAfter));
                 return (null, "Scryfall asked us to slow down");
             }
             if (code is >= 300 and < 400) return (null, isImage ? "unexpected image host" : $"Scryfall returned {code}");
             var final = resp.RequestMessage?.RequestUri ?? uri;
-            if (final.Scheme != Uri.UriSchemeHttps || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase))
+            if (final.Scheme != Uri.UriSchemeHttps || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase)
+                || !final.IsDefaultPort || final.UserInfo.Length > 0)
                 return (null, "unexpected image host");
             if (!resp.IsSuccessStatusCode) return (null, $"Scryfall returned {code}");
 
@@ -100,6 +106,24 @@ public sealed class ScryfallClient
             }
             return (ms.ToArray(), null);
         }, ct);
+
+    /// <summary>Retry-After delta or date, clamped to 1–30 s; defaults to 1 s when absent or unusable.</summary>
+    private TimeSpan RetryDelay(RetryConditionHeaderValue? retryAfter)
+    {
+        var delay = MinRetryDelay;
+        if (retryAfter is not null)
+        {
+            if (retryAfter.Delta is { } delta && delta > TimeSpan.Zero)
+                delay = delta;
+            else if (retryAfter.Date is { } date)
+            {
+                var until = date - _time.GetUtcNow();
+                if (until > TimeSpan.Zero) delay = until;
+            }
+        }
+        if (delay < MinRetryDelay) return MinRetryDelay;
+        return delay > MaxRetryDelay ? MaxRetryDelay : delay;
+    }
 
     private static string? ExtractImageUrl(byte[] json)
     {

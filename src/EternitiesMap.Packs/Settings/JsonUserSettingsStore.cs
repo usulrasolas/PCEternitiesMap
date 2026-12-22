@@ -8,8 +8,9 @@ namespace EternitiesMap.Packs.Settings;
 /// <summary>
 /// settings.json: camelCase, indented, enums as strings. Reads leniently (comments, trailing commas, bad fields reset);
 /// a file that still can't be read is copied to "&lt;name&gt;.bad" before defaults are used. Saves atomically (temp file then move).
+/// When that backup fails, the next save retries it and refuses to overwrite the original until the backup succeeds.
 /// </summary>
-public sealed class JsonUserSettingsStore(string path) : IUserSettingsStore
+public sealed class JsonUserSettingsStore : IUserSettingsStore
 {
     private const string ResetWarning = "Your settings file couldn't be read and was reset to defaults";
     private const string FieldWarning = "Some settings were reset to defaults";
@@ -27,13 +28,32 @@ public sealed class JsonUserSettingsStore(string path) : IUserSettingsStore
         Converters = { new JsonStringEnumConverter() },
     };
 
+    private readonly string _path;
+    private readonly Func<string, string> _readAllText;
+    private readonly Action<string, string, bool> _copyFile;
+    private readonly Action<string, string> _writeAllText;
+    private bool _protectExisting;
+
+    public JsonUserSettingsStore(string path) : this(path, File.ReadAllText, File.Copy, File.WriteAllText) { }
+
+    /// <summary>Test seam: replaces file IO so read and backup failures can be simulated deterministically.</summary>
+    internal JsonUserSettingsStore(string path, Func<string, string> readAllText, Action<string, string, bool> copyFile,
+        Action<string, string>? writeAllText = null)
+    {
+        _path = path;
+        _readAllText = readAllText;
+        _copyFile = copyFile;
+        _writeAllText = writeAllText ?? File.WriteAllText;
+    }
+
     public (UserSettings Settings, string? Warning) Load()
     {
+        _protectExisting = false;
         string text;
         try
         {
-            if (!File.Exists(path)) return (new UserSettings(), null);
-            text = File.ReadAllText(path);
+            if (!File.Exists(_path)) return (new UserSettings(), null);
+            text = _readAllText(_path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -65,21 +85,36 @@ public sealed class JsonUserSettingsStore(string path) : IUserSettingsStore
     /// <summary>Defaults; the unreadable file is kept as "&lt;name&gt;.bad" (replacing an older one) when it can be copied.</summary>
     private (UserSettings, string) Unreadable()
     {
-        var badPath = path + ".bad";
+        var badPath = _path + ".bad";
         try
         {
-            File.Copy(path, badPath, overwrite: true);
+            _copyFile(_path, badPath, true);
+            _protectExisting = false;
             return (new UserSettings(), $"{ResetWarning} (your old file was saved as {Path.GetFileName(badPath)})");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            _protectExisting = true;
             return (new UserSettings(), ResetWarning);
         }
     }
 
     public void Save(UserSettings s)
     {
-        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (_protectExisting)
+        {
+            try
+            {
+                _copyFile(_path, _path + ".bad", true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new IOException("Your settings file couldn't be backed up, so it wasn't overwritten", e);
+            }
+            _protectExisting = false;
+        }
+
+        var dir = Path.GetDirectoryName(Path.GetFullPath(_path));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var clamped = s with
         {
@@ -89,11 +124,11 @@ public sealed class JsonUserSettingsStore(string path) : IUserSettingsStore
                 PhenomenonHellrideChance = Math.Clamp(s.Game.PhenomenonHellrideChance, 0, 100),
             },
         };
-        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var temp = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            File.WriteAllText(temp, JsonSerializer.Serialize(clamped, WriteOptions));
-            File.Move(temp, path, overwrite: true);
+            _writeAllText(temp, JsonSerializer.Serialize(clamped, WriteOptions));
+            File.Move(temp, _path, overwrite: true);
         }
         catch
         {

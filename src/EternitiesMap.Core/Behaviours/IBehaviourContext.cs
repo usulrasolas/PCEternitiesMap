@@ -27,6 +27,6 @@ public interface IBehaviourContext
     /// <summary>Whole number or "setting:&lt;id&gt;". Missing or unparsable gives 0.</summary>
     int SettingInt(CardDef card, string valueOrRef);
 
-    /// <summary>Sets Pending = ChoosingWalkTarget (same as BeginWalk).</summary>
+    /// <summary>Sets Pending = ChoosingWalkTarget (same as BeginWalk); no-op when a step is already pending.</summary>
     void RequestPlaneswalk();
 }

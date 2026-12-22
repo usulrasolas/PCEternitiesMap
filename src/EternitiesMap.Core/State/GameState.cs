@@ -80,7 +80,10 @@ public sealed class GameState
 
     internal void AddToPool(CardDef card) => _pool.Add(card);
     internal bool RemoveFromPool(CardDef card) => _pool.Remove(card);
-    internal void AddPersistent(CardDef card) => _persistent.Add(card);
+    internal void AddPersistent(CardDef card)
+    {
+        if (!_persistent.Contains(card)) _persistent.Add(card);
+    }
     internal bool RemovePersistent(CardDef card) => _persistent.Remove(card);
 
     /// <summary>Overwrites every field with a deep copy of <paramref name="snapshot"/>, keeping this instance (and its Deck instance) alive for the engines.</summary>

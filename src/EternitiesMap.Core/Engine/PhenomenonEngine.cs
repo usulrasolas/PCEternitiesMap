@@ -121,7 +121,9 @@ internal sealed class PhenomenonEngine(
             return;
         }
 
-        var last = state.Walk?.Phenomenon;
+        var walk = state.Walk;
+        var last = walk?.Phenomenon;
+        RecordPersisting(walk);
         state.Walk = null;
         state.Pending = null;
         if (last is not null) events.Add(new Reminder(last, NoPlane, false));
@@ -178,10 +180,16 @@ internal sealed class PhenomenonEngine(
     {
         state.Walk = null;
         completeWalk(target, hellride, events);
+        RecordPersisting(walk);
+    }
+
+    /// <summary>Records every phenomenon met on <paramref name="walk"/> that persists until the next planeswalk.</summary>
+    private void RecordPersisting(WalkInProgress? walk)
+    {
         if (walk is null) return;
         IEnumerable<CardDef> met = walk.EarlierPhenomena ?? [];
-        if (walk.Phenomenon is { } last) met = met.Append(last);
-        foreach (var phenomenon in met)
+        if (walk.Phenomenon is { } current) met = met.Append(current);
+        foreach (var phenomenon in met.Distinct())
             if (behaviours.For(phenomenon).Any(b => b.PersistsUntilPlaneswalk))
                 state.AddPersistent(phenomenon);
     }

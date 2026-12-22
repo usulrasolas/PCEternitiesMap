@@ -21,10 +21,12 @@ public partial class BoardView : UserControl
     private const double ReferenceHeight = 1080;
     private readonly List<CardView> _cells = [];
     private TopLevel? _topLevel;
+    private WindowState _windowStateBeforeFullScreen = WindowState.Normal;
 
     public BoardView()
     {
         InitializeComponent();
+        Focusable = true;
         Diamond.LayoutChanged += ApplyScale;
         // The OK button takes the focus whenever the message dialog appears (remote/keyboard use).
         ModalLayer.PropertyChanged += (_, e) =>
@@ -68,7 +70,8 @@ public partial class BoardView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        foreach (var cell in _cells) Diamond.Children.Remove(cell);
+        BoardViewport.ResetView(); // a new game/board starts fit to the window
+        foreach (var cell in _cells) BoardViewport.Surface.Children.Remove(cell);
         _cells.Clear();
         if (Vm is not { } vm) return;
         foreach (var cellVm in vm.Cells)
@@ -78,7 +81,7 @@ public partial class BoardView : UserControl
             DiamondPanel.SetCell(card, cellVm.Coord);
             _cells.Add(card);
         }
-        Diamond.Children.InsertRange(0, _cells); // under the panels; the overlay, toasts and modal are later siblings of the Diamond
+        BoardViewport.Surface.Children.AddRange(_cells); // under the panels, log drawer and overlays (later siblings of the Diamond)
     }
 
     private void ApplyScale(ScreenLayout layout, Size size)
@@ -91,6 +94,7 @@ public partial class BoardView : UserControl
         Resources["Size.Symbol"] = Math.Max(16, 30 * ui);
         ApplyGlowTokens(ui);
         var inset = DiamondPanel.ScaledInset(Diamond.Inset, size.Height);
+        BoardViewport.Layout = layout;
         Resources["Margin.Outer"] = new Thickness(inset); // full-height layers (the log drawer) float like the panels
         Resources["DrawerWidth"] = Math.Max(0, Math.Min(size.Width - 2 * inset, Math.Max(320, 0.3 * size.Width)));
         // Toasts live in the board area (DiamondRegion.Board); 30% of the long side, so portrait toasts aren't a narrow column.
@@ -134,27 +138,44 @@ public partial class BoardView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>While a message is open, Space/Enter = OK. Otherwise: Space = Planeswalk/Cancel (unless a button or menu item has the focus), C = Chaos, N = Next turn, Ctrl+Z = Undo, Esc = close zoom/cancel walk, F11 = full screen.</summary>
+    /// <summary>
+    /// While a modal is open, Space/Enter = OK and every other shortcut is blocked. While an overlay is open, Esc =
+    /// close/cancel and every other key goes to its focused button. Otherwise: Space = Planeswalk/Cancel (unless a
+    /// button or menu item has the focus), C = Chaos, N = Next turn, Ctrl+Z = Undo, R = reset board zoom/pan,
+    /// L = log, M = menu, Esc = close zoom/cancel walk, F11 = full screen.
+    /// </summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (Vm is not { } vm) return;
         // The error card over the whole window is modal: no board shortcut may fire behind it.
         if (TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel { Notice: not null }) return;
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
-        if (vm.Modal is not null && e.Key is Key.Space or Key.Enter)
+        if (vm.Modal is not null)
         {
-            vm.AcknowledgeModalCommand.Execute(null);
-            e.Handled = true;
+            if (e.Key is Key.Space or Key.Enter)
+            {
+                vm.AcknowledgeModalCommand.Execute(null);
+                e.Handled = true;
+            }
             return;
         }
+        if (vm.Overlay is not null)
+        {
+            if (e.Key == Key.Escape)
+            {
+                vm.EscapeCommand.Execute(null);
+                e.Handled = true;
+            }
+            return;
+        }
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
         if (vm.IsChoosingWalkTarget)
         {
             switch (e.Key)
             {
-                case Key.Left: vm.SelectKeyboardTarget(-1, 0); e.Handled = true; return;
-                case Key.Right: vm.SelectKeyboardTarget(1, 0); e.Handled = true; return;
-                case Key.Up: vm.SelectKeyboardTarget(0, 1); e.Handled = true; return;
-                case Key.Down: vm.SelectKeyboardTarget(0, -1); e.Handled = true; return;
+                case Key.Left: SelectTarget(vm, -1, 0); e.Handled = true; return;
+                case Key.Right: SelectTarget(vm, 1, 0); e.Handled = true; return;
+                case Key.Up: SelectTarget(vm, 0, 1); e.Handled = true; return;
+                case Key.Down: SelectTarget(vm, 0, -1); e.Handled = true; return;
                 case Key.Enter: vm.WalkKeyboardTarget(); e.Handled = true; return;
             }
         }
@@ -164,6 +185,9 @@ public partial class BoardView : UserControl
             case Key.C when !ctrl: Invoke(vm, vm.ChaosCommand, vm.ChaosDisabledReason); break;
             case Key.N when !ctrl && vm.Tracker is { } tracker: Invoke(vm, tracker.NextTurnCommand, tracker.TurnDisabledReason); break;
             case Key.Z when ctrl: Invoke(vm, vm.UndoCommand, vm.UndoDisabledReason); break;
+            case Key.R when !ctrl: ResetView(); break;
+            case Key.L when !ctrl: vm.ToggleLogCommand.Execute(null); break;
+            case Key.M when !ctrl: Invoke(vm, vm.MenuCommand, null); break;
             case Key.Escape: vm.EscapeCommand.Execute(null); break;
             case Key.F11: ToggleFullScreen(); break;
             default: return;
@@ -171,8 +195,15 @@ public partial class BoardView : UserControl
         e.Handled = true;
     }
 
-    /// <summary>A focused button or menu item handles Space itself (presses it), so the Planeswalk shortcut stands aside.</summary>
-    private bool FocusOnPressable() => _topLevel?.FocusManager?.GetFocusedElement() is Button or MenuItem;
+    /// <summary>Selects the next keyboard walk target and pans the board so the selected cell is visible.</summary>
+    private void SelectTarget(BoardViewModel vm, int dx, int dy)
+    {
+        vm.SelectKeyboardTarget(dx, dy);
+        if (vm.KeyboardTarget is { } target) BoardViewport.EnsureCellVisible(target);
+    }
+
+    /// <summary>A focused button, menu item or card handles Space itself (presses it), so the Planeswalk shortcut stands aside.</summary>
+    private bool FocusOnPressable() => _topLevel?.FocusManager?.GetFocusedElement() is Button or MenuItem or CardView;
 
     private static void Invoke(BoardViewModel vm, ICommand command, string? disabledReason)
     {
@@ -182,9 +213,19 @@ public partial class BoardView : UserControl
 
     private void ToggleFullScreen()
     {
-        if (_topLevel is Window window)
-            window.WindowState = window.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+        if (_topLevel is not Window window) return;
+        if (window.WindowState == WindowState.FullScreen)
+        {
+            window.WindowState = _windowStateBeforeFullScreen;
+            return;
+        }
+        _windowStateBeforeFullScreen = window.WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+        window.WindowState = WindowState.FullScreen;
     }
+
+    private void ResetView() => BoardViewport.ResetView();
+
+    private void OnResetViewClick(object? sender, RoutedEventArgs e) => ResetView();
 
     /// <summary>Disabled buttons take no input, so a tap lands on their "explain" wrapper: show the tooltip reason.</summary>
     private void ExplainDisabled(object? sender, PointerPressedEventArgs e)

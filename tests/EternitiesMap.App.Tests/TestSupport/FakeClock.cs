@@ -5,8 +5,10 @@ namespace EternitiesMap.App.Tests.TestSupport;
 /// <summary>Manual clock: scheduled actions run when <see cref="Advance"/> passes their due time.</summary>
 internal sealed class FakeClock : IClock
 {
+    private static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly List<Entry> _entries = [];
     public TimeSpan Now { get; private set; }
+    public DateTimeOffset UtcNow => Start + Now;
 
     public IDisposable Schedule(TimeSpan delay, Action action)
     {

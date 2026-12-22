@@ -13,7 +13,11 @@ public sealed record DownloadSummary(int Downloaded, int AlreadyCached, int Fail
 public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache cache)
 {
     private const string Unreachable = "Scryfall couldn't be reached";
+    private const string RateLimited = "Scryfall asked us to slow down";
+    private const string UnreachableMessage = "Scryfall couldn't be reached — using bundled images";
+    private const string RateLimitedMessage = "Scryfall asked us to slow down — using bundled images";
     private const int MaxConsecutiveUnreachable = 5;
+    private const int MaxConsecutiveRateLimited = 3;
 
     /// <summary>Held around each id's check-fetch-store step.</summary>
     private readonly SemaphoreSlim _step = new(1, 1);
@@ -29,7 +33,7 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
             .Distinct()
             .ToList();
 
-        int done = 0, downloaded = 0, cached = 0, failed = 0, streak = 0;
+        int done = 0, downloaded = 0, cached = 0, failed = 0, unreachableStreak = 0, rateLimitedStreak = 0;
         string? lastError = null, message = null;
         var total = ids.Count;
 
@@ -77,22 +81,30 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
             finally { _step.Release(); }
 
             done++;
-            if (error is null) streak = 0;
+            if (error is null)
+            {
+                unreachableStreak = 0;
+                rateLimitedStreak = 0;
+            }
             else
             {
                 failed++;
                 lastError = error;
-                streak = error == Unreachable ? streak + 1 : 0;
+                unreachableStreak = error == Unreachable ? unreachableStreak + 1 : 0;
+                rateLimitedStreak = error == RateLimited ? rateLimitedStreak + 1 : 0;
             }
             Report();
 
-            if (streak >= MaxConsecutiveUnreachable)
+            string? stopMessage = null;
+            if (unreachableStreak >= MaxConsecutiveUnreachable) stopMessage = UnreachableMessage;
+            else if (rateLimitedStreak >= MaxConsecutiveRateLimited) stopMessage = RateLimitedMessage;
+            if (stopMessage is not null)
             {
                 // The rest isn't tried; ids already on disk still count as cached, so the totals add up.
                 foreach (var rest in ids.Skip(i + 1))
                     if (cache.PathFor(rest) is not null) cached++; else failed++;
                 done = total;
-                message = "Scryfall couldn't be reached — using bundled images";
+                message = stopMessage;
                 Report();
                 break;
             }

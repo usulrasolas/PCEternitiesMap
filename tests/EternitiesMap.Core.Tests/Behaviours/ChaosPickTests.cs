@@ -153,6 +153,35 @@ public class ChaosPickTests
     }
 
     [Fact]
+    public void Chaos_ThresholdReachedWhileRevealPending_DoesNotReplacePendingOrLoseCards()
+    {
+        var card = Special(
+            B("chaosRevealResolve", ("count", "2")),
+            B("counterOnChaos", ("amount", "1")),
+            B("thresholdPlaneswalk", ("count", "1")));
+        var game = StartedWith(card, 5);
+        var total = CardCount.All(game.State).Count;
+        var deckBefore = game.State.Deck.Cards.ToList();
+
+        var r = game.RollChaos();
+        Assert.True(r.Ok, r.Reason);
+
+        var reveal = Assert.IsType<RevealResolve>(game.State.Pending);
+        Assert.Equal(card, reveal.Source);
+        Assert.Equal(deckBefore.Take(2), reveal.Cards);
+        Assert.Equal(deckBefore.Skip(2), game.State.Deck.Cards);
+        Assert.Equal(1, game.State.GetCounters(card));
+        Assert.DoesNotContain(r.Events, e => e is ForcedPlaneswalk);
+        Assert.Contains(r.Events, e => e is ChaosRolled { Automated: true } c && c.Card == card);
+        CardCount.AssertConserved(game, total);
+
+        Assert.True(game.Choose("done").Ok);
+        Assert.Null(game.State.Pending);
+        Assert.Equal(deckBefore.Skip(2).Concat(deckBefore.Take(2)), game.State.Deck.Cards);
+        CardCount.AssertConserved(game, total);
+    }
+
+    [Fact]
     public void Holodeck_SetsChoosingWalkTarget()
     {
         var card = Special(B("chaosPlaneswalkThenChaos", ("message", "{card}: planeswalk, then chaos again")));

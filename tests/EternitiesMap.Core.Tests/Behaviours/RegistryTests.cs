@@ -62,6 +62,17 @@ public class RegistryTests
     }
 
     [Fact]
+    public void TryCreate_FactoryReturnsNull_ReturnsError()
+    {
+        var registry = new BehaviourRegistry();
+        registry.Register("nothing", _ => null!);
+        var ok = registry.TryCreate(B("nothing"), out var b, out var error);
+        Assert.False(ok);
+        Assert.Null(b);
+        Assert.Equal("Behaviour \"nothing\" returned null", error);
+    }
+
+    [Fact]
     public void TryCreate_MissingParam_ReturnsError()
     {
         var ok = TestRegistry().TryCreate(B("amount"), out var b, out var error);
@@ -85,6 +96,54 @@ public class RegistryTests
         Assert.True(ok);
         Assert.Null(error);
         Assert.Equal(-3, Assert.IsType<AmountBehaviour>(b).Amount);
+    }
+
+    [Fact]
+    public void TryCreate_UnknownParam_ReturnsError()
+    {
+        var ok = TestRegistry().TryCreate(B("amount", ("amount", "2"), ("extra", "1")), out var b, out var error);
+        Assert.False(ok);
+        Assert.Null(b);
+        Assert.Equal("Behaviour \"amount\": unknown parameter \"extra\"", error);
+    }
+
+    [Fact]
+    public void TryCreate_MultipleUnknownParams_ReportsFirstInDefinitionOrder()
+    {
+        var ok = TestRegistry().TryCreate(B("amount", ("amount", "2"), ("zeta", "1"), ("alpha", "1")), out _, out var error);
+        Assert.False(ok);
+        Assert.Equal("Behaviour \"amount\": unknown parameter \"zeta\"", error);
+    }
+
+    [Fact]
+    public void TryCreate_MissingRequiredWithUnknownParam_ReportsMissing()
+    {
+        var ok = TestRegistry().TryCreate(B("amount", ("extra", "1")), out _, out var error);
+        Assert.False(ok);
+        Assert.Equal("Behaviour \"amount\" needs parameter \"amount\"", error);
+    }
+
+    [Fact]
+    public void TryCreate_OnLeaveReset_LegacyWhenParam_Rejected()
+    {
+        var ok = BehaviourRegistry.CreateDefault().TryCreate(B("onLeaveReset", ("when", "leaveActive")), out var b, out var error);
+        Assert.False(ok);
+        Assert.Null(b);
+        Assert.Equal("Behaviour \"onLeaveReset\": unknown parameter \"when\"", error);
+    }
+
+    [Fact]
+    public void TryCreate_KnownBuiltInParams_Accepted()
+    {
+        var registry = BehaviourRegistry.CreateDefault();
+        Assert.True(registry.TryCreate(B("onLeaveReset", ("enabled", "false")), out _, out var error), error);
+        Assert.True(registry.TryCreate(B("onLeaveReminder", ("message", "m"), ("onlyIfCounters", "false"), ("resetAfter", "false")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("thresholdPlaneswalk", ("count", "3"), ("resetAfter", "false")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("counterOnEnter", ("amount", "1"), ("message", "m")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("phenomenonPickToTop", ("reveal", "3")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("chaosScryTop", ("count", "1")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("chaosRevealResolve", ("count", "2")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("persistUntilPlaneswalk"), out _, out error), error);
     }
 
     [Fact]
@@ -214,6 +273,20 @@ public class RegistryTests
         var ctxPending = Assert.IsType<ChoosingWalkTarget>(viaContext);
         Assert.Equal(viaBegin.Targets, ctxPending.Targets);
         Assert.Equal(viaBegin.HellrideTargets, ctxPending.HellrideTargets);
+    }
+
+    [Fact]
+    public void Context_RequestPlaneswalk_WhilePendingOpen_IsNoOp()
+    {
+        var game = GameFactory.Create([Plane("a"), Plane("b"), Plane("c"), Plane("d"), Plane("e"), Plane("f")]);
+        game.Start();
+        var reveal = new RevealResolve(game.State.Active[0], []);
+        var ctx = game.CreateContext([]);
+        ctx.SetPending(reveal);
+
+        ctx.RequestPlaneswalk();
+
+        Assert.Same(reveal, game.State.Pending);
     }
 
     [Fact]
