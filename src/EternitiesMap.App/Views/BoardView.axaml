@@ -15,6 +15,8 @@
     whole window (scrim included). Panels, toasts and overlays are siblings of the board viewport and stay fixed.
   -->
   <Panel>
+  <!-- Everything behind the modal is disabled while one is open, so Tab and pointer input cannot reach it. -->
+  <Panel Name="BoardContent" IsEnabled="{Binding Modal, Converter={x:Static ObjectConverters.IsNull}}">
   <controls:VoidBackdrop />
   <controls:DiamondPanel Name="Diamond" Inset="{DynamicResource Space.Outer}">
     <controls:BoardViewport Name="BoardViewport" controls:DiamondPanel.Region="Board" />
@@ -130,13 +132,14 @@
     <Panel Name="ToastLayer" IsHitTestVisible="False">
       <views:ToastHost DataContext="{Binding Toasts}" />
     </Panel>
+  </Panel>
 
-    <Border Name="ModalLayer" Background="{DynamicResource Scrim}"
+    <Border Name="ModalLayer" Background="{DynamicResource Scrim}" KeyboardNavigation.TabNavigation="Cycle"
             IsVisible="{Binding Modal, Converter={x:Static ObjectConverters.IsNotNull}}">
       <Border Classes="panel strong" Padding="{DynamicResource Pad.Dialog}"
               HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="{DynamicResource DrawerWidth}">
         <StackPanel Spacing="{DynamicResource Space.XL}">
-          <TextBlock Name="ModalText" Classes="title" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}" />
+          <TextBlock Name="ModalText" Classes="gold" FontWeight="SemiBold" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}" />
           <Button Name="ModalOkButton" Content="OK" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="120" />
         </StackPanel>
       </Border>
