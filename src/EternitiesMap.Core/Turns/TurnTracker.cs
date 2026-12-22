@@ -18,7 +18,8 @@ public sealed class TurnTracker
         NextOverride = other.NextOverride;
     }
 
-    public IReadOnlyList<string> Players => _players.AsReadOnly();
+    /// <summary>Snapshot of the players in order. Later roster changes do not affect it.</summary>
+    public IReadOnlyList<string> Players => Array.AsReadOnly(_players.ToArray());
     public string Active { get; private set; }
 
     /// <summary>The player who takes the next turn instead of the normal order (set by an extra turn).</summary>
@@ -26,11 +27,21 @@ public sealed class TurnTracker
 
     public TurnTracker Clone() => new(this);
 
-    internal bool Contains(string player) => _players.Contains(player);
+    /// <summary>Returns the stored name matching <paramref name="player"/> (trimmed, case-insensitive), or null when unknown.</summary>
+    public string? Resolve(string? player)
+    {
+        var trimmed = player?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        foreach (var p in _players)
+            if (string.Equals(p, trimmed, StringComparison.OrdinalIgnoreCase)) return p;
+        return null;
+    }
 
-    internal void SetOverride(string player) => NextOverride = player;
+    internal bool Contains(string player) => Resolve(player) is not null;
 
-    internal void SetActive(string player) => Active = player;
+    internal void SetOverride(string player) => NextOverride = Resolve(player) ?? player;
+
+    internal void SetActive(string player) => Active = Resolve(player) ?? player;
 
     /// <summary>Advances to the override or the next player in order; returns true when the override was used.</summary>
     internal bool Advance()
@@ -47,10 +58,11 @@ public sealed class TurnTracker
     /// </summary>
     internal (bool TurnStarted, bool Extra) Remove(string player)
     {
-        var index = _players.IndexOf(player);
+        var canonical = Resolve(player) ?? player;
+        var index = _players.IndexOf(canonical);
         _players.RemoveAt(index);
-        if (NextOverride == player) NextOverride = null;
-        if (Active != player) return (false, false);
+        if (string.Equals(NextOverride, canonical, StringComparison.OrdinalIgnoreCase)) NextOverride = null;
+        if (Active != canonical) return (false, false);
         var extra = NextOverride is not null;
         Active = NextOverride ?? _players[index % _players.Count];
         NextOverride = null;

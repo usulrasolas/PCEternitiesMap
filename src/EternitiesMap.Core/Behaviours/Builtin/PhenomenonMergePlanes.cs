@@ -10,6 +10,7 @@ namespace EternitiesMap.Core.Behaviours.Builtin;
 internal sealed class PhenomenonMergePlanes : IBehaviour
 {
     public int RequiredDeckCards => 2;
+    public int RequiredDeckCardsForChaos => 0;
 
     public bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self)
     {

@@ -4,7 +4,7 @@ namespace EternitiesMap.Core.Behaviours.Builtin;
 
 internal sealed class OnLeaveReminder(BehaviourParams p) : IBehaviour
 {
-    private readonly string _message = p.Required("message");
+    private readonly string _message = p.RequiredNonBlank("message");
     private readonly string _onlyIfCounters = p.OptionalBoolOrSetting("onlyIfCounters", "true");
     private readonly string _resetAfter = p.OptionalBoolOrSetting("resetAfter", "true");
 

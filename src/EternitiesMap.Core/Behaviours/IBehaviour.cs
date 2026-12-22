@@ -7,6 +7,9 @@ public interface IBehaviour
     /// <summary>Deck cards the behaviour needs; used for chaos refusal and phenomenon eligibility.</summary>
     int RequiredDeckCards => 0;
 
+    /// <summary>Deck cards this behaviour's chaos ability needs; phenomenon-only behaviours need none.</summary>
+    int RequiredDeckCardsForChaos => RequiredDeckCards;
+
     void OnChaos(IBehaviourContext ctx, CardDef self) { }
     void OnUpkeep(IBehaviourContext ctx, CardDef self) { }
     void OnEnterActive(IBehaviourContext ctx, CardDef self) { }

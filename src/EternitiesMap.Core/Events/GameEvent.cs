@@ -10,7 +10,8 @@ public sealed record Planeswalked(IReadOnlyList<CardDef> To, bool Hellride) : Ga
 public sealed record PhenomenonEncountered(CardDef Card) : GameEvent;
 public sealed record CountersChanged(CardDef Card, int From, int To) : GameEvent;
 public sealed record CountersReset(CardDef Card, string Reason) : GameEvent;
-public sealed record CardsReturned(IReadOnlyList<CardDef> Cards) : GameEvent;
+/// <summary><paramref name="Distant"/> is false when a merged planeswalk returned the target's card.</summary>
+public sealed record CardsReturned(IReadOnlyList<CardDef> Cards, bool Distant = true) : GameEvent;
 public sealed record DeckShuffled : GameEvent;
 /// <summary>The action drew the last card of the planar deck (reported once each time it becomes empty).</summary>
 public sealed record DeckEmptied : GameEvent;

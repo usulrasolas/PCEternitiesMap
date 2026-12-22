@@ -12,8 +12,8 @@ public sealed class PlanarDeck
 
     public int Count => _cards.Count;
 
-    /// <summary>Index 0 = top.</summary>
-    public IReadOnlyList<CardDef> Cards => _cards.AsReadOnly();
+    /// <summary>Snapshot of the deck order: index 0 = top. Later deck changes do not affect it.</summary>
+    public IReadOnlyList<CardDef> Cards => Array.AsReadOnly(_cards.ToArray());
 
     public CardDef? Peek() => _cards.Count > 0 ? _cards[0] : null;
 

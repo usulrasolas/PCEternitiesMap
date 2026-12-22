@@ -160,6 +160,40 @@ public class MergedChaosTests
     }
 
     [Fact]
+    public void MergedPlanes_RevealsHoldingLastCards_NoFalseDeckEmptied()
+    {
+        var a = Special("a", Reveal(2));
+        var b = Special("b", Reveal(2));
+        var game = Merged(a, b, 2);
+        var total = CardCount.All(game.State).Count;
+        Assert.Equal(2, game.State.Deck.Count);
+
+        var roll = game.RollChaos();
+        Assert.True(roll.Ok, roll.Reason);
+        Assert.Empty(roll.Events.OfType<DeckEmptied>());
+        Assert.Equal(0, game.State.Deck.Count);
+        var first = Assert.IsType<RevealResolve>(game.State.Pending);
+        Assert.Equal(a, first.Source);
+        Assert.Equal([b], game.State.ChaosQueue);
+        CardCount.AssertConserved(game, total);
+
+        var done = game.Choose("done");
+        Assert.True(done.Ok, done.Reason);
+        Assert.Empty(done.Events.OfType<DeckEmptied>());
+        Assert.Equal(0, game.State.Deck.Count);
+        var second = Assert.IsType<RevealResolve>(game.State.Pending);
+        Assert.Equal(b, second.Source);
+        CardCount.AssertConserved(game, total);
+
+        var done2 = game.Choose("done");
+        Assert.True(done2.Ok, done2.Reason);
+        Assert.Empty(done2.Events.OfType<DeckEmptied>());
+        Assert.Equal(2, game.State.Deck.Count);
+        Assert.Null(game.State.Pending);
+        CardCount.AssertConserved(game, total);
+    }
+
+    [Fact]
     public void MergedPlanes_RevealAndScry_DeckOfThree_ResolvesInOrder()
     {
         var pools = Special("pools", Reveal(3));

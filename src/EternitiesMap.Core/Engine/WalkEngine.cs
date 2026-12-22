@@ -106,11 +106,12 @@ internal sealed class WalkEngine(
     {
         // Chaos abilities still queued belonged to the planes being left.
         state.ChaosQueue = [];
+        var ctx = createContext(events);
 
         // 1. leave hooks, PreTranslateReset
         OnLeavePlanes(events);
         if (settings.PreTranslateReset)
-            foreach (var card in state.Active) ResetCounters(state, card, "Planeswalk", events);
+            foreach (var card in state.Active.ToList()) ctx.SetCounters(card, 0, "Planeswalk");
 
         // 2. hellride draws into the target, unless the phenomenon engine already placed planes there
         if (hellride && state.CellOrNull(target) is null) state.AddToCell(target, state.Deck.Draw());
@@ -124,20 +125,18 @@ internal sealed class WalkEngine(
         // 5. distance reset
         if (settings.DistanceReset)
             foreach (var card in CardsBeyondVisible())
-                ResetCounters(state, card, "Too far away", events);
+                ctx.SetCounters(card, 0, "Too far away");
 
         // 6. cull
-        if (settings.CullDistantPlanes) Cull(events);
+        if (settings.CullDistantPlanes) Cull(ctx, events);
 
         // 7. persistent phenomena end
         foreach (var p in state.PersistentPhenomena.ToList()) state.RemovePersistent(p);
 
-        // 8. enter hooks (Pending is cleared first so a hook may request a planeswalk)
+        // 8. arrival is logged before enter hooks so effects and forced-planeswalk messages follow it
         state.Pending = null;
-        OnEnterPlanes(events);
-
-        // 9. done
         events.Add(new Planeswalked([.. state.Active], hellride));
+        OnEnterPlanes(events);
     }
 
     private void OnLeavePlanes(List<GameEvent> events)
@@ -194,13 +193,13 @@ internal sealed class WalkEngine(
 
     private List<CardDef> CardsBeyondVisible() => FarCells().SelectMany(f => f.Cards).ToList();
 
-    private void Cull(List<GameEvent> events)
+    private void Cull(BehaviourContext ctx, List<GameEvent> events)
     {
         var far = FarCells();
         if (far.Count == 0) return;
 
         var returned = new List<CardDef>();
-        foreach (var (at, _) in far) ReturnCellToBottom(state, at, settings.ResetOnReturn, returned, events);
+        foreach (var (at, _) in far) ReturnCellToBottom(state, ctx, at, settings.ResetOnReturn, returned);
         events.Add(new CardsReturned(returned));
         state.Deck.Shuffle(random);
         events.Add(new DeckShuffled());
@@ -209,27 +208,20 @@ internal sealed class WalkEngine(
     internal const string ReturnedToDeck = "Returned to the deck";
 
     /// <summary>
-    /// Empties the cell at <paramref name="at"/>: each card (counters reset first when <paramref name="resetOnReturn"/>)
-    /// goes to the bottom of the deck and is appended to <paramref name="returned"/>.
+    /// Empties the cell at <paramref name="at"/>: each card (counters reset first through <paramref name="ctx"/>
+    /// when <paramref name="resetOnReturn"/>) goes to the bottom of the deck and is appended to <paramref name="returned"/>.
     /// </summary>
-    internal static void ReturnCellToBottom(GameState state, Coord at, bool resetOnReturn, List<CardDef> returned, List<GameEvent> events)
+    internal static void ReturnCellToBottom(GameState state, BehaviourContext ctx, Coord at, bool resetOnReturn,
+        List<CardDef> returned)
     {
         if (state.CellOrNull(at) is not { } cell) return;
         var cards = cell.ToList();
         state.ClearCell(at);
         foreach (var card in cards)
         {
-            if (resetOnReturn) ResetCounters(state, card, ReturnedToDeck, events);
+            if (resetOnReturn) ctx.SetCounters(card, 0, ReturnedToDeck);
             state.Deck.PutBottom(card);
             returned.Add(card);
         }
-    }
-
-    /// <summary>Sets the card's counters to 0 (no behaviour hooks) and emits CountersReset when it had any.</summary>
-    internal static void ResetCounters(GameState state, CardDef card, string reason, List<GameEvent> events)
-    {
-        if (state.GetCounters(card) == 0) return;
-        state.SetCounters(card, 0);
-        events.Add(new CountersReset(card, reason));
     }
 }

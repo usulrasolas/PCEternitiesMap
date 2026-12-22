@@ -210,6 +210,96 @@ public class UndoTests
     }
 
     [Fact]
+    public void Undo_ExtraTurn_RestoresTurnsAndOverride()
+    {
+        var up = B("counterOnUpkeep", ("amount", "1"));
+        var game = Started(Planes(12, up), null, Names);
+        var card = game.State.Active.Single();
+        var before = game.State.Clone();
+
+        Assert.True(game.ExtraTurn("bo").Ok);
+        Assert.Equal("Bo", game.State.Turns!.NextOverride);
+        Assert.Equal(0, game.State.GetCounters(card)); // granting an extra turn runs no upkeep
+
+        Assert.True(game.Undo().Ok);
+        GameStateAssert.Equal(before, game.State);
+        Assert.Null(game.State.Turns!.NextOverride);
+        Assert.Equal("Ann", game.State.Turns.Active);
+        Assert.Equal(0, game.State.GetCounters(card));
+    }
+
+    [Fact]
+    public void Undo_SetActivePlayer_RestoresTurnsAndUpkeepState()
+    {
+        var up = B("counterOnUpkeep", ("amount", "1"));
+        var game = Started(Planes(12, up), null, Names);
+        var card = game.State.Active.Single();
+        Assert.True(game.NextTurn().Ok); // Bo active, upkeep gives 1 counter
+        var before = game.State.Clone();
+
+        Assert.True(game.SetActivePlayer("cY").Ok);
+        Assert.Equal("Cy", game.State.Turns!.Active);
+        Assert.Equal(1, game.State.GetCounters(card));
+
+        Assert.True(game.Undo().Ok);
+        GameStateAssert.Equal(before, game.State);
+        Assert.Equal("Bo", game.State.Turns!.Active);
+        Assert.Equal(1, game.State.GetCounters(card));
+    }
+
+    [Fact]
+    public void Undo_RemovePlayer_RestoresRosterOverrideAndUpkeepState()
+    {
+        var up = B("counterOnUpkeep", ("amount", "1"));
+        var game = Started(Planes(12, up), null, Names);
+        var card = game.State.Active.Single();
+        Assert.True(game.ExtraTurn("Cy").Ok);
+        var before = game.State.Clone();
+
+        var r = game.RemovePlayer("bO");
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Equal(["Ann", "Cy"], game.State.Turns!.Players);
+        Assert.Equal("Ann", game.State.Turns.Active);
+        Assert.Equal("Cy", game.State.Turns.NextOverride);
+        Assert.Equal(0, game.State.GetCounters(card)); // Bo was not active: no turn started
+
+        Assert.True(game.Undo().Ok);
+        GameStateAssert.Equal(before, game.State);
+        Assert.Equal(Names, game.State.Turns!.Players);
+        Assert.Equal("Ann", game.State.Turns.Active);
+        Assert.Equal("Cy", game.State.Turns.NextOverride);
+        Assert.Equal(0, game.State.GetCounters(card));
+    }
+
+    [Fact]
+    public void Undo_RemoveActivePlayerWithOverride_RestoresTurnOverrideAndUpkeep()
+    {
+        var up = B("counterOnUpkeep", ("amount", "1"));
+        var game = Started(Planes(12, up), null, Names);
+        var card = game.State.Active.Single();
+        Assert.True(game.NextTurn().Ok); // Bo active, upkeep 1
+        Assert.True(game.ExtraTurn("Cy").Ok);
+        var before = game.State.Clone();
+
+        var r = game.RemovePlayer("bo");
+
+        Assert.True(r.Ok, r.Reason);
+        Assert.Equal("Cy", game.State.Turns!.Active);
+        Assert.Null(game.State.Turns.NextOverride);
+        Assert.Equal(["Ann", "Cy"], game.State.Turns.Players);
+        Assert.Equal(new TurnAdvanced("Cy", true), r.Events.OfType<TurnAdvanced>().Single());
+        Assert.Equal(2, game.State.GetCounters(card)); // Cy's upkeep ran
+
+        Assert.True(game.Undo().Ok);
+        GameStateAssert.Equal(before, game.State);
+        Assert.Equal("Bo", game.State.Turns!.Active);
+        Assert.Equal("Cy", game.State.Turns.NextOverride);
+        Assert.Equal(Names, game.State.Turns.Players);
+        Assert.Equal(1, game.State.GetCounters(card));
+    }
+
+    [Fact]
     public void Undo_NoOpActions_PushNothing()
     {
         var game = Started(Planes(20), null, Names);

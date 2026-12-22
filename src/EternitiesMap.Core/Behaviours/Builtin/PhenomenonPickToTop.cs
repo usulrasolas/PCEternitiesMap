@@ -12,6 +12,7 @@ internal sealed class PhenomenonPickToTop(BehaviourParams p) : IBehaviour
     private readonly int _reveal = p.AtLeast("reveal", p.OptionalInt("reveal", 5), 1);
 
     public int RequiredDeckCards => _reveal;
+    public int RequiredDeckCardsForChaos => 0;
 
     public bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self)
     {
