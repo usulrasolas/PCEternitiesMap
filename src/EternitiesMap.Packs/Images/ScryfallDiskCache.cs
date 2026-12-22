@@ -1,48 +1,66 @@
 namespace EternitiesMap.Packs.Images;
 
-/// <summary>Disk cache of Scryfall images: <c>&lt;guid-lowercase&gt;.jpg|.png</c>. Ids come from untrusted mods and must parse as GUIDs.</summary>
+/// <summary>
+/// Disk cache of Scryfall images: <c>&lt;guid-lowercase&gt;.jpg|.png</c>. Ids come from untrusted mods and must parse as
+/// GUIDs; files must pass <see cref="ImageBytes"/> validation (format, dimensions/pixel caps and structure) to be used.
+/// </summary>
 public sealed class ScryfallDiskCache
 {
     private readonly string _directory;
     private readonly Action<string, byte[]> _writeTemp;
     private readonly object _gate = new();
 
-    public ScryfallDiskCache(string directory) : this(directory, File.WriteAllBytes) { }
+    public ScryfallDiskCache(string directory) : this(directory, WriteTempDurable) { }
 
     /// <summary>Test seam: replaces the temp-file write so IO failures can be simulated.</summary>
     internal ScryfallDiskCache(string directory, Action<string, byte[]> writeTemp)
     {
         _directory = directory;
         _writeTemp = writeTemp;
+        SweepTempFiles();
     }
 
-    /// <summary>The cached file (.jpg or .png) when it exists and holds a valid image, or null when absent, corrupt
-    /// or <paramref name="scryfallId"/> is not a GUID.</summary>
+    /// <summary>Writes through and flushes to disk before the atomic rename, so a crash cannot leave a torn final file.</summary>
+    private static void WriteTempDurable(string path, byte[] bytes)
+    {
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.WriteThrough);
+        stream.Write(bytes, 0, bytes.Length);
+        stream.Flush(flushToDisk: true);
+    }
+
+    /// <summary>The newest cached file (.jpg or .png) when it exists and holds a valid image, or null when absent,
+    /// invalid or <paramref name="scryfallId"/> is not a GUID.</summary>
     public string? PathFor(string scryfallId)
     {
         if (!Guid.TryParse(scryfallId, out var guid)) return null;
         var stem = Path.Combine(_directory, guid.ToString("D"));
+        string? best = null;
+        var bestWritten = DateTime.MinValue;
         foreach (var ext in new[] { ".jpg", ".png" })
         {
             var candidate = stem + ext;
-            if (IsUsableImageFile(candidate)) return candidate;
+            if (!IsUsableImageFile(candidate, out var written)) continue;
+            if (best is null || written > bestWritten)
+            {
+                best = candidate;
+                bestWritten = written;
+            }
         }
-        return null;
+        return best;
     }
 
-    private static bool IsUsableImageFile(string path)
+    private static bool IsUsableImageFile(string path, out DateTime lastWriteUtc)
     {
+        lastWriteUtc = default;
         try
         {
             var file = new FileInfo(path);
             if (!file.Exists || file.Length <= 0 || file.Length > ImageBytes.MaxBytes) return false;
-            var header = new byte[4];
-            int read;
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
-            return ImageBytes.ExtensionFor(header[..read]) is not null;
+            if (!ImageBytes.TryValidateFile(path, out _, ImageBytes.MaxBytes)) return false;
+            lastWriteUtc = file.LastWriteTimeUtc;
+            return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             return false;
         }
@@ -52,9 +70,9 @@ public sealed class ScryfallDiskCache
     public string? Store(string scryfallId, byte[] bytes)
     {
         if (!Guid.TryParse(scryfallId, out var guid)) return null;
-        if (bytes.Length > ImageBytes.MaxBytes) return null;
-        var ext = ImageBytes.ExtensionFor(bytes);
-        if (ext is null) return null;
+        if (bytes is null || bytes.Length > ImageBytes.MaxBytes) return null;
+        if (!ImageBytes.TryValidate(bytes, out var info)) return null;
+        var ext = info.Extension;
 
         var final = Path.Combine(_directory, guid.ToString("D") + ext);
         var temp = Path.Combine(_directory, guid.ToString("N") + "." + Guid.NewGuid().ToString("N") + ".tmp");
@@ -63,6 +81,7 @@ public sealed class ScryfallDiskCache
             try
             {
                 Directory.CreateDirectory(_directory);
+                SweepTempFiles();
                 _writeTemp(temp, bytes);
                 File.Move(temp, final, overwrite: true);
                 // Keep one file per id: drop a stale copy with the other extension (best effort; never fails the store).
@@ -77,8 +96,43 @@ public sealed class ScryfallDiskCache
         }
     }
 
-    private static void TryDelete(string path)
+    /// <summary>
+    /// Removes any cached file (.jpg/.png) for <paramref name="scryfallId"/>; true when at least one was deleted.
+    /// Called when a cached file passes validation but fails to decode, so the next download can fetch it again.
+    /// </summary>
+    public bool Remove(string scryfallId)
     {
-        try { File.Delete(path); } catch (Exception) { }
+        if (!Guid.TryParse(scryfallId, out var guid)) return false;
+        var stem = Path.Combine(_directory, guid.ToString("D"));
+        lock (_gate)
+        {
+            var removed = false;
+            foreach (var ext in new[] { ".jpg", ".png" })
+                if (TryDelete(stem + ext)) removed = true;
+            return removed;
+        }
+    }
+
+    /// <summary>Deletes leftover temp files from crashed/failed stores (best effort, never throws).</summary>
+    private void SweepTempFiles()
+    {
+        try
+        {
+            if (!Directory.Exists(_directory)) return;
+            foreach (var temp in Directory.EnumerateFiles(_directory, "*.tmp", SearchOption.TopDirectoryOnly))
+                TryDelete(temp);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static bool TryDelete(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return false;
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception) { return false; }
     }
 }

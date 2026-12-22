@@ -10,7 +10,8 @@ namespace EternitiesMap.App.Tests.TestSupport;
 /// </summary>
 internal sealed class FakeScryfallHandler : HttpMessageHandler
 {
-    public static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+    /// <summary>Structurally valid minimal JPEG (SOF/SOS/EOI) accepted by ImageBytes/ScryfallDiskCache.</summary>
+    public static readonly byte[] Jpeg = BuildJpeg(240, 336);
 
     private readonly ConcurrentDictionary<string, string> _mode = new();
     private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -39,7 +40,8 @@ internal sealed class FakeScryfallHandler : HttpMessageHandler
         var uri = request.RequestUri!;
         Requests.Enqueue(uri);
         var id = Path.GetFileNameWithoutExtension(uri.AbsolutePath);
-        if (!_mode.TryGetValue(id, out var mode)) return new HttpResponseMessage(HttpStatusCode.NotFound);
+        if (!_mode.TryGetValue(id, out var mode))
+            return new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request };
         if (mode == "offline") throw new HttpRequestException("no network");
         if (mode == "hold" && uri.Host == "api.scryfall.com")
         {
@@ -49,8 +51,30 @@ internal sealed class FakeScryfallHandler : HttpMessageHandler
         if (uri.Host == "api.scryfall.com")
         {
             var json = $$$"""{"image_uris":{"large":"https://cards.scryfall.io/large/front/{{{id}}}.jpg"}}""";
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(json)) };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(Encoding.UTF8.GetBytes(json)),
+                RequestMessage = request,
+            };
         }
-        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Jpeg) };
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(Jpeg),
+            RequestMessage = request,
+        };
+    }
+
+    private static byte[] BuildJpeg(int width, int height)
+    {
+        using var ms = new MemoryStream();
+        // SOI
+        ms.Write([0xFF, 0xD8]);
+        // SOF0 length 17 (3 components)
+        ms.Write([0xFF, 0xC0, 0x00, 0x11, 0x08, (byte)(height >> 8), (byte)height, (byte)(width >> 8), (byte)width]);
+        ms.Write([0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01]);
+        // SOS length 12 then a little entropy data and EOI
+        ms.Write([0xFF, 0xDA, 0x00, 0x0C, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3F, 0x00]);
+        ms.Write([0x12, 0x34, 0xFF, 0xD9]);
+        return ms.ToArray();
     }
 }

@@ -20,6 +20,7 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
 
     /// <summary>Card ids loaded so far, by normalised Scryfall id, so a newly saved image finds the cards showing it.</summary>
     private readonly Dictionary<Guid, HashSet<string>> _cardsByScryfallId = [];
+    private readonly Dictionary<string, Guid> _scryfallByCardId = new(StringComparer.Ordinal);
 
     public event Action<string>? ImageChanged;
 
@@ -29,6 +30,7 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
         foreach (var image in _cache.Values) Release(image);
         _cache.Clear();
         _cardsByScryfallId.Clear();
+        _scryfallByCardId.Clear();
     }
 
     public object Get(CardDef card)
@@ -40,6 +42,7 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
         {
             if (!_cardsByScryfallId.TryGetValue(guid, out var ids)) _cardsByScryfallId[guid] = ids = new(StringComparer.Ordinal);
             ids.Add(card.Id);
+            _scryfallByCardId[card.Id] = guid;
         }
         return image;
     }
@@ -55,6 +58,12 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
         foreach (var cardId in _cache.Keys.Where(k => !keepIds.Contains(k)).ToList())
         {
             if (_cache.Remove(cardId, out var old)) Release(old);
+            if (_scryfallByCardId.Remove(cardId, out var guid)
+                && _cardsByScryfallId.TryGetValue(guid, out var ids))
+            {
+                ids.Remove(cardId);
+                if (ids.Count == 0) _cardsByScryfallId.Remove(guid);
+            }
         }
     }
 
@@ -64,9 +73,10 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
     /// </summary>
     public void Invalidate(string scryfallId)
     {
-        if (!useScryfall || !Guid.TryParse(scryfallId, out var guid) || !_cardsByScryfallId.TryGetValue(guid, out var ids)) return;
-        foreach (var cardId in ids.ToList())
+        if (!useScryfall || !Guid.TryParse(scryfallId, out var guid) || !_cardsByScryfallId.Remove(guid, out var ids)) return;
+        foreach (var cardId in ids)
         {
+            _scryfallByCardId.Remove(cardId);
             if (_cache.Remove(cardId, out var old)) Release(old);
             ImageChanged?.Invoke(cardId);
         }
@@ -80,8 +90,13 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
     private object Load(CardDef card)
     {
         var resolved = _resolver?.Resolve(card, useScryfall);
-        if (resolved is { FromScryfall: true, Path: { } scryfallPath } && TryLoad(card, scryfallPath) is { } downloaded)
-            return downloaded;
+        if (resolved is { FromScryfall: true, Path: { } scryfallPath })
+        {
+            var downloaded = TryLoad(card, scryfallPath);
+            if (downloaded is not null) return downloaded;
+            // Header-valid but undecodable (or corrupt): drop it so the next download fetches a fresh copy.
+            if (card.ScryfallId is { } id) scryfall?.Remove(id);
+        }
 
         // Setting off, not downloaded yet, or the downloaded file couldn't be read: the pack's own image.
         var path = resolved is { FromScryfall: false } ? resolved.Path : _local.Resolve(card);

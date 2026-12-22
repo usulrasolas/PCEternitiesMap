@@ -9,7 +9,7 @@ public class ScryfallClientTests
     private const string Id = "0b3f8a52-2d60-4d4e-9a53-2b6f0f4d7a11";
     private const string ApiUrl = "https://api.scryfall.com/cards/" + Id;
     private const string ImgUrl = "https://cards.scryfall.io/large/front/d/6/" + Id + ".jpg?1783936929";
-    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+    private static readonly byte[] Jpeg = TestImages.Jpeg();
 
     private static string CardJson(string url) => $$$"""{"object":"card","id":"{{{Id}}}","name":"X","image_uris":{"large":"{{{url}}}","small":"{{{url}}}"}}""";
 
@@ -20,15 +20,23 @@ public class ScryfallClientTests
         return (new ScryfallClient(handler, new RequestGate(TimeSpan.FromMilliseconds(100), time), time), handler, time);
     }
 
-    /// <summary>Runs the task while advancing the fake clock so gate delays elapse without real sleeping.</summary>
+    /// <summary>
+    /// Runs the task while advancing the fake clock so gate delays elapse without real sleeping.
+    /// Bounded by an overall wall-clock deadline instead of a fixed iteration count, so a broken test fails fast.
+    /// </summary>
     internal static async Task<T> Pump<T>(Task<T> task, FakeTimeProvider time)
     {
-        for (var i = 0; i < 2000 && !task.IsCompleted; i++)
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        while (!task.IsCompleted)
         {
-            time.Advance(TimeSpan.FromMilliseconds(50));
-            await Task.Delay(1);
+            if (DateTime.UtcNow >= deadline)
+                throw new TimeoutException("Timed out after 15 s while pumping the fake clock.");
+            // Coarse fake-clock steps keep the number of real yields small (Windows timer resolution is ~15 ms);
+            // the real delay lets timer continuations and caller awaits record their fake-clock times first.
+            time.Advance(TimeSpan.FromMilliseconds(500));
+            await Task.Delay(1, CancellationToken.None);
         }
-        return await task.WaitAsync(TimeSpan.FromSeconds(5));
+        return await task;
     }
 
     private static Task<FetchResult> Fetch(ScryfallClient c, string id, FakeTimeProvider t) => Pump(c.FetchImageAsync(id, CancellationToken.None), t);
@@ -51,6 +59,29 @@ public class ScryfallClientTests
         var ex = Assert.Throws<ArgumentException>(() => new ScryfallClient(handler, gate));
         Assert.Equal("handler", ex.ParamName);
         Assert.StartsWith("ScryfallClient needs a handler with redirects disabled.", ex.Message);
+    }
+
+    [Fact]
+    public void Constructor_RedirectEnabledSocketsHandlerInsideWrappers_Throws()
+    {
+        using var handler = new WrapperHandler(new WrapperHandler(new SocketsHttpHandler { AllowAutoRedirect = true }));
+        var gate = new RequestGate(TimeSpan.FromMilliseconds(100), TimeProvider.System);
+        var ex = Assert.Throws<ArgumentException>(() => new ScryfallClient(handler, gate));
+        Assert.Equal("handler", ex.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_RedirectEnabledHttpClientHandlerInsideWrapper_Throws()
+    {
+        using var handler = new WrapperHandler(new HttpClientHandler { AllowAutoRedirect = true });
+        var gate = new RequestGate(TimeSpan.FromMilliseconds(100), TimeProvider.System);
+        var ex = Assert.Throws<ArgumentException>(() => new ScryfallClient(handler, gate));
+        Assert.Equal("handler", ex.ParamName);
+    }
+
+    private sealed class WrapperHandler : DelegatingHandler
+    {
+        public WrapperHandler(HttpMessageHandler inner) : base(inner) { }
     }
 
     [Fact]
@@ -128,6 +159,61 @@ public class ScryfallClientTests
     {
         var (c, h, t) = Make();
         h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, HttpStatusCode.OK, "<html>oops</html>"u8.ToArray(), "text/html");
+        var r = await Fetch(c, Id, t);
+        Assert.Equal("not an image", r.Error);
+        Assert.Null(r.Bytes);
+    }
+
+    [Fact]
+    public async Task Client_ValidPngImage_Accepted()
+    {
+        var (c, h, t) = Make();
+        var png = TestImages.Png(240, 336);
+        h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, HttpStatusCode.OK, png, "image/png");
+        var r = await Fetch(c, Id, t);
+        Assert.Null(r.Error);
+        Assert.Equal(png, r.Bytes);
+    }
+
+    [Theory]
+    [InlineData("jpeg-header-only")]
+    [InlineData("png-header-only")]
+    [InlineData("jpeg-missing-eoi")]
+    [InlineData("jpeg-no-dimensions")]
+    [InlineData("png-no-dimensions")]
+    public async Task Client_HeaderOnlyOrMalformedImage_Refused(string kind)
+    {
+        var (c, h, t) = Make();
+        var bytes = kind switch
+        {
+            "jpeg-header-only" => TestImages.JpegHeaderOnly(100, 100),
+            "png-header-only" => TestImages.PngHeaderOnly(100, 100),
+            "jpeg-missing-eoi" => TestImages.Jpeg()[..^2],
+            "jpeg-no-dimensions" => [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 1, 2, 3, 4, 0xFF, 0xD9],
+            _ => TestImages.PngHeaderOnly(0, 0),
+        };
+        h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, HttpStatusCode.OK, bytes, "image/jpeg");
+        var r = await Fetch(c, Id, t);
+        Assert.Equal("not an image", r.Error);
+        Assert.Null(r.Bytes);
+    }
+
+    [Theory]
+    [InlineData("jpeg-oversize-dimension")]
+    [InlineData("jpeg-oversize-pixels")]
+    [InlineData("png-oversize-dimension")]
+    [InlineData("png-oversize-pixels")]
+    public async Task Client_DecompressionBombImage_Refused(string kind)
+    {
+        var (c, h, t) = Make();
+        var bytes = kind switch
+        {
+            "jpeg-oversize-dimension" => TestImages.Jpeg(ImageBytes.MaxDimension + 1, 100),
+            "jpeg-oversize-pixels" => TestImages.Jpeg(10000, 10000),
+            "png-oversize-dimension" => TestImages.Png(100, ImageBytes.MaxDimension + 1),
+            _ => TestImages.Png(10000, 10000),
+        };
+        h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, HttpStatusCode.OK, bytes, "image/jpeg");
         var r = await Fetch(c, Id, t);
         Assert.Equal("not an image", r.Error);
         Assert.Null(r.Bytes);
@@ -240,6 +326,55 @@ public class ScryfallClientTests
     }
 
     [Fact]
+    public async Task Client_503WithRetryAfter_BackoffUsesHeader_ErrorTextUnchanged()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.ServiceUnavailable, []);
+            r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(3));
+            return r;
+        });
+        Assert.Equal("Scryfall returned 503", (await Fetch(c, Id, t)).Error);
+
+        await Fetch(c, Id, t);
+        Assert.Equal(2, h.Requests.Count);
+        Assert.True(h.Requests[1].At - h.Requests[0].At >= TimeSpan.FromSeconds(3),
+            $"gap was {h.Requests[1].At - h.Requests[0].At}");
+    }
+
+    [Fact]
+    public async Task Client_503WithoutRetryAfter_BacksOffAtLeastOneSecond()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, HttpStatusCode.ServiceUnavailable, []);
+        Assert.Equal("Scryfall returned 503", (await Fetch(c, Id, t)).Error);
+
+        await Fetch(c, Id, t);
+        Assert.Equal(2, h.Requests.Count);
+        var gap = h.Requests[1].At - h.Requests[0].At;
+        Assert.True(gap >= TimeSpan.FromSeconds(1) && gap < TimeSpan.FromSeconds(5), $"gap was {gap}");
+    }
+
+    [Fact]
+    public async Task Client_503WithHugeRetryAfter_BackoffClampedToThirtySeconds()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.ServiceUnavailable, []);
+            r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromHours(1));
+            return r;
+        });
+        Assert.Equal("Scryfall returned 503", (await Fetch(c, Id, t)).Error);
+
+        await Fetch(c, Id, t);
+        Assert.Equal(2, h.Requests.Count);
+        var gap = h.Requests[1].At - h.Requests[0].At;
+        Assert.True(gap >= TimeSpan.FromSeconds(30) && gap < TimeSpan.FromSeconds(35), $"gap was {gap}");
+    }
+
+    [Fact]
     public async Task Client_NetworkException_Unreachable()
     {
         var (c, h, t) = Make();
@@ -289,8 +424,8 @@ public class ScryfallClientTests
         await Pump(all.ContinueWith(_ => 0), time);
         Assert.Equal(3, starts.Count);
         starts.Sort();
-        Assert.True(starts[1] - starts[0] >= TimeSpan.FromMilliseconds(100));
-        Assert.True(starts[2] - starts[1] >= TimeSpan.FromMilliseconds(100));
+        Assert.True(starts[1] - starts[0] >= TimeSpan.FromMilliseconds(100), $"gaps: {starts[1] - starts[0]}, {starts[2] - starts[1]}");
+        Assert.True(starts[2] - starts[1] >= TimeSpan.FromMilliseconds(100), $"gaps: {starts[1] - starts[0]}, {starts[2] - starts[1]}");
     }
 
     [Fact]
@@ -359,6 +494,57 @@ public class ScryfallClientTests
     }
 
     [Fact]
+    public async Task Client_ApiResponseMissingRequestMessage_Refused()
+    {
+        var (c, h, t) = Make();
+        h.OmitRequestMessageForUrl = ApiUrl;
+        h.Json(ApiUrl, CardJson(ImgUrl));
+        var r = await Fetch(c, Id, t);
+        Assert.Equal("unexpected image host", r.Error);
+        Assert.Null(r.Bytes);
+        Assert.Single(h.Requests);
+    }
+
+    [Fact]
+    public async Task Client_ImageResponseMissingRequestMessage_Refused()
+    {
+        var (c, h, t) = Make();
+        h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, HttpStatusCode.OK, Jpeg, "image/jpeg");
+        h.OmitRequestMessageForUrl = ImgUrl;
+        var r = await Fetch(c, Id, t);
+        Assert.Equal("unexpected image host", r.Error);
+        Assert.Null(r.Bytes);
+    }
+
+    [Fact]
+    public async Task Client_ApiResponseRequestUriMismatchSameHost_Refused()
+    {
+        var (c, h, t) = Make();
+        h.On(ApiUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.OK, System.Text.Encoding.UTF8.GetBytes(CardJson(ImgUrl)), "application/json");
+            r.RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://api.scryfall.com/cards/00000000-0000-4000-8000-000000000000");
+            return r;
+        });
+        Assert.Equal("unexpected image host", (await Fetch(c, Id, t)).Error);
+    }
+
+    [Fact]
+    public async Task Client_ImageResponseRequestUriMismatchSameHost_Refused()
+    {
+        var (c, h, t) = Make();
+        h.Json(ApiUrl, CardJson(ImgUrl)).On(ImgUrl, () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.OK, Jpeg, "image/jpeg");
+            r.RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://cards.scryfall.io/large/front/other.jpg");
+            return r;
+        });
+        var res = await Fetch(c, Id, t);
+        Assert.Equal("unexpected image host", res.Error);
+        Assert.Null(res.Bytes);
+    }
+
+    [Fact]
     public async Task Client_StalledBody_TimesOutAsUnreachable()
     {
         var (c, h, t) = Make();
@@ -382,8 +568,8 @@ public class ScryfallClientTests
         var gate = new RequestGate(TimeSpan.FromMilliseconds(100), time);
         await gate.WaitAsync(CancellationToken.None);
         var t0 = time.GetUtcNow();
+        // The waiter registers its fake-clock delay synchronously before WaitAsync returns.
         var waiter = gate.WaitAsync(CancellationToken.None);
-        await Task.Delay(50); // let the waiter reach its delay
         gate.Pause(TimeSpan.FromSeconds(1));
         await Pump(waiter.ContinueWith(_ => 0), time);
         Assert.True(time.GetUtcNow() - t0 >= TimeSpan.FromMilliseconds(1100), $"started at +{time.GetUtcNow() - t0}");
@@ -397,10 +583,9 @@ public class ScryfallClientTests
         await gate.WaitAsync(CancellationToken.None);
         using var cts = new CancellationTokenSource();
         var cancelled = gate.WaitAsync(cts.Token);
-        await Task.Delay(50);
         var later = gate.WaitAsync(CancellationToken.None);
         cts.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(TimeSpan.FromSeconds(5)));
         await Pump(later.ContinueWith(_ => 0), time);
         Assert.True(later.IsCompletedSuccessfully);
     }
