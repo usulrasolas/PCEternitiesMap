@@ -8,7 +8,15 @@ internal sealed class FakeClock : IClock
     private static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly List<Entry> _entries = [];
     public TimeSpan Now { get; private set; }
-    public DateTimeOffset UtcNow => Start + Now;
+
+    /// <summary>Extra wall-clock offset for tests that simulate the system clock jumping; monotonic time is unaffected.</summary>
+    public TimeSpan WallOffset { get; set; }
+
+    public DateTimeOffset UtcNow => Start + Now + WallOffset;
+    public TimeSpan MonotonicNow => Now;
+
+    /// <summary>Moves only the wall clock (e.g. backwards) while monotonic time keeps its pace.</summary>
+    public void JumpWall(TimeSpan by) => WallOffset += by;
 
     public IDisposable Schedule(TimeSpan delay, Action action)
     {

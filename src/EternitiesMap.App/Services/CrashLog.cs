@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace EternitiesMap.App.Services;
 
@@ -12,6 +13,7 @@ namespace EternitiesMap.App.Services;
 public sealed class CrashLog
 {
     public const int KeepReports = 20;
+    private const int MaxNameAttempts = 10_000;
 
     public string Folder { get; }
 
@@ -25,7 +27,7 @@ public sealed class CrashLog
     private readonly object _gate = new();
     private readonly Func<DateTime> _now;
 
-    public CrashLog(string folder) : this(folder, () => DateTime.Now) { }
+    public CrashLog(string folder) : this(folder, () => DateTime.UtcNow) { }
 
     /// <summary>Test seam: controls the timestamp used for report names and the report's Time line.</summary>
     internal CrashLog(string folder, Func<DateTime> now)
@@ -44,12 +46,7 @@ public sealed class CrashLog
                 Directory.CreateDirectory(Folder);
                 var now = _now();
                 var stamp = now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
-                // Several crashes in one millisecond (a crash loop) each get their own file: -2, -3, ... never overwrite.
-                var path = Path.Combine(Folder, $"crash-{stamp}{(fatal ? "-fatal" : "")}.txt");
-                for (var n = 2; File.Exists(path); n++)
-                    path = Path.Combine(Folder, $"crash-{stamp}-{n}{(fatal ? "-fatal" : "")}.txt");
-                File.WriteAllText(path,
-                    $"""
+                var text = $"""
                     Eternities Map crash report
                     Version: {AppVersion}
                     Time: {now:O} (UTC {now.ToUniversalTime():O}), {(DateTime.UtcNow - Started).TotalMinutes:0} min after start
@@ -67,8 +64,10 @@ public sealed class CrashLog
 
                     ===== Exception =====
                     {exception}
-                    """);
-                Prune();
+                    """;
+                var path = WriteNewFile(stamp, fatal, text);
+                if (path is null) return null;
+                Prune(path);
                 return path;
             }
         }
@@ -76,6 +75,49 @@ public sealed class CrashLog
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Creates the report with <see cref="FileMode.CreateNew"/> so concurrent instances/processes can never overwrite
+    /// each other's file; a taken name moves on to the next -n suffix.
+    /// </summary>
+    private string? WriteNewFile(string stamp, bool fatal, string text)
+    {
+        for (var n = 1; n <= MaxNameAttempts; n++)
+        {
+            var path = ReportPath(stamp, fatal, n);
+            FileStream stream;
+            try
+            {
+                stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                continue; // the name was taken between our check and CreateNew: try the next suffix
+            }
+            try
+            {
+                using (stream)
+                using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                    writer.Write(text);
+            }
+            catch
+            {
+                try { File.Delete(path); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
+            return path;
+        }
+        return null;
+    }
+
+    private string ReportPath(string stamp, bool fatal, int sequence)
+    {
+        var suffix = fatal ? "-fatal" : "";
+        return sequence == 1
+            ? Path.Combine(Folder, $"crash-{stamp}{suffix}.txt")
+            : Path.Combine(Folder, $"crash-{stamp}-{sequence}{suffix}.txt");
     }
 
     /// <summary>The newest fatal report not yet reported (marked as reported now), or null.</summary>
@@ -91,13 +133,11 @@ public sealed class CrashLog
                 // Older fatal reports from the same crash loop must not surface on later launches as new crashes.
                 foreach (var old in fatals.Skip(1))
                 {
-                    try { File.Move(old, Path.ChangeExtension(old, null) + "-seen.txt", overwrite: true); }
+                    try { MoveToSeen(old); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
-                var newest = fatals[0];
-                var seen = Path.ChangeExtension(newest, null) + "-seen.txt";
-                File.Move(newest, seen, overwrite: true);
-                return seen;
+                try { return MoveToSeen(fatals[0]); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -106,30 +146,90 @@ public sealed class CrashLog
         }
     }
 
-    private void Prune()
+    /// <summary>
+    /// Atomically renames a fatal report to a unique *-seen.txt name without overwriting an existing file.
+    /// Returns null when another instance already took the source.
+    /// </summary>
+    private static string? MoveToSeen(string source)
     {
-        foreach (var old in NewestFirst(Directory.GetFiles(Folder, "crash-*.txt")).Skip(KeepReports))
+        var basePath = Path.ChangeExtension(source, null) + "-seen";
+        for (var n = 1; n <= MaxNameAttempts; n++)
         {
+            var dest = n == 1 ? basePath + ".txt" : $"{basePath}-{n}.txt";
+            try
+            {
+                File.Move(source, dest, overwrite: false);
+                return dest;
+            }
+            catch (IOException) when (File.Exists(dest))
+            {
+                // An existing seen report is never overwritten; try another suffix.
+            }
+            catch (IOException) when (!File.Exists(source))
+            {
+                return null; // another instance already marked/moved this report
+            }
+        }
+        return null;
+    }
+
+    private void Prune(string keepPath)
+    {
+        var files = NewestFirst(Directory.GetFiles(Folder, "crash-*.txt"));
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var keepFull = Path.GetFullPath(keepPath);
+        var hasKeep = files.Any(f => comparer.Equals(Path.GetFullPath(f), keepFull));
+        var othersBudget = hasKeep ? KeepReports - 1 : KeepReports;
+        var othersKept = 0;
+        foreach (var old in files)
+        {
+            if (comparer.Equals(Path.GetFullPath(old), keepFull)) continue; // never prune the report just written
+            if (othersKept < othersBudget)
+            {
+                othersKept++;
+                continue;
+            }
             try { File.Delete(old); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 
-    /// <summary>Orders report files newest first by timestamp, then by same-millisecond sequence (base = 1, "-2" = 2, ...).</summary>
+    /// <summary>
+    /// Orders report files newest first. Filesystem write time is primary (so a report written after the wall clock
+    /// moved backward still counts as newest); the filename timestamp and same-millisecond sequence are fallbacks /
+    /// ties.
+    /// </summary>
     private static List<string> NewestFirst(IEnumerable<string> paths)
     {
-        var files = paths.ToList();
+        var files = new List<ReportFile>();
+        foreach (var path in paths)
+        {
+            var (stamp, sequence) = OrderKey(path);
+            var writeTime = DateTime.MinValue;
+            try
+            {
+                var info = new FileInfo(path);
+                if (info.Exists) writeTime = info.LastWriteTimeUtc;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+            {
+                // A file vanished or can't be inspected: fall back to the name ordering.
+            }
+            files.Add(new ReportFile(path, writeTime, stamp, sequence));
+        }
         files.Sort((a, b) =>
         {
-            var (stampA, sequenceA) = OrderKey(a);
-            var (stampB, sequenceB) = OrderKey(b);
-            var byStamp = string.CompareOrdinal(stampB, stampA);
+            var byWriteTime = b.WriteTimeUtc.CompareTo(a.WriteTimeUtc);
+            if (byWriteTime != 0) return byWriteTime;
+            var byStamp = string.CompareOrdinal(b.Stamp, a.Stamp);
             if (byStamp != 0) return byStamp;
-            var bySequence = sequenceB.CompareTo(sequenceA);
-            return bySequence != 0 ? bySequence : string.CompareOrdinal(b, a);
+            var bySequence = b.Sequence.CompareTo(a.Sequence);
+            return bySequence != 0 ? bySequence : string.CompareOrdinal(b.Path, a.Path);
         });
-        return files;
+        return files.Select(f => f.Path).ToList();
     }
+
+    private sealed record ReportFile(string Path, DateTime WriteTimeUtc, string Stamp, int Sequence);
 
     private static (string Stamp, int Sequence) OrderKey(string path)
     {

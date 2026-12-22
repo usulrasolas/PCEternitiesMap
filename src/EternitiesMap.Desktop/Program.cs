@@ -16,8 +16,7 @@ internal static class Program
             return;
         }
         // First thing: a crash anywhere after this line, start-up included, leaves a report in the logs folder.
-        var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(AppPaths.Logs()));
-        reporter.InstallProcessHandlers();
+        var reporter = CrashReporter.EnsureInstalled(new CrashLog(AppPaths.Logs()));
         try
         {
             App.App.BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

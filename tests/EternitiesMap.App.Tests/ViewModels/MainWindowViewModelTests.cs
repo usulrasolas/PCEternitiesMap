@@ -1,6 +1,7 @@
 using EternitiesMap.App.Services;
 using EternitiesMap.App.Tests.TestSupport;
 using EternitiesMap.App.ViewModels;
+using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Packs;
 
@@ -98,5 +99,114 @@ public sealed class MainWindowViewModelTests : IDisposable
         main.Dispose(); // the main window closed
         Assert.All(secondGame, b => Assert.True(b.Disposed));
         Assert.False(placeholder.Disposed);
+    }
+
+    private sealed class TrackingImages : IImageSource, IDisposable
+    {
+        private Action<string>? _changed;
+        public int Subscribers { get; private set; }
+        public bool Disposed { get; private set; }
+        public bool ThrowOnGet { get; init; }
+        public Action? OnDispose { get; set; }
+
+        public object Get(CardDef card) =>
+            ThrowOnGet ? throw new InvalidOperationException("image load failed") : "img:" + card.Id;
+
+        public event Action<string>? ImageChanged
+        {
+            add { _changed += value; Subscribers++; }
+            remove { _changed -= value; Subscribers--; }
+        }
+
+        public void Dispose()
+        {
+            Disposed = true;
+            OnDispose?.Invoke();
+        }
+    }
+
+    [Fact]
+    public void MainWindow_ShowGame_NewImagesFactoryThrows_KeepsOldBoardAndImageCache()
+    {
+        var oldImages = new TrackingImages();
+        var calls = 0;
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) =>
+        {
+            calls++;
+            if (calls == 2) throw new IOException("factory failed");
+            return oldImages;
+        });
+        main.ShowGame(TestGames.Create(TestCards.Planes(5), start: true), _f.Services(), []);
+        var oldBoard = Assert.IsType<BoardViewModel>(main.Current);
+
+        var ex = Assert.Throws<IOException>(() =>
+            main.ShowGame(TestGames.Create(TestCards.Planes(5), start: true), _f.Services(), []));
+
+        Assert.Equal("factory failed", ex.Message);
+        Assert.Same(oldBoard, main.Current);
+        Assert.False(oldImages.Disposed);
+        Assert.Equal(1, oldImages.Subscribers);
+        main.Dispose();
+        Assert.True(oldImages.Disposed);
+    }
+
+    [Fact]
+    public void MainWindow_ShowGame_BoardCtorThrows_KeepsOldBoardAndCache_DisposesNewSource()
+    {
+        var oldImages = new TrackingImages();
+        var newImages = new TrackingImages { ThrowOnGet = true };
+        var calls = 0;
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) =>
+        {
+            calls++;
+            return calls == 1 ? oldImages : newImages;
+        });
+        main.ShowGame(TestGames.Create(TestCards.Planes(5), start: true), _f.Services(), []);
+        var oldBoard = Assert.IsType<BoardViewModel>(main.Current);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            main.ShowGame(TestGames.Create(TestCards.Planes(5), start: true), _f.Services(), []));
+
+        Assert.Same(oldBoard, main.Current);
+        Assert.False(oldImages.Disposed);
+        Assert.Equal(1, oldImages.Subscribers);
+        Assert.True(newImages.Disposed);
+        main.Dispose();
+        Assert.True(oldImages.Disposed);
+    }
+
+    [Fact]
+    public void MainWindow_ShowGame_SwitchesCurrentThenDisposesOldBoardAndCache()
+    {
+        var oldImages = new TrackingImages();
+        var newImages = new TrackingImages();
+        var calls = 0;
+        MainWindowViewModel? main = null;
+        main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) =>
+        {
+            calls++;
+            return calls == 1 ? oldImages : newImages;
+        });
+        main.ShowGame(TestGames.Create(TestCards.Planes(5), start: true), _f.Services(), []);
+        var oldBoard = Assert.IsType<BoardViewModel>(main.Current);
+        var sawNewBoardAsCurrent = false;
+        var oldBoardWasDisposedFirst = false;
+        oldImages.OnDispose = () =>
+        {
+            sawNewBoardAsCurrent = main.Current is BoardViewModel board && !ReferenceEquals(board, oldBoard);
+            oldBoardWasDisposedFirst = oldImages.Subscribers == 0;
+        };
+
+        main.ShowGame(TestGames.Create(TestCards.Planes(5), start: true), _f.Services(), []);
+
+        var newBoard = Assert.IsType<BoardViewModel>(main.Current);
+        Assert.NotSame(oldBoard, newBoard);
+        Assert.True(oldImages.Disposed);
+        Assert.True(sawNewBoardAsCurrent);
+        Assert.True(oldBoardWasDisposedFirst);
+        Assert.False(newImages.Disposed);
+        Assert.Equal(1, newImages.Subscribers);
+        main.Dispose();
+        Assert.True(newImages.Disposed);
     }
 }

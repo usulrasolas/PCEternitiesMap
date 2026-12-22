@@ -34,7 +34,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private readonly IRelayCommand _leaveCommand;
     private readonly IRelayCommand _stayCommand;
     private readonly IRelayCommand _closeZoomCommand;
-    private DateTimeOffset? _lastAckAt;
+    private TimeSpan? _lastAckMonotonic;
 
     /// <summary>Ids of the zoomed cards; null when nothing is zoomed.</summary>
     private IReadOnlyList<string>? _zoomed;
@@ -283,14 +283,17 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private void Acknowledge()
     {
         // Ignore a fast double-click (or held key repeat) while a modal is open: it must not pop the next queued
-        // must-acknowledge reminder before the player has seen it.
+        // must-acknowledge reminder before the player has seen it. Use monotonic time so wall-clock changes can't
+        // disable or skip the guard.
         if (Modal is not null)
         {
-            var now = _clock.UtcNow;
-            if (_lastAckAt is { } last && now - last < AcknowledgeGuard) return;
-            _lastAckAt = now;
+            var now = _clock.MonotonicNow;
+            if (_lastAckMonotonic is { } last && now >= last && now - last < AcknowledgeGuard) return;
+            _lastAckMonotonic = now;
         }
         if (_modals.Count > 0) _modals.Dequeue();
+        // The queue is empty: the next modal is fresh and must be acknowledgeable at once even within 300 ms.
+        if (_modals.Count == 0) _lastAckMonotonic = null;
         Refresh();
     }
 
@@ -302,6 +305,9 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
         var map = state.Map;
         var walk = state.Pending as ChoosingWalkTarget;
+        // Validate the keyboard target before assigning cell flags so no cell keeps a stale highlight.
+        if (KeyboardTarget is { } selected && (walk is null || !(walk.Targets.Contains(selected) || walk.HellrideTargets.Contains(selected))))
+            KeyboardTarget = null;
         foreach (var cell in Cells)
         {
             var cards = map.TryGetValue(cell.Coord, out var onCell) ? onCell : [];
@@ -322,8 +328,6 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         ActiveCounters = state.Active.Where(c => ShowsCounters(state, c)).Select(c => CounterItem(state, c)).ToList();
 
         IsChoosingWalkTarget = walk is not null;
-        if (KeyboardTarget is { } selected && (walk is null || !(walk.Targets.Contains(selected) || walk.HellrideTargets.Contains(selected))))
-            KeyboardTarget = null;
         PlaneswalkLabel = walk is null ? "Planeswalk" : "Cancel";
         PlaneswalkDisabledReason = BlockReason ?? (walk is null ? _game.WalkBlockedReason : null);
         ChaosDisabledReason = BlockReason ?? _game.ChaosBlockedReason;
@@ -353,10 +357,13 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         _images.ReleaseUnused(keep);
     }
 
+    private static string CounterName(CardDef card) =>
+        string.IsNullOrWhiteSpace(card.CounterName) ? "counters" : card.CounterName;
+
     private static string? Badge(GameState state, IReadOnlyList<CardDef> cards)
     {
         var parts = cards.Where(c => state.GetCounters(c) != 0)
-            .Select(c => $"{state.GetCounters(c)} {c.CounterName ?? "counters"}").ToList();
+            .Select(c => $"{state.GetCounters(c)} {CounterName(c)}").ToList();
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
@@ -364,7 +371,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private static bool ShowsCounters(GameState state, CardDef card) => card.UsesCounters || state.GetCounters(card) != 0;
 
     private CounterPanelItem CounterItem(GameState state, CardDef card) => new(
-        card.Name, card.CounterName ?? "counters", state.GetCounters(card),
+        card.Name, CounterName(card), state.GetCounters(card),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, 1)), CanAdjust),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, -1)), CanAdjust),
         AdjustBlockedReason);
@@ -439,7 +446,15 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     /// <summary>Opens the card on Scryfall; says so when the browser couldn't be launched.</summary>
     private async Task OpenDetailsAsync(CardDef card)
     {
-        var opened = await _links.OpenAsync(ScryfallSearch(card));
+        bool opened;
+        try
+        {
+            opened = await _links.OpenAsync(ScryfallSearch(card));
+        }
+        catch (Exception)
+        {
+            opened = false;
+        }
         if (_disposed) return;
         if (!opened) ShowReason($"Couldn't open {card.Name} on Scryfall");
     }
