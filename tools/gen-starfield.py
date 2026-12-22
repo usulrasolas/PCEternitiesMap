@@ -1,5 +1,19 @@
-import random, sys
-from PIL import Image, ImageDraw, ImageFilter
+"""Regenerate src/EternitiesMap.App/Assets/starfield.png (deterministic, seed 11).
+
+Usage: python tools/gen-starfield.py <output.png>
+Requires Python 3 and Pillow (pip install pillow).
+"""
+import random
+import sys
+
+if len(sys.argv) != 2:
+    raise SystemExit("Usage: python tools/gen-starfield.py <output.png> (requires Pillow: pip install pillow)")
+
+try:
+    from PIL import Image, ImageDraw, ImageFilter
+except ImportError as ex:
+    raise SystemExit("gen-starfield.py requires Pillow; install it with: pip install pillow") from ex
+
 random.seed(11)
 S = 768
 img = Image.new("RGBA", (S, S), (0, 0, 0, 0))

@@ -30,6 +30,8 @@ public class EventTextTests
     [Fact] public void CountersChanged_Unnamed() => Is("Alpha: 3 counters", MessageKind.Info, new CountersChanged(A, 2, 3));
     [Fact] public void CountersReset() => Is("Alpha: counters reset (distance)", MessageKind.Info, new CountersReset(A, "distance"));
     [Fact] public void CardsReturned() => Is("2 distant cards returned to the deck", MessageKind.Info, new CardsReturned([A, B]));
+    [Fact] public void CardsReturned_Singular() => Is("1 distant card returned to the deck", MessageKind.Info, new CardsReturned([A]));
+    [Fact] public void CardsReturned_Zero() => Is("0 distant cards returned to the deck", MessageKind.Info, new CardsReturned([]));
     [Fact] public void DeckShuffled_IsNull() => Assert.Null(EventText.For(new DeckShuffled()));
 
     [Fact]

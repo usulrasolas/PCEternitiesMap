@@ -50,12 +50,12 @@ until a release has been cut and checked against this list.
 - [x] Keyboard/remote play: Planeswalk/Cancel, Chaos, Next turn, Undo, Reset, Log, Menu, arrow walk targets, zoom/counter editing and tracker actions — `BoardView`, `CardView`, `TrackerStrip`; `BoardViewTests.Board_Keyboard_*`, `BoardViewTests.Board_CardView_*`, `BoardViewTests.Board_TrackerKeyboard_*`, `BoardViewTests.Board_Arrow*`, `BoardViewTests.Board_ZoomOverlay_*`.
 - [x] Player tracker 2–12 players, Next turn upkeep, Extra turn, Set active, Remove player, Random first player, Undo — `TurnTracker`, `Game`, `TrackerViewModel`, `PlayerSetupViewModel`; `TurnTests.*`, `StartMenuViewModelTests.*`, `BoardViewModelTests.Tracker_*`.
 - [x] Undo covers walks, choices, counters, turns and tracker actions (depth 20, no-op actions don't consume slots) — `Game.Undo`; `UndoTests.*`.
-- [x] Error cards and local crash reports — `ErrorCards`, `ErrorCardView`, `CrashReporter`, `CrashLog`; `ErrorCardsTests.*`, `CrashLogTests.*`, `CrashReporterTests.*`, `StartMenuViewTests.MainWindow_ErrorCard_*`.
+- [x] Error cards and local crash reports — 12 error cards bundled, 3 wired at runtime (`NoPlanes` in `StartMenuViewModel`, `Unhandled` in `CrashReporter`, `CriticalLogic` on next start after a crash) and 9 data/gallery-only — `ErrorCards`, `ErrorCardView`, `CrashReporter`, `CrashLog`; `ErrorCardsTests.*`, `CrashLogTests.*`, `CrashReporterTests.*`, `StartMenuViewTests.MainWindow_ErrorCard_*`, `ScreenshotTests.ErrorCards_Gallery`.
 
 ## Release readiness
 
 - [x] 2.0 README and design/error-card docs updated — `README.md`, `docs/`.
-- [x] Embedded fonts under SIL OFL 1.1 with original copyright notices and full OFL text — `src/EternitiesMap.App/Assets/Fonts/OFL.txt`, `EmbeddedFontTests.EmbeddedFontLicense_IsOflWithOriginalCopyrightNotices`.
+- [x] Embedded fonts under SIL OFL 1.1 with original copyright notices and full canonical OFL text (SHA-256 of the resource and canonical body, all sections/conditions/disclaimer, embedded copy matches the repository file and is wired into publish) — `src/EternitiesMap.App/Assets/Fonts/OFL.txt`, `EmbeddedFontTests.EmbeddedFontLicense_*`.
 - [x] Publish output includes packs, `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `OFL.txt` and no PDBs — `src/EternitiesMap.Desktop/EternitiesMap.Desktop.csproj`, CI publish job (`Verify publish layout`).
 - [x] CI tests on Linux/Windows/macOS, publishes each RID on its native OS/architecture (`macos-26-intel` for `osx-x64`, macOS ad-hoc signed), verifies the publish layout, smoke-tests `--version`, and creates a checksummed GitHub release for `v*` tags — `.github/workflows/ci.yml`.
 - [ ] Cut the 2.0 release tag and verify the downloadable zips on real Windows/macOS/Linux machines, then remove the legacy VB project and `EternitiesMap.sln` (Plan 5).

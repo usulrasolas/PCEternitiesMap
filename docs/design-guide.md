@@ -4,7 +4,7 @@ The look is called **Blind Eternities**: an indigo void with faint stars and aet
 "glass" panels with thin gold edges, gold titles and symbols, and cards that float on soft shadows.
 Gold glows mark the planes you can walk to; violet marks a hellride.
 
-![Board, 1920×1080](design/board-idle.jpg)
+![Board, 1280×720](design/board-idle.jpg)
 
 **Single source of truth:** every colour, radius, spacing, shadow and glow is a named token in
 [`src/EternitiesMap.App/Styles/Theme.axaml`](../src/EternitiesMap.App/Styles/Theme.axaml).
@@ -42,7 +42,7 @@ If you need a new value, add a token first.
 | | `Scrim` | `#03040C` @ 62 % | behind the overlay and modal |
 | Gold | `Gold.Edge` / `Gold.EdgeFaint` | `#C9A45C` @ 60 % / 30 % | panel and button borders / tiles, disabled |
 | | `Gold.Bright` | `#E9CB86` | hover and focus edges, selected tab |
-| | `Gold.Text` | `#E3C27A` | titles, symbols, counter names, toast bar |
+| | `Gold.Text` | `#E3C27A` | titles, symbols, counter names, pill values, toast bar, error-card names/tags (never text inside normal buttons — those inherit `Text.Primary`/`Text.Hover`) |
 | | `Gold.Warn` | `#F0B44A` | warning bar |
 | Text | `Text.Primary` / `Text.Hover` | `#F2EEE3` / `#FFFFFF` | body text / hovered button text |
 | | `Text.Secondary` | `#B9BCD0` | descriptions, secondary lines |
@@ -61,7 +61,7 @@ If you need a new value, add a token first.
 | | `Glow.Edge`, `Opacity.Dim`, `Opacity.DisabledSymbol` | 1.5 px, 0.4, 0.45 | card edge, dimmed non-targets, disabled symbol |
 | Toast | `Toast.Bar` / `Toast.WarningBar` | `#E3C27A` / `#F0B44A` | 4 px left accent bar |
 
-**Error crimson.** `Error.Edge` `#D9485F` and its family mean "something went wrong" and appear only on error cards. Contrast: Text.Primary on `Error.TagFill` is 12.8:1, and the rules text sits on `Glass.Strong` (14.5:1).
+**Error crimson.** `Error.Edge` `#D9485F`, `Error.EdgeFaint` `#66D9485F`, `Error.TagFill` `#4A1426`, `Error.Symbol` `#38D9485F`, the `Error.Frame` gradient `#1E1230`→`#0D1024`, the `Error.Art` radial `#4A1430`→`#1A1036`→`#070914` and `Glow.Error` mean "something went wrong" and appear only on error cards. Contrast (see section 4): `Gold.Text` on the `Error.TagFill` error-tag pill is 8.6:1, `Text.Secondary` on the brightest `Error.Art` stop is 7.8:1, error-card rules (`Text.Primary` on `Glass.Strong` over `Error.Frame`) are 14.5:1 and flavour (`Text.Secondary` on the same surface) is 9.0:1.
 
 **Glow semantics.** Each glow colour has exactly one meaning: gold for walk, violet for hellride, cyan for active,
 and the gold ring for focus. Do not reuse them for decoration. A new state that needs highlighting gets its own
@@ -95,22 +95,39 @@ Then, with WCAG 2.x relative luminance:
 
   L = 0.2126 R + 0.7152 G + 0.0722 B (linearised sRGB), ratio = (L_light + 0.05) / (L_dark + 0.05)
 
-| Text | On | Worst case | Dark void |
+| Text | On | Worst case (brightest stop / backdrop) | Dark void |
 |---|---|---|---|
 | `Text.Primary` | Panel / Strong / Toast / Card | 11.9 (Glass.Card) | 14.1–15.6 |
 | `Text.Secondary` | Panel / Strong / Toast / Card | **7.4** (Glass.Card) | 8.7–9.6 |
 | `Gold.Text` | Panel / Strong / Toast / Card | 8.1 (Glass.Card) | 9.6–10.5 |
 | `Text.Primary` | `Button.Fill` (top / bottom) | 9.7 / 14.0 | — |
-| `Text.Hover` | `Button.FillHover` top | 8.4 | — |
+| `Text.Hover` | `Button.FillHover` (top / bottom) | 8.4 / 13.8 | — |
+| `Text.Primary` | `Button.FillPressed` (top / bottom) | 14.7 / 12.4 | — |
 | `Text.OnGold` | `Accent.Fill` (top / mid / bottom) | 12.6 / 9.8 / **7.6** | — |
-| `Gold.Text` | `Glass.Badge` on a card | 11.5 | – |
-| `Text.Primary` | `Glass.Warning` / `Glass.Tag` / `Error.TagFill` | 12.5 / 9.4 / 12.8 | – |
-| `Text.Secondary` | `Error.Frame` (error-card footer) | 9.4 | – |
+| `Text.OnGold` | `Accent.FillHover` (top / mid / bottom — hover) | 14.7 / 10.3 / 8.1 | — |
+| `Gold.Text` | `Glass.Badge` over worst-case white card art (counter badge) | 9.4 | — |
+| `Text.Primary` | `Card.NameBackdrop` over `Card.Fill` (placeholder name) | 17.0 | — |
+| `Text.Primary` | `Glass.Warning` / `Glass.Tag` | 12.5 / 9.4 | — |
+| `Gold.Text` | `Error.TagFill` (error-tag pill) | 8.6 | — |
+| `Text.OnGold` | `Text.Secondary` (`{N}` mana pip) | 9.9 | — |
+| `Text.Primary` | `Error.Frame` (top / bottom) and `Glass.Badge` / `Glass.Strong` over it | 15.3 / 16.2; 14.5–17.0 | — |
+| `Gold.Text` | `Error.Frame` (top / bottom) and `Glass.Badge` over it (error name) | 10.4 / 11.0; 11.5 | — |
+| `Text.Secondary` | `Error.Frame` (top / bottom) footer / `Error.Art` highlight (error code) / `Glass.Strong` over `Error.Frame` (flavour) | 9.4 / 10.0; **7.8**; **9.0** | — |
 | `Text.Link` | `Glass.Panel` (30 px tab headers, large text) | 6.1 (≥ 4.5 large-text AAA) | 7.0 |
-| `Text.Disabled` | `Button.FillDisabled` | 5.0 (disabled text is exempt from WCAG; still above AA 4.5) | – |
+| `Text.Disabled` | `Button.FillDisabled` | 5.0 (disabled text is exempt from WCAG; still above AA 4.5) | — |
 
-All body-text rows are ≥ 7:1, so body text meets AAA, and the large-text and AA thresholds (3:1 and 4.5:1) follow.
-The only unchecked cases are single star pixels behind glass. They are a few pixels and don't affect readability.
+All checked body-text rows are ≥ 7:1, so body text meets AAA, and the large-text thresholds (4.5:1 AAA / 3:1 AA)
+are met. The lowest body row is 7.36:1 (`Text.Secondary` on `Glass.Card` over worst-case haze) and the lowest
+large-text row is 6.08:1 (`Text.Link` on `Glass.Panel` over worst-case haze).
+
+**Scope of the script.** `tools/contrast.py` checks the actual rendered text/surface pairs defined by `Theme.axaml`:
+the glass surfaces (also over dark void), normal/hover/pressed buttons, accent normal/hover, error-card surfaces
+and tag, card badge and placeholder nameplate, and large tab headers. Nested glass and error-card surfaces are
+checked over the raw worst-case backdrop/frame (conservative). The model does **not** cover individual starfield
+pixels (which can be brighter than the modelled haze), arbitrary card artwork behind translucent overlays such as
+the log drawer or toasts, or `FluentTheme`'s own control templates (checkboxes, inputs, combo boxes, scroll bars),
+which take their colours from the dark Fluent palette in `App.axaml`.
+
 **To change a colour, edit `Theme.axaml` and run `python3 tools/contrast.py`. The script reads the tokens directly
 from the theme. It exits non-zero if any body-text pair drops below 7:1 (or a large-text pair below 4.5:1).**
 CI runs the script with the tests.
@@ -119,16 +136,18 @@ CI runs the script with the tests.
 
 | Token | Font | Use |
 |---|---|---|
-| `TitleFont` | *Planewalker* (Pixel Sagas) | tab headers, New Game, overlay and modal titles, tracker names |
+| `TitleFont` | *Planewalker* (Pixel Sagas) | tab headers, New Game, overlay titles, the board modal's message line, log/persistent-phenomena headings, tracker names, error-card names |
 | `SymbolFont` | *Planewalker Dings* (Pixel Sagas) | packaged but unused for now (the buttons use vector symbols); available for future glyphs |
-| (default) | Inter | all body text, buttons, toasts, the log |
+| (default) | Inter | all body text, buttons, toasts, the log, error-card rules/flavour |
 
 Sizes scale with the window: `UiFontSize` 20, `StatusFontSize` 26 at 1080p (`BoardView` scales the theme's 24 default), tab headers 30, all at 1080p.
-`CardFontSize` follows the cell height. Never use the title font for sentences; it is a display face.
+`CardFontSize` follows the cell height (`16` at the 1080p reference, scaled from `BoardView`'s theme default 14).
+The title font is a display face: use it for headings, tabs, button labels, names and the modal message line; keep
+multi-line prose (error-card rules/flavour, pack descriptions, log entries, toasts) in the default Inter face.
 
 The **planeswalker** and **chaos** symbols are vector `StreamGeometry` resources (`PlaneswalkerSymbol`,
-`ChaosSymbol`) drawn with `Path.symbol`. They are filled with the button's foreground, sized by `Size.Symbol`
-(30 at 1080p, scaled), and dimmed to `Opacity.DisabledSymbol` on a disabled button. Being vectors, they stay
+`ChaosSymbol`) drawn with `Path.symbol`. They are filled with `Gold.Text` (via the `Path.symbol` style), sized by
+`Size.Symbol` (30 at 1080p, scaled), and dimmed to `Opacity.DisabledSymbol` on a disabled button. Being vectors, they stay
 sharp at any size and don't depend on the fonts. See [`Assets/Fonts/README.md`](../src/EternitiesMap.App/Assets/Fonts/README.md)
 and [`Assets/Fonts/OFL.txt`](../src/EternitiesMap.App/Assets/Fonts/OFL.txt) for the fonts' SIL Open Font License
 1.1 (separate from this project's GPLv3) and the symbols' origin (Wizards of the Coast Fan Content Policy).
@@ -155,7 +174,7 @@ already applied. On top of that the board scales to the *window*:
 | `Border.glasscard` | lighter glass tile (start-menu packs) |
 | `Border.toast` (+ `.warning`) | toast: glass with a 4 px gold (or amber) left bar |
 | `Border.logentry` (+ `.warning`) | log drawer line with the same bar |
-| `Border.pill` (+ `.badge`) | rounded counter value; badge = gold on dark over a card |
+| `Border.pill` (+ `.badge`, `.errortag`) | rounded counter value in gold on dark; badge = over a card cell; errortag = gold on `Error.TagFill` with `Error.Edge` |
 | `Border.banner`, `Border.tag` | start-menu warning banner, "overridden" tag |
 | `Button` | navy gradient, gold edge; hover lighter with a bright edge; pressed inverted gradient; disabled flat, hollow, no edge |
 | `Button.accent` | the gold New Game button: one per screen at most |
@@ -163,20 +182,26 @@ already applied. On top of that the board scales to the *window*:
 | `CardView` | board cell: `Frame` (shadow and glow, unclipped) wrapping `Glow` (clips to the rounded corners); classes `filled`, `active`, `target`, `hellride`, `dimmed` |
 | `TextBlock.title` / `.gold` / `.secondary` | title font in gold / gold ink / secondary text |
 | `Path.symbol` | a planeswalker or chaos symbol on a button |
-| `ErrorCardView` | an error card drawn by the app (`Presentation/ErrorCards`, `Assets/error-cards.json`): crimson `Error.*` frame and glow, name plate, art box, type line with the error's meaning, rules text with `{chaos}`/`{planeswalk}`/`{N}` symbols; shown over the window by `MainWindow`'s `ErrorLayer` |
+| `ErrorCardView` | an error card drawn by the app (`Presentation/ErrorCards`, `Assets/error-cards.json`): crimson `Error.*` frame and glow, name plate, art box, type line with the error's meaning, rules text with `{chaos}`/`{planeswalk}`/`{N}` symbols; shown over the window by `MainWindow`'s `ErrorLayer`. 12 cards are bundled; only 3 are wired at runtime (`NoPlanes`, `Unhandled`, `CriticalLogic`), 9 are data/gallery-only (see [error-cards.md](error-cards.md)) |
 | `VoidBackdrop` | the starfield backdrop: first child of the board and start menu, not hit-testable |
 
-### Board, choosing where to planeswalk
+### Board, choosing where to planeswalk (1280×720)
 ![Choosing a walk target](design/board-choosing.jpg)
 
-### Portrait (1080×1920): panels move to the bottom bar
+### Portrait (720×1280): panels move to the bottom bar
 ![Portrait](design/board-portrait.jpg)
 
-### Modal message, with focus glow on OK
+### Modal message, with focus glow on OK (1280×720)
 ![Modal](design/board-modal.jpg)
 
-### Start menu
+### Start menu (1280×720)
 ![Start menu, card sets](design/start-menu-card-sets.jpg)
+
+> **Screenshot note:** the committed images in `docs/design/` are earlier captures at 1280×720 (portrait
+> 720×1280) and may predate later UI additions (such as the Reset view button, Scryfall controls and error-card
+> gallery). Current captures at 1280×720, 1920×1080, 3840×2160 and portrait 1080×1920 are generated by
+> `tests/EternitiesMap.App.Tests/Screenshots/ScreenshotTests.cs` into `artifacts/screenshots/` and uploaded by CI
+> as the screenshots artifact.
 
 ## 8. Avalonia notes (why the XAML looks the way it does)
 
@@ -190,8 +215,10 @@ already applied. On top of that the board scales to the *window*:
 ## 9. Checklist for a UI change
 
 - [ ] No new hex, radius or shadow literal outside `Theme.axaml`. Add a token instead. `grep -rn '#[0-9A-Fa-f]\{6\}' src/EternitiesMap.App --include=*.axaml` should list only `Styles/Theme.axaml` and the palette line in `App.axaml`.
-- [ ] New text colour or surface checked with `tools/contrast.py` (≥ 7:1 for body text).
+- [ ] New text colour or surface checked with `tools/contrast.py` (≥ 7:1 for body text, ≥ 4.5:1 for large text);
+      add the real rendered pair to the script when adding a new surface.
 - [ ] Looks right at 1280×720, 1920×1080, 3840×2160 and portrait 1080×1920. The screenshot tests in
-      `tests/EternitiesMap.App.Tests` produce these; CI uploads them as the `screenshots` artifact.
+      `tests/EternitiesMap.App.Tests/Screenshots/ScreenshotTests.cs` produce current captures of these sizes; CI
+      uploads them as the `screenshots` artifact.
 - [ ] Glow colours keep their one meaning (section 2).
 - [ ] Nothing touches the window edge; layering is as in section 3.

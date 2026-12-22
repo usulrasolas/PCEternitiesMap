@@ -28,10 +28,12 @@
               <Button Command="{Binding $parent[ItemsControl].((vm:TrackerViewModel)DataContext).SetActiveCommand}"
                       CommandParameter="{Binding Name}" Classes.active="{Binding IsActive}"
                       ToolTip.Tip="{Binding ToolTipText}" ToolTip.ShowOnDisabled="True">
+                <!-- Label text keeps the button's own foreground (Text.Primary, Text.Hover on hover, Text.Primary when
+                     pressed) so it stays >= 7:1 on every button fill; only the active border is gold. -->
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Text="▶" IsVisible="{Binding IsActive}" Classes="gold" />
+                  <TextBlock Text="▶" IsVisible="{Binding IsActive}" />
                   <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource TitleFont}" />
-                  <TextBlock Text="(next)" IsVisible="{Binding TakesNextTurn}" Classes="gold" />
+                  <TextBlock Text="(next)" IsVisible="{Binding TakesNextTurn}" />
                 </StackPanel>
               </Button>
             </Border>

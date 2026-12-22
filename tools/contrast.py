@@ -7,7 +7,21 @@ check cannot drift from the theme tokens. Translucent surfaces are composited ("
 backdrop first, then
     L = 0.2126 R + 0.7152 G + 0.0722 B   (linearised sRGB channels)
     ratio = (L_lighter + 0.05) / (L_darker + 0.05)
-Worst-case backdrop: the brightest void colour with all three haze blobs stacked at full strength.
+Worst-case backdrop for glass: the brightest void colour with all three haze blobs stacked at full
+strength. Nested glass is checked over that raw backdrop (conservative: a real panel underneath only
+darkens it).
+
+The rows are the text/background pairs the views actually render:
+- body text on the glass surfaces, cards and the warning banner;
+- button text on the normal, hover and pressed gradients, and the gold accent button normal + hover;
+- error-card text on Error.Frame, Error.Art, Error.TagFill (Border.pill gives the tag Gold.Text),
+  Glass.Badge / Glass.Strong over Error.Frame, and the mana pips;
+- the card badge (Glass.Badge over worst-case white card art) and placeholder nameplate;
+- unselected tab headers (30 px, large text) on Glass.Panel.
+
+It does not model individual star pixels in the starfield or card artwork behind glass; see the scope
+note in docs/design-guide.md.
+
 Exits non-zero if any body-text pair falls below 7:1 (WCAG AAA) or any large-text pair below 4.5:1.
 """
 from pathlib import Path
@@ -92,10 +106,11 @@ VOID_WORST = over(stops(tokens, "Haze.Orchid")[0],
 
 SURFACES = {name: solid(tokens, name) for name in (
     "Glass.Panel", "Glass.Strong", "Glass.Toast", "Glass.Card", "Glass.Warning",
-    "Glass.Badge", "Glass.Tag", "Error.TagFill")}
+    "Glass.Badge", "Glass.Tag")}
 TEXT = {name: solid(tokens, name) for name in (
     "Text.Primary", "Text.Secondary", "Text.Hover", "Text.OnGold", "Text.Link", "Gold.Text")}
-# Body text actually used on each surface (text >= 7:1).
+# Body text actually used on each surface (text >= 7:1). Border.pill renders its TextBlock in Gold.Text;
+# Border.errortag is checked separately against Error.TagFill below.
 BODY_USED = {
     "Glass.Panel": ["Text.Primary", "Text.Secondary", "Gold.Text"],
     "Glass.Strong": ["Text.Primary", "Text.Secondary", "Gold.Text"],
@@ -104,20 +119,35 @@ BODY_USED = {
     "Glass.Warning": ["Text.Primary"],
     "Glass.Badge": ["Text.Primary", "Gold.Text"],
     "Glass.Tag": ["Text.Primary"],
-    "Error.TagFill": ["Text.Primary"],
 }
 
 button_fill = stops(tokens, "Button.Fill")
 button_hover = stops(tokens, "Button.FillHover")
+button_pressed = stops(tokens, "Button.FillPressed")
 accent_fill = stops(tokens, "Accent.Fill")
+accent_hover = stops(tokens, "Accent.FillHover")
 SOLID = [  # text token, background name, background colour
     ("Text.Primary", "Button.Fill top", button_fill[0]),
     ("Text.Primary", "Button.Fill bottom", button_fill[-1]),
     ("Text.Hover", "Button.FillHover top", button_hover[0]),
+    ("Text.Hover", "Button.FillHover bottom", button_hover[-1]),
+    ("Text.Primary", "Button.FillPressed top", button_pressed[0]),
+    ("Text.Primary", "Button.FillPressed bottom", button_pressed[-1]),
     ("Text.OnGold", "Accent.Fill top", accent_fill[0]),
     ("Text.OnGold", "Accent.Fill mid", accent_fill[1]),
     ("Text.OnGold", "Accent.Fill bottom", accent_fill[-1]),
-    ("Gold.Text", "Glass.Badge on Card.Fill", over(solid(tokens, "Glass.Badge"), solid(tokens, "Card.Fill"))),
+    ("Text.OnGold", "Accent.FillHover top", accent_hover[0]),
+    ("Text.OnGold", "Accent.FillHover mid", accent_hover[1]),
+    ("Text.OnGold", "Accent.FillHover bottom", accent_hover[-1]),
+    # Card counter badge: Glass.Badge sits over card art, so use white as the worst-case artwork.
+    ("Gold.Text", "Glass.Badge over white card art", over(solid(tokens, "Glass.Badge"), "#FFFFFF")),
+    # Placeholder nameplate over a filled cell (Card.NameBackdrop at 80 % over Card.Fill).
+    ("Text.Primary", "Card.NameBackdrop over Card.Fill",
+     over(solid(tokens, "Card.NameBackdrop"), solid(tokens, "Card.Fill"))),
+    # Error card: error tag is a Border.pill, whose TextBlock is Gold.Text, over Error.TagFill.
+    ("Gold.Text", "Error.TagFill (error tag pill)", solid(tokens, "Error.TagFill")),
+    # Error card: {N} mana pip (Text.OnGold on Text.Secondary).
+    ("Text.OnGold", "Text.Secondary (mana pip)", solid(tokens, "Text.Secondary")),
 ]
 
 rows = []
@@ -126,9 +156,29 @@ for sname, s in SURFACES.items():
         surface = over(s, bg)
         rows += [(t, f"{sname} over {bname}", surface, ratio(TEXT[t], surface)) for t in BODY_USED[sname]]
 rows += [(t, bn, b, ratio(TEXT[t], b)) for t, bn, b in SOLID]
-# Error card footer text (14 px body text) sits directly on the Error.Frame gradient.
-for i, bg in enumerate(stops(tokens, "Error.Frame")):
+
+# Error card: Error.Frame is an opaque gradient behind the whole card; Error.Art is the art box.
+frame_stops = stops(tokens, "Error.Frame")
+art_stops = stops(tokens, "Error.Art")
+for i, bg in enumerate(frame_stops):
+    rows.append(("Text.Primary", f"Error.Frame stop {i}", bg, ratio(TEXT["Text.Primary"], bg)))
+    rows.append(("Gold.Text", f"Error.Frame stop {i}", bg, ratio(TEXT["Gold.Text"], bg)))
     rows.append(("Text.Secondary", f"Error.Frame stop {i}", bg, ratio(TEXT["Text.Secondary"], bg)))
+for i, bg in enumerate(art_stops):
+    rows.append(("Text.Secondary", f"Error.Art stop {i}", bg, ratio(TEXT["Text.Secondary"], bg)))
+# Error card plates and text boxes: translucent glass over Error.Frame.
+for i, bg in enumerate(frame_stops):
+    badge = over(solid(tokens, "Glass.Badge"), bg)
+    strong = over(solid(tokens, "Glass.Strong"), bg)
+    rows.append(("Text.Primary", f"Glass.Badge over Error.Frame stop {i}", badge,
+                 ratio(TEXT["Text.Primary"], badge)))
+    rows.append(("Gold.Text", f"Glass.Badge over Error.Frame stop {i}", badge,
+                 ratio(TEXT["Gold.Text"], badge)))
+    rows.append(("Text.Primary", f"Glass.Strong over Error.Frame stop {i}", strong,
+                 ratio(TEXT["Text.Primary"], strong)))
+    rows.append(("Text.Secondary", f"Glass.Strong over Error.Frame stop {i}", strong,
+                 ratio(TEXT["Text.Secondary"], strong)))
+
 disabled = over(solid(tokens, "Button.FillDisabled"), over(SURFACES["Glass.Panel"], VOID_WORST))
 
 # Text.Link is used only on unselected tab headers (30 px: large text, AAA threshold 4.5:1).
@@ -139,8 +189,8 @@ for bname, bg in (("dark void", VOID_DARK), ("worst-case haze", VOID_WORST)):
                        ratio(TEXT["Text.Link"], surface)))
 
 for t, bn, b, r in rows + large_rows:
-    print(f"{t:30} {bn:36} {b}  {r:5.1f}")
-print(f"{'Text.Disabled':30} {'Button.FillDisabled (exempt)':36} {disabled}  "
+    print(f"{t:30} {bn:40} {b}  {r:5.1f}")
+print(f"{'Text.Disabled':30} {'Button.FillDisabled (exempt)':40} {disabled}  "
       f"{ratio(solid(tokens, 'Text.Disabled'), disabled):5.1f}")
 worst = min(rows, key=lambda x: x[3])
 worst_large = min(large_rows, key=lambda x: x[3])

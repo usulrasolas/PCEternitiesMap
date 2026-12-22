@@ -24,9 +24,12 @@ A clear and concise description of what you expected to happen.
 If applicable, add screenshots to help explain your problem.
 
 **Desktop (please complete the following information):**
- - OS: [e.g. iOS]
-- Display Resolution
-- If display scaling or other accessibility features are enabled.
+- OS: [e.g. Windows 11, macOS 15, Ubuntu 24.04]
+- App version/build: [output of `EternitiesMap --version`, e.g. 2.0.0-preview+abc1234; include the download/artifact name if you used a release build]
+- Enabled card sets: [which built-in sets/options were on; mention any user packs/mods and any set-loading warnings]
+- Display resolution:
+- Display scaling or other accessibility features enabled:
+- Crash report/log availability: [did the app show an error card or close unexpectedly? Is a crash report available under `<user data>/EternitiesMap/logs/` (`%APPDATA%\EternitiesMap\logs` on Windows, `~/Library/Application Support/EternitiesMap/logs` on macOS, `~/.local/share/EternitiesMap/logs` on Linux)? Attach or paste it if you can — it may contain local file paths/user name, so redact anything you do not want to share.]
 
 **Additional context**
 Add any other context about the problem here.
