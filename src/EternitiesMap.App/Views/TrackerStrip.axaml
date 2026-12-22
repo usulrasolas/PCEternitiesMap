@@ -24,14 +24,17 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TrackerPlayer">
-            <Button Command="{Binding $parent[ItemsControl].((vm:TrackerViewModel)DataContext).SetActiveCommand}"
-                    CommandParameter="{Binding Name}" Classes.active="{Binding IsActive}" ToolTip.Tip="Right-click or long-press for more">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="▶" IsVisible="{Binding IsActive}" Classes="gold" />
-                <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource TitleFont}" />
-                <TextBlock Text="(next)" IsVisible="{Binding TakesNextTurn}" Classes="gold" />
-              </StackPanel>
-            </Button>
+            <Border Classes="explain">
+              <Button Command="{Binding $parent[ItemsControl].((vm:TrackerViewModel)DataContext).SetActiveCommand}"
+                      CommandParameter="{Binding Name}" Classes.active="{Binding IsActive}"
+                      ToolTip.Tip="{Binding ToolTipText}" ToolTip.ShowOnDisabled="True">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="▶" IsVisible="{Binding IsActive}" Classes="gold" />
+                  <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource TitleFont}" />
+                  <TextBlock Text="(next)" IsVisible="{Binding TakesNextTurn}" Classes="gold" />
+                </StackPanel>
+              </Button>
+            </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

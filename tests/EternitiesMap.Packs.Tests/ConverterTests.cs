@@ -63,6 +63,51 @@ public sealed class ConverterTests : IDisposable
     }
 
     [Fact]
+    public void Converter_CopiesSourceImageBytes()
+    {
+        var legacy = FakeLegacyRoot();
+        var output = NewTemp();
+        Assert.Empty(Converter.Run(RepoPaths.DataFile, legacy, output).Problems);
+
+        using var doc = JsonDocument.Parse(File.ReadAllText(RepoPaths.DataFile));
+        var checkedCards = 0;
+        foreach (var card in doc.RootElement.GetProperty("cards").EnumerateArray())
+        {
+            var packId = card.GetProperty("pack").GetString()!;
+            var id = card.GetProperty("id").GetString()!;
+            var source = card.GetProperty("source").GetString()!;
+            var sourcePath = Path.Combine(legacy, source.Replace('/', Path.DirectorySeparatorChar));
+            var generated = Path.Combine(output, packId, "images", id + Path.GetExtension(source).ToLowerInvariant());
+
+            Assert.True(File.Exists(generated), $"{packId}/{id} image not generated");
+            Assert.True(File.ReadAllBytes(sourcePath).AsSpan().SequenceEqual(File.ReadAllBytes(generated)),
+                $"{packId}/{id} image bytes differ from source");
+            checkedCards++;
+        }
+        Assert.Equal(278, checkedCards);
+    }
+
+    [Fact]
+    public void CommittedPackImages_MatchReviewedHashes()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(RepoPaths.ImageHashesFile));
+        var expected = doc.RootElement.EnumerateObject()
+            .ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
+        var committed = Directory.GetFiles(RepoPaths.BuiltInPacks, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(RepoPaths.BuiltInPacks, f).Replace('\\', '/'))
+            .Where(f => !f.EndsWith("/pack.json", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), committed);
+        foreach (var relative in committed)
+        {
+            var actual = Hash(Path.Combine(RepoPaths.BuiltInPacks, relative)).ToLowerInvariant();
+            Assert.Equal(expected[relative], actual);
+        }
+    }
+
+    [Fact]
     public void Converter_IsDeterministic()
     {
         var legacy = FakeLegacyRoot();

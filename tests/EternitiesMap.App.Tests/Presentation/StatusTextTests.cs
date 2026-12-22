@@ -79,7 +79,7 @@ public class StatusTextTests
     public void RevealResolve_One()
     {
         var p = new RevealResolve(TestCards.Plane("Src"), [TestCards.Plane("A")]);
-        Assert.Equal("Src: resolve the revealed plane's chaos ability, then tap Done", StatusText.For(p, null));
+        Assert.Equal("Src: resolve the revealed card's chaos ability, then tap Done", StatusText.For(p, null));
     }
 
     [Fact]

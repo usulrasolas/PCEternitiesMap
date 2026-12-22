@@ -15,4 +15,7 @@ public interface IImageSource
 
     /// <summary>A new Scryfall image for <paramref name="scryfallId"/> was saved; cards showing it are reloaded (call on the UI thread).</summary>
     void Invalidate(string scryfallId) { }
+
+    /// <summary>Drops cached images for card ids not in <paramref name="keepIds"/>; implementations may ignore.</summary>
+    void ReleaseUnused(IReadOnlySet<string> keepIds) { }
 }

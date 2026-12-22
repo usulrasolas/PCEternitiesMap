@@ -371,4 +371,32 @@ public sealed class UserSettingsTests : IDisposable
         store.Save(new UserSettings { Game = new GameSettings { PhenomenonWalkChance = 900 } });
         Assert.Equal(100, store.Load().Settings.Game.PhenomenonWalkChance);
     }
+
+    [Fact]
+    public void Store_ProtectedOriginalGone_SaveSucceeds()
+    {
+        const string original = "{ \"useScryfallImages\": true }";
+        Write(original);
+        var failCopy = true;
+        var failRead = true;
+        var store = new JsonUserSettingsStore(FilePath,
+            path => failRead ? throw new IOException("read failed") : File.ReadAllText(path),
+            (source, dest, overwrite) =>
+            {
+                if (failCopy) throw new IOException("copy failed");
+                File.Copy(source, dest, overwrite);
+            });
+
+        var (loaded, warning) = store.Load();
+        Assert.Equal(Reset, warning);
+        Assert.False(loaded.UseScryfallImages);
+        Assert.Throws<IOException>(() => store.Save(new UserSettings { UseScryfallImages = true }));
+
+        // The protected original disappeared meanwhile: there is nothing left to back up, so saving resumes.
+        File.Delete(FilePath);
+        failRead = false;
+        store.Save(new UserSettings { UseScryfallImages = true });
+        Assert.False(File.Exists(FilePath + ".bad"));
+        Assert.True(new JsonUserSettingsStore(FilePath).Load().Settings.UseScryfallImages);
+    }
 }

@@ -56,7 +56,7 @@ jobs:
           - rid: osx-arm64
             os: macos-latest
           - rid: osx-x64
-            os: macos-latest
+            os: macos-26-intel
           - rid: linux-x64
             os: ubuntu-latest
     steps:
@@ -76,6 +76,20 @@ jobs:
           suffix=""
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then suffix="-p:VersionSuffix="; fi
           dotnet publish src/EternitiesMap.Desktop -c Release -p:PublishProfile=${{ matrix.rid }} $suffix
+
+      - name: Verify publish layout
+        shell: bash
+        run: |
+          dir="src/EternitiesMap.Desktop/bin/publish/${{ matrix.rid }}"
+          for f in packs LICENSE THIRD-PARTY-NOTICES.txt OFL.txt; do
+            test -e "$dir/$f" || { echo "publish output is missing $f"; exit 1; }
+          done
+          count=$(find "$dir/packs" -mindepth 2 -maxdepth 2 -name pack.json | wc -l | tr -d ' ')
+          test "$count" -eq 14 || { echo "expected 14 built-in packs, found $count"; exit 1; }
+          if find "$dir" -type f -name '*.pdb' | grep -q .; then
+            echo "publish output contains PDB files"
+            exit 1
+          fi
 
       - name: Ad-hoc sign macOS binary
         if: runner.os == 'macOS'

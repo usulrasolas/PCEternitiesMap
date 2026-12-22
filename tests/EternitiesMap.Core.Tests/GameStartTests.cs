@@ -78,6 +78,20 @@ public class GameStartTests
         Assert.Equal("Nothing to undo", game.UndoBlockedReason);
     }
 
+    [Fact]
+    public void GameSettings_Defaults_MatchSpec()
+    {
+        var s = new GameSettings();
+
+        Assert.True(s.CullDistantPlanes);
+        Assert.False(s.DistanceReset);
+        Assert.False(s.PreTranslateReset);
+        Assert.True(s.ResetOnReturn);
+        Assert.Equal(PhenomenonMode.Classic, s.PhenomenonMode);
+        Assert.Equal(0, s.PhenomenonWalkChance);
+        Assert.Equal(25, s.PhenomenonHellrideChance);
+    }
+
     [Theory]
     [InlineData(-1, 0)]
     [InlineData(101, 0)]

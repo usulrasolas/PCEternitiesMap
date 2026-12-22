@@ -27,8 +27,8 @@ until a release has been cut and checked against this list.
 ## Card sets and special behaviours
 
 - [x] All 14 built-in packs and 278 cards accounted for (7 intentionally unsupported) — `packs/`, `tools/PackConverter/data/cards-1x.json`; `BuiltInPacksTests.*`, `ConverterTests.Converter_AllCardsAccountedFor`.
-- [x] Converter output matches committed packs and images — `ConverterTests.Converter_MatchesCommittedBuiltInPacks`.
-- [x] Aretopolis counters/reminder/threshold — `counterOnEnter`, `counterOnUpkeep`, `counterOnChaos`, `chaosReminder`, `thresholdPlaneswalk`; `CounterBehaviourTests.*`, `BuiltInPacksTests.BuiltInPacks_SpecialCardsHaveBehaviours`.
+- [x] Converter output matches committed packs and images — `ConverterTests.Converter_MatchesCommittedBuiltInPacks`, `ConverterTests.Converter_CopiesSourceImageBytes`, `ConverterTests.CommittedPackImages_MatchReviewedHashes`.
+- [x] Aretopolis counters/reminder/threshold — `counterOnEnter`, `counterOnUpkeep`, `counterOnChaos`, `chaosReminder`, `thresholdPlaneswalk`; `CounterBehaviourTests.*`, `BuiltInPacksTests.BuiltInPacks_PcaSpecialCards_HaveCompleteBehavioursAndSettings`.
 - [x] Kilnspire District enter counters — `counterOnEnter`; `CounterBehaviourTests.*`.
 - [x] Pools of Becoming / The Fertile Lands of Saulvinia reveal-resolve — `chaosRevealResolve`; `ChaosPickTests.*`.
 - [x] Stairs to Infinity top/bottom choice — `chaosScryTop`; `ChaosPickTests.*`.
@@ -37,7 +37,7 @@ until a release has been cut and checked against this list.
 - [x] Naar Isle upkeep counters and leave reset — `counterOnUpkeep`, `onLeaveReset`; `CounterBehaviourTests.*`.
 - [x] Interplanar Tunnel pick-to-top — `phenomenonPickToTop`; `PhenomenonTests.PickToTop_*`.
 - [x] Spatial Merging merge-two-planes — `phenomenonMergePlanes`; `PhenomenonTests.Official_Merge_*`, `PhenomenonOnMapTests.OnMap_MergeOnTheMap_*`.
-- [x] Persistent phenomena in every mode — `persistUntilPlaneswalk`; `PhenomenonTests.Persist_*`, `PhenomenonTests.Official_RedrawChain_*`.
+- [x] Persistent phenomena in every mode — `persistUntilPlaneswalk`; `PhenomenonTests.Persist_*`, `PhenomenonTests.Official_RedrawChain_*`, `BuiltInPacksTests.BuiltInPacks_PersistentPhenomena_AreExactlyTheReviewedCards`.
 - [x] 1.x bugs fixed rather than ported (shuffle bias, phenomenon eligibility, deck guards, Mount Keralia flag, Holodeck flag, Aretopolis threshold setting, Multiverse flags, Spatial Merging loop, 25% default) — spec §11; covered by Core/Packs tests.
 
 ## Board, feedback and tracker
@@ -56,6 +56,6 @@ until a release has been cut and checked against this list.
 
 - [x] 2.0 README and design/error-card docs updated — `README.md`, `docs/`.
 - [x] Embedded fonts under SIL OFL 1.1 with original copyright notices and full OFL text — `src/EternitiesMap.App/Assets/Fonts/OFL.txt`, `EmbeddedFontTests.EmbeddedFontLicense_IsOflWithOriginalCopyrightNotices`.
-- [x] Publish output includes packs, `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `OFL.txt` and no PDBs — `src/EternitiesMap.Desktop/EternitiesMap.Desktop.csproj`, CI publish job.
-- [x] CI tests on Linux/Windows/macOS, publishes each RID on its native OS (macOS ad-hoc signed), smoke-tests `--version`, and creates a checksummed GitHub release for `v*` tags — `.github/workflows/ci.yml`.
+- [x] Publish output includes packs, `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `OFL.txt` and no PDBs — `src/EternitiesMap.Desktop/EternitiesMap.Desktop.csproj`, CI publish job (`Verify publish layout`).
+- [x] CI tests on Linux/Windows/macOS, publishes each RID on its native OS/architecture (`macos-26-intel` for `osx-x64`, macOS ad-hoc signed), verifies the publish layout, smoke-tests `--version`, and creates a checksummed GitHub release for `v*` tags — `.github/workflows/ci.yml`.
 - [ ] Cut the 2.0 release tag and verify the downloadable zips on real Windows/macOS/Linux machines, then remove the legacy VB project and `EternitiesMap.sln` (Plan 5).

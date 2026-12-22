@@ -20,6 +20,8 @@ while building this table. Nothing reads Scryfall at build, test or run time.
 - `verified`: `scryfall+image` = name from Scryfall, confirmed on the 1.x image;
   `image` = name read off the 1.x image (for `moc`, then matched to Scryfall by exact name).
   No card is `scryfall` only.
+- `images.sha256.json`: SHA-256 of every committed built-in pack image, keyed by
+  `<packId>/images/<file>`; `ConverterTests.CommittedPackImages_MatchReviewedHashes` enforces it.
 - Names use ASCII apostrophes (`'`) where the images print a curly one (`’`), and the
   Scryfall spelling "Aether" where the pca images print "Æther" (Chaotic Aether, The Aether Flues).
 - Pack names/descriptions come from the 1.x start-menu checkbox labels

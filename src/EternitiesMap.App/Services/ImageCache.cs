@@ -47,6 +47,18 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
     public bool IsPlaceholder(object image) => ReferenceEquals(image, placeholder);
 
     /// <summary>
+    /// Disposes and forgets cached images that are no longer displayed, keeping the cache bounded by what the board
+    /// currently shows. A later <see cref="Get"/> loads the card again if it returns.
+    /// </summary>
+    public void ReleaseUnused(IReadOnlySet<string> keepIds)
+    {
+        foreach (var cardId in _cache.Keys.Where(k => !keepIds.Contains(k)).ToList())
+        {
+            if (_cache.Remove(cardId, out var old)) Release(old);
+        }
+    }
+
+    /// <summary>
     /// Drops the loaded images of cards with this Scryfall id and raises <see cref="ImageChanged"/> for each, so the
     /// next <see cref="Get"/> picks up the newly saved file. Nothing happens while Scryfall images are off.
     /// </summary>
