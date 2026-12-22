@@ -195,7 +195,7 @@ public sealed class CrashLog
     }
 
     /// <summary>
-    /// Orders report files newest first. Filesystem write time is primary (so a report written after the wall clock
+    /// Orders report files newest first. Filesystem write time is primary (so a report written after the system clock
     /// moved backward still counts as newest); the filename timestamp and same-millisecond sequence are fallbacks /
     /// ties.
     /// </summary>
