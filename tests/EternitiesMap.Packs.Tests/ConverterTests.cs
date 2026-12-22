@@ -246,6 +246,191 @@ public sealed class ConverterTests : IDisposable
         Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
     }
 
+    private static JsonObject Card(JsonObject root, int number) =>
+        root["cards"]!.AsArray().Single(c => c!.AsObject()["n"]!.GetValue<int>() == number)!.AsObject();
+
+    private static JsonObject Pack(JsonObject root, string id) =>
+        root["packs"]!.AsArray().Single(p => p!.AsObject()["id"]!.GetValue<string>() == id)!.AsObject();
+
+    [Fact]
+    public void Converter_InvalidPackMetadata_IsRejectedWithoutOutput()
+    {
+        var mutations = new (Action<JsonObject> Mutate, string Expected)[]
+        {
+            (root => Pack(root, "pca")["defaultEnabled"] = false, "Pack pca: defaultEnabled must be true"),
+            (root => Pack(root, "moc")["defaultEnabled"] = false, "Pack moc: defaultEnabled must be true"),
+            (root => Pack(root, "amonkhet-me")["defaultEnabled"] = true, "Pack amonkhet-me: defaultEnabled must be false"),
+            (root => Pack(root, "pca")["name"] = "   ", "Pack pca: missing name"),
+            (root => Pack(root, "pca")["description"] = "", "Pack pca: missing description"),
+            (root => Pack(root, "pca").Remove("description"), "Pack pca: missing description"),
+            (root => Pack(root, "pca")["defaultEnabled"] = "yes", "Pack pca: defaultEnabled must be true or false"),
+        };
+        foreach (var (mutate, expected) in mutations)
+        {
+            var work = NewTemp();
+            var data = WriteMutatedData(work, mutate);
+            var output = Path.Combine(work, "out");
+            var report = Converter.Run(data, FakeLegacyRoot(), output);
+            Assert.Contains(report.Problems, p => p.Contains(expected, StringComparison.Ordinal));
+            Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+        }
+    }
+
+    [Fact]
+    public void Converter_InvalidSettingDeclarations_AreRejectedWithoutOutput()
+    {
+        static JsonObject Setting(JsonObject root, int index) =>
+            Pack(root, "pca")["settings"]!.AsArray()[index]!.AsObject();
+
+        var mutations = new (Action<JsonObject> Mutate, string Expected)[]
+        {
+            (root => Setting(root, 0)["type"] = "text", "type must be bool or int"),
+            (root => Setting(root, 0)["default"] = "10", "default must be a whole number"),
+            (root => Setting(root, 0)["default"] = JsonValue.Create(1.5), "default must be a whole number"),
+            (root => Setting(root, 0)["default"] = 0, "default must be within min and max"),
+            (root => Setting(root, 0)["min"] = 100, "min must not be greater than max"),
+            (root => Setting(root, 0)["min"] = "1", "min must be a whole number"),
+            (root => Setting(root, 0).Remove("default"), "missing default"),
+            (root => Setting(root, 0)["id"] = "bad id", "start with a letter"),
+            (root => Setting(root, 1)["default"] = "true", "default must be true or false"),
+            (root => Setting(root, 1)["min"] = 1, "bool setting must not declare min or max"),
+            (root => Setting(root, 1).Remove("label"), "missing label"),
+        };
+        foreach (var (mutate, expected) in mutations)
+        {
+            var work = NewTemp();
+            var data = WriteMutatedData(work, mutate);
+            var output = Path.Combine(work, "out");
+            var report = Converter.Run(data, FakeLegacyRoot(), output);
+            Assert.Contains(report.Problems, p => p.Contains(expected, StringComparison.Ordinal));
+            Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+        }
+    }
+
+    [Fact]
+    public void Converter_InvalidOptionDeclarations_AreRejectedWithoutOutput()
+    {
+        var mutations = new (Action<JsonObject> Mutate, string Expected)[]
+        {
+            (root => Pack(root, "pc2019")["options"]!.AsArray()[0]!.AsObject()["default"] = "false", "default must be true or false"),
+            (root => Pack(root, "pc2019")["options"]!.AsArray()[0]!.AsObject()["label"] = " ", "missing label"),
+            (root => Pack(root, "pc2019")["options"]!.AsArray()[0]!.AsObject().Remove("default"), "default must be true or false"),
+            (root => Pack(root, "pc2019")["options"]!.AsArray().Add(Pack(root, "pc2019")["options"]!.AsArray()[0]!.DeepClone()), "duplicate id"),
+            (root => Pack(root, "pc2019")["options"]!.AsArray()[0]!.AsObject()["parent"] = "missing", "unknown parent"),
+        };
+        foreach (var (mutate, expected) in mutations)
+        {
+            var work = NewTemp();
+            var data = WriteMutatedData(work, mutate);
+            var output = Path.Combine(work, "out");
+            var report = Converter.Run(data, FakeLegacyRoot(), output);
+            Assert.Contains(report.Problems, p => p.Contains(expected, StringComparison.Ordinal));
+            Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+        }
+    }
+
+    [Fact]
+    public void Converter_UnsupportedStatus_IsExactReviewedSet_AndChangedDataIsRejected()
+    {
+        var mutations = new (Action<JsonObject> Mutate, string Expected)[]
+        {
+            (root => Card(root, 1)["status"] = "broken", "unknown status"),
+            (root => Card(root, 149)["name"] = "Renamed Prison", "reviewed unsupported card must be"),
+            (root => Card(root, 149)["id"] = "renamed-prison", "reviewed unsupported card must be"),
+            (root => Card(root, 149)["status"] = null, "reviewed unsupported card must have status"),
+            (root => Card(root, 150)["status"] = "unsupported", "unexpected unsupported card"),
+            (root => Card(root, 1)["status"] = 5, "status must be null or \"unsupported\""),
+            (root => Card(root, 267)["pack"] = "pc2019", "reviewed unsupported card must be"),
+        };
+        foreach (var (mutate, expected) in mutations)
+        {
+            var work = NewTemp();
+            var data = WriteMutatedData(work, mutate);
+            var output = Path.Combine(work, "out");
+            var report = Converter.Run(data, FakeLegacyRoot(), output);
+            Assert.Contains(report.Problems, p => p.Contains(expected, StringComparison.Ordinal));
+            Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+        }
+    }
+
+    [Fact]
+    public void Converter_SourcePathWithColonOrAds_IsRejectedWithoutOutput()
+    {
+        var work = NewTemp();
+        var data = WriteMutatedData(work, root => Card(root, 1)["source"] = "Resources/cards/c1.jpg:stream");
+        var output = Path.Combine(work, "out");
+        var report = Converter.Run(data, FakeLegacyRoot(), output);
+        Assert.Contains(report.Problems, p => p.Contains("Card 1", StringComparison.Ordinal)
+            && p.Contains("unsafe source path", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+    }
+
+    [Fact]
+    public void Converter_SymlinkSourceImage_IsRejectedWithoutOutput()
+    {
+        var legacy = FakeLegacyRoot();
+        using var doc = JsonDocument.Parse(File.ReadAllText(RepoPaths.DataFile));
+        var sources = doc.RootElement.GetProperty("cards").EnumerateArray()
+            .Take(2).Select(c => Path.Combine(legacy, c.GetProperty("source").GetString()!.Replace('/', Path.DirectorySeparatorChar))).ToList();
+        File.Delete(sources[0]);
+        try { File.CreateSymbolicLink(sources[0], sources[1]); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException) { return; }
+        var work = NewTemp();
+        var output = Path.Combine(work, "out");
+        var report = Converter.Run(RepoPaths.DataFile, legacy, output);
+        Assert.Contains(report.Problems, p => p.Contains("Card 1", StringComparison.Ordinal)
+            && p.Contains("link", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(output), "converter must not write output when validation fails");
+    }
+
+    [Fact]
+    public void Converter_CleansStaleOutput_AndLeavesSiblingOutsideOutputUntouched()
+    {
+        var legacy = FakeLegacyRoot();
+        var output = NewTemp();
+        Directory.CreateDirectory(Path.Combine(output, "pca", "images"));
+        File.WriteAllText(Path.Combine(output, "pca", "images", "stale.jpg"), "stale");
+        File.WriteAllText(Path.Combine(output, "pca", "extra.txt"), "stale");
+        File.WriteAllText(Path.Combine(output, "pca", "pack.json"), "stale");
+        Directory.CreateDirectory(Path.Combine(output, "stale-pack"));
+        File.WriteAllText(Path.Combine(output, "stale-pack", "pack.json"), "{}");
+        File.WriteAllText(Path.Combine(output, "stale-pack", "old.jpg"), "old");
+        File.WriteAllText(Path.Combine(output, "loose.txt"), "stale");
+        var sibling = NewTemp();
+        Directory.CreateDirectory(sibling);
+        var siblingPack = Path.Combine(sibling, "pack.json");
+        File.WriteAllText(siblingPack, "{}");
+
+        var report = Converter.Run(RepoPaths.DataFile, legacy, output);
+
+        Assert.Empty(report.Problems);
+        Assert.False(File.Exists(Path.Combine(output, "pca", "images", "stale.jpg")));
+        Assert.False(File.Exists(Path.Combine(output, "pca", "extra.txt")));
+        Assert.False(Directory.Exists(Path.Combine(output, "stale-pack")));
+        Assert.False(File.Exists(Path.Combine(output, "loose.txt")));
+        Assert.Equal(14, Directory.GetDirectories(output).Length);
+        Assert.Equal("{}", File.ReadAllText(siblingPack));
+        var parent = Path.GetDirectoryName(output)!;
+        var leaf = Path.GetFileName(output);
+        Assert.Empty(Directory.GetDirectories(parent, "." + leaf + ".*"));
+    }
+
+    [Fact]
+    public void Converter_ValidationFailure_DoesNotTouchExistingOutput()
+    {
+        var legacy = FakeLegacyRoot();
+        var output = NewTemp();
+        Directory.CreateDirectory(output);
+        var marker = Path.Combine(output, "keep.txt");
+        File.WriteAllText(marker, "keep");
+        var work = NewTemp();
+        var data = WriteMutatedData(work, root => Card(root, 1)["status"] = "broken");
+        var report = Converter.Run(data, legacy, output);
+        Assert.NotEmpty(report.Problems);
+        Assert.Equal("keep", File.ReadAllText(marker));
+        Assert.Empty(Directory.GetDirectories(output));
+    }
+
     private static string[] Relative(string root) =>
         Directory.GetFiles(root, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(root, f)).Order(StringComparer.Ordinal).ToArray();

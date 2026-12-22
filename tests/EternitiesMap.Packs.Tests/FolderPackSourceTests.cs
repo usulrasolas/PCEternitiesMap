@@ -80,6 +80,214 @@ public class FolderPackSourceTests
         finally { Directory.Delete(root, true); }
     }
 
+    [Theory]
+    [InlineData("..")]
+    [InlineData("../p")]
+    [InlineData("a/b")]
+    [InlineData("a\\b")]
+    [InlineData("/")]
+    [InlineData("C:\\temp")]
+    public void FolderTraversalOrSeparators_AreRejectedEverywhere(string folder)
+    {
+        var src = new FolderPackSource(TempRoot(), "user");
+        Assert.Null(src.FullPath(folder, "pack.json"));
+        Assert.Null(src.FullPath(folder, "img/x.jpg"));
+        Assert.Null(src.ReadText(folder, "pack.json"));
+        Assert.False(src.FileExists(folder, "pack.json"));
+        Assert.False(src.FileExists(folder, "img/x.jpg"));
+    }
+
+    [Fact]
+    public void Folder_RootedPathFromPlatform_IsRejected()
+    {
+        var src = new FolderPackSource(TempRoot(), "user");
+        var rooted = Path.GetTempPath();
+        Assert.Null(src.FullPath(rooted, "pack.json"));
+        Assert.Null(src.ReadText(rooted, "pack.json"));
+        Assert.False(src.FileExists(rooted, "pack.json"));
+    }
+
+    [Fact]
+    public void PackJson_UppercaseName_IsIgnoredOnEveryPlatform()
+    {
+        var root = TempRoot();
+        try
+        {
+            var dir = Path.Combine(root, "upper");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "PACK.JSON"), "{}");
+            var src = new FolderPackSource(root, "user");
+            Assert.Empty(src.PackFolders());
+            Assert.Empty(src.TakeEnumerationFailures());
+            Assert.Null(src.ReadText("upper", "pack.json"));
+            Assert.False(src.FileExists("upper", "pack.json"));
+            var (packs, failures) = PackLoader.LoadAll(src, Core.Behaviours.BehaviourRegistry.CreateDefault());
+            Assert.Empty(packs);
+            Assert.Empty(failures);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void SymlinkPackFolder_IsRejected()
+    {
+        var root = TempRoot();
+        try
+        {
+            var real = Path.Combine(root, "real-pack");
+            Directory.CreateDirectory(real);
+            File.WriteAllText(Path.Combine(real, "pack.json"), "{}");
+            if (!TryCreateDirectoryLink(Path.Combine(root, "link-pack"), real)) return;
+            var src = new FolderPackSource(root, "user");
+            Assert.Equal(["real-pack"], src.PackFolders());
+            Assert.Null(src.ReadText("link-pack", "pack.json"));
+            Assert.False(src.FileExists("link-pack", "pack.json"));
+            Assert.Null(src.FullPath("link-pack", "pack.json"));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void SymlinkPackJson_IsNotTreatedAsManifest()
+    {
+        var root = TempRoot();
+        var outside = TempRoot();
+        try
+        {
+            Directory.CreateDirectory(outside);
+            var target = Path.Combine(outside, "real.json");
+            File.WriteAllText(target, "{}");
+            var dir = Path.Combine(root, "linked-manifest");
+            Directory.CreateDirectory(dir);
+            if (!TryCreateFileLink(Path.Combine(dir, "pack.json"), target)) return;
+            var src = new FolderPackSource(root, "user");
+            Assert.Empty(src.PackFolders());
+            Assert.Null(src.ReadText("linked-manifest", "pack.json"));
+            Assert.False(src.FileExists("linked-manifest", "pack.json"));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(outside)) Directory.Delete(outside, true);
+        }
+    }
+
+    [Fact]
+    public void SymlinkIntermediateDirectory_IsRejected()
+    {
+        var root = TempRoot();
+        var outside = TempRoot();
+        try
+        {
+            var dir = Path.Combine(root, "p");
+            Directory.CreateDirectory(Path.Combine(dir, "img"));
+            File.WriteAllText(Path.Combine(dir, "pack.json"), "{}");
+            File.WriteAllText(Path.Combine(dir, "img", "ok.jpg"), "ok");
+            Directory.CreateDirectory(outside);
+            File.WriteAllText(Path.Combine(outside, "x.jpg"), "x");
+            if (!TryCreateDirectoryLink(Path.Combine(dir, "linked"), outside)) return;
+            var src = new FolderPackSource(root, "user");
+            Assert.Equal(["p"], src.PackFolders());
+            Assert.True(src.FileExists("p", "img/ok.jpg"));
+            Assert.False(src.FileExists("p", "img/nothing.jpg"));
+            Assert.False(src.FileExists("p", "linked/x.jpg"));
+            Assert.Null(src.ReadText("p", "linked/x.jpg"));
+            Assert.Null(src.FullPath("p", "linked/x.jpg"));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(outside)) Directory.Delete(outside, true);
+        }
+    }
+
+    [Fact]
+    public void Loader_OversizedManifest_IsReadFailure()
+    {
+        var root = TempRoot();
+        try
+        {
+            var dir = Path.Combine(root, "big");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "pack.json"), new string(' ', Manifest.ManifestReader.MaxManifestBytes + 1));
+            var (packs, failures) = PackLoader.LoadAll(new FolderPackSource(root, "user"),
+                Core.Behaviours.BehaviourRegistry.CreateDefault());
+            Assert.Empty(packs);
+            var failure = Assert.Single(failures);
+            Assert.Equal("big", failure.Folder);
+            Assert.Contains("pack.json couldn't be read", failure.Error);
+            Assert.Contains("too large", failure.Error);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void Loader_UnreadableRoot_ReportsFailureNotNullFound()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root" || Environment.IsPrivilegedProcess) return;
+        var root = TempRoot();
+        try
+        {
+            Directory.CreateDirectory(root);
+            File.SetUnixFileMode(root, UnixFileMode.None);
+            var (packs, failures) = PackLoader.LoadAll(new FolderPackSource(root, "user"),
+                Core.Behaviours.BehaviourRegistry.CreateDefault());
+            Assert.Empty(packs);
+            var failure = Assert.Single(failures);
+            Assert.Equal(root, failure.Folder);
+            Assert.StartsWith("packs folder couldn't be read:", failure.Error);
+            Assert.DoesNotContain("not found", failure.Error);
+        }
+        finally
+        {
+            try { File.SetUnixFileMode(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException) { }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void Loader_UnreadablePackFolder_ReportsFailureNotNullFound()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root" || Environment.IsPrivilegedProcess) return;
+        var root = TempRoot();
+        var pack = Path.Combine(root, "p");
+        try
+        {
+            Directory.CreateDirectory(pack);
+            File.WriteAllText(Path.Combine(pack, "pack.json"), "{}");
+            File.SetUnixFileMode(pack, UnixFileMode.None);
+            var (packs, failures) = PackLoader.LoadAll(new FolderPackSource(root, "user"),
+                Core.Behaviours.BehaviourRegistry.CreateDefault());
+            Assert.Empty(packs);
+            var failure = Assert.Single(failures);
+            Assert.Equal("p", failure.Folder);
+            Assert.StartsWith("pack folder couldn't be read:", failure.Error);
+            Assert.DoesNotContain("not found", failure.Error);
+        }
+        finally
+        {
+            try { File.SetUnixFileMode(pack, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException) { }
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    private static bool TryCreateDirectoryLink(string link, string target)
+    {
+        try { Directory.CreateSymbolicLink(link, target); return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException) { return false; }
+    }
+
+    private static bool TryCreateFileLink(string link, string target)
+    {
+        try { File.CreateSymbolicLink(link, target); return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException) { return false; }
+    }
+
     [Fact]
     public void ReadText_Missing_IsNull()
     {

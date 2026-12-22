@@ -9,12 +9,21 @@ public static partial class ManifestReader
 {
     private const int SupportedFormat = 1;
 
+    public const int MaxManifestBytes = 4 * 1024 * 1024;
+    public const int MaxCards = 5000;
+    public const int MaxOptions = 512;
+    public const int MaxSettings = 512;
+    public const int MaxBehavioursPerCard = 64;
+    public const int MaxWarnings = 2000;
+
     [GeneratedRegex(@"\A[a-z0-9][a-z0-9-]*\z")]
     private static partial Regex IdPattern();
 
     public static ManifestReadResult Read(string json)
     {
         if (json is null) return Fail("pack.json is not valid JSON: no content");
+        if (json.Length > MaxManifestBytes)
+            return Fail($"pack.json is too large (maximum {MaxManifestBytes / (1024 * 1024)} MB)");
         try
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions
@@ -40,6 +49,7 @@ public static partial class ManifestReader
         var name = root.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String ? nameEl.GetString() : null;
         if (id is null) return Fail("pack.json is missing \"id\"");
         if (name is null) return Fail("pack.json is missing \"name\"");
+        if (string.IsNullOrWhiteSpace(name)) return Fail("pack.json \"name\" must not be empty");
         if (!root.TryGetProperty("formatVersion", out var fv) || fv.ValueKind != JsonValueKind.Number)
             return Fail("pack.json is missing \"formatVersion\"");
         if (!fv.TryGetDouble(out var raw) || raw != Math.Floor(raw) || raw < 1)
@@ -53,12 +63,25 @@ public static partial class ManifestReader
         if (!IdPattern().IsMatch(id))
             return Fail($"Pack id \"{id}\" may only use lowercase letters, digits and dashes");
 
+        var limitError = CheckCount(root, "options", MaxOptions)
+            ?? CheckCount(root, "settings", MaxSettings)
+            ?? CheckCount(root, "cards", MaxCards);
+        if (limitError is not null) return Fail(limitError);
+
         var manifest = new PackManifest(
             format, id, name, Str(root, "description", "description", w), Bool(root, "defaultEnabled", "defaultEnabled", w),
             Items(root, "options", w, ReadOption),
             Items(root, "settings", w, ReadSetting),
             Items(root, "cards", w, ReadCard));
         return new ManifestReadResult(manifest, null, w);
+    }
+
+    private static string? CheckCount(JsonElement root, string name, int max)
+    {
+        if (root.TryGetProperty(name, out var array) && array.ValueKind == JsonValueKind.Array
+            && array.GetArrayLength() > max)
+            return $"pack.json has too many {name} (maximum {max})";
+        return null;
     }
 
     private static ManifestReadResult Fail(string error) => new(null, error, []);
@@ -80,18 +103,60 @@ public static partial class ManifestReader
         if (Present(e, "default", out var d))
         {
             var sc = Scalar(d);
-            if (sc is null) w.Add(path + ".default: expected a single value"); else def = sc;
+            if (sc is null) Warn(w, path + ".default: expected a single value"); else def = sc;
         }
         return new PackSettingDecl(Str(e, "id", path + ".id", w) ?? "", Str(e, "label", path + ".label", w) ?? "", type, def,
             Int(e, "min", path + ".min", w), Int(e, "max", path + ".max", w));
     }
 
-    private static CardEntry ReadCard(JsonElement e, string path, int index, List<string> w) => new(
-        Str(e, "id", path + ".id", w) ?? "", Str(e, "name", path + ".name", w) ?? "", Str(e, "kind", path + ".kind", w) ?? "",
-        Str(e, "image", path + ".image", w), Str(e, "scryfallId", path + ".scryfallId", w),
-        Str(e, "counterName", path + ".counterName", w), RawIfWrongType(e, "requiresOption", path + ".requiresOption", w),
-        RawIfWrongType(e, "status", path + ".status", w), Items(e, "behaviours", w, ReadBehaviour, path + "."),
-        BehavioursMalformed(e), index, RequiresOptionMalformed(e));
+    private static CardEntry ReadCard(JsonElement e, string path, int index, List<string> w)
+    {
+        // Read fields in their documented order so reader warnings stay deterministically ordered.
+        var id = Str(e, "id", path + ".id", w) ?? "";
+        var name = Str(e, "name", path + ".name", w) ?? "";
+        var kind = Str(e, "kind", path + ".kind", w) ?? "";
+        var image = Str(e, "image", path + ".image", w);
+        var scryfallId = Str(e, "scryfallId", path + ".scryfallId", w);
+        var counterName = Str(e, "counterName", path + ".counterName", w);
+        var requiresOption = RawIfWrongType(e, "requiresOption", path + ".requiresOption", w);
+        var status = RawIfWrongType(e, "status", path + ".status", w);
+        var behaviours = ReadCardBehaviours(e, path, w, out var malformed, out var tooMany);
+        return new CardEntry(id, name, kind, image, scryfallId, counterName, requiresOption, status,
+            behaviours, malformed, index, RequiresOptionMalformed(e), tooMany);
+    }
+
+    private static IReadOnlyList<BehaviourEntry> ReadCardBehaviours(JsonElement card, string path, List<string> w,
+        out bool malformed, out bool tooMany)
+    {
+        malformed = BehavioursMalformed(card);
+        tooMany = false;
+        if (!Present(card, "behaviours", out var b)) return [];
+        if (b.ValueKind != JsonValueKind.Array)
+        {
+            Warn(w, $"{path}.behaviours: expected a list");
+            return [];
+        }
+        if (b.GetArrayLength() > MaxBehavioursPerCard)
+        {
+            tooMany = true;
+            Warn(w, $"{path}.behaviours: too many behaviours (maximum {MaxBehavioursPerCard})");
+            return [];
+        }
+        var result = new List<BehaviourEntry>();
+        var i = 0;
+        foreach (var item in b.EnumerateArray())
+        {
+            var index = i++;
+            var itemPath = $"{path}.behaviours[{index}]";
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                Warn(w, itemPath + ": expected an object");
+                continue;
+            }
+            result.Add(ReadBehaviour(item, itemPath, w));
+        }
+        return result;
+    }
 
     /// <summary>Present (not null) but not a list whose every entry is an object.</summary>
     private static bool BehavioursMalformed(JsonElement card) =>
@@ -109,7 +174,7 @@ public static partial class ManifestReader
         {
             if (p.Name == "type") continue;
             var v = Scalar(p.Value);
-            if (v is null) w.Add($"{path}.{p.Name}: expected a single value");
+            if (v is null) Warn(w, $"{path}.{p.Name}: expected a single value");
             else parameters[p.Name] = v;
         }
         return new BehaviourEntry(Str(e, "type", path + ".type", w) ?? "", parameters);
@@ -121,7 +186,7 @@ public static partial class ManifestReader
         if (!Present(parent, name, out var arr)) return [];
         if (arr.ValueKind != JsonValueKind.Array)
         {
-            w.Add($"{prefix}{name}: expected a list");
+            Warn(w, $"{prefix}{name}: expected a list");
             return [];
         }
         var result = new List<T>();
@@ -130,7 +195,7 @@ public static partial class ManifestReader
         {
             var index = i++;
             var path = $"{prefix}{name}[{index}]";
-            if (item.ValueKind != JsonValueKind.Object) w.Add(path + ": expected an object");
+            if (item.ValueKind != JsonValueKind.Object) Warn(w, path + ": expected an object");
             else result.Add(read(item, path, index, w));
         }
         return result;
@@ -151,7 +216,7 @@ public static partial class ManifestReader
     {
         if (!Present(e, name, out var v)) return null;
         if (v.ValueKind == JsonValueKind.String) return v.GetString();
-        w.Add(path + ": expected text");
+        Warn(w, path + ": expected text");
         return null;
     }
 
@@ -160,7 +225,7 @@ public static partial class ManifestReader
     {
         if (!Present(e, name, out var v)) return null;
         if (v.ValueKind == JsonValueKind.String) return v.GetString();
-        w.Add(path + ": expected text");
+        Warn(w, path + ": expected text");
         return v.GetRawText();
     }
 
@@ -168,7 +233,7 @@ public static partial class ManifestReader
     {
         if (!Present(e, name, out var v)) return false;
         if (v.ValueKind is JsonValueKind.True or JsonValueKind.False) return v.GetBoolean();
-        w.Add(path + ": expected true or false");
+        Warn(w, path + ": expected true or false");
         return false;
     }
 
@@ -176,7 +241,7 @@ public static partial class ManifestReader
     {
         if (!Present(e, name, out var v)) return null;
         if (v.ValueKind == JsonValueKind.Number && TryWhole(v, out var i)) return i;
-        w.Add(path + ": expected a whole number");
+        Warn(w, path + ": expected a whole number");
         return null;
     }
 
@@ -190,9 +255,18 @@ public static partial class ManifestReader
     private static string? Scalar(JsonElement v) => v.ValueKind switch
     {
         JsonValueKind.String => v.GetString(),
-        JsonValueKind.Number => v.GetRawText(),
+        JsonValueKind.Number => NumberText(v),
         JsonValueKind.True => "true",
         JsonValueKind.False => "false",
         _ => null,
     };
+
+    /// <summary>Integral JSON numbers (1.0, 1e0) become invariant whole-number text; fractions stay raw.</summary>
+    private static string NumberText(JsonElement v) =>
+        TryWhole(v, out var whole) ? whole.ToString(CultureInfo.InvariantCulture) : v.GetRawText();
+
+    private static void Warn(List<string> warnings, string message)
+    {
+        if (warnings.Count < MaxWarnings) warnings.Add(message);
+    }
 }

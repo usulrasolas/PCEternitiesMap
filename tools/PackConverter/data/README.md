@@ -24,8 +24,8 @@ while building this table. Nothing reads Scryfall at build, test or run time.
   `<packId>/images/<file>`; `ConverterTests.CommittedPackImages_MatchReviewedHashes` enforces it.
 - Names use ASCII apostrophes (`'`) where the images print a curly one (`’`), and the
   Scryfall spelling "Aether" where the pca images print "Æther" (Chaotic Aether, The Aether Flues).
-- Pack names/descriptions come from the 1.x start-menu checkbox labels
-  (`MainMenu.Designer.vb`) with "(Default Off/On)" removed.
+- Pack names/descriptions are adapted from 1.x labels: the start-menu checkbox
+  labels (`MainMenu.Designer.vb`) with "(Default Off/On)" removed.
 
 ## Method per pack
 
@@ -147,11 +147,33 @@ No moc plane puts a counter on itself.
    (cosmetic only).
 6. No image was unreadable.
 
-## Self-check
+## Converter validation and output
 
-A scratch script (not committed) asserts: numbers 1–278 appear once each; every `pack`
-matches its range; 14 packs with the right `defaultEnabled`; ids unique per pack; every
-`source` file exists; every behaviour type is in `BehaviourRegistry.CreateDefault().KnownTypes`
-and every behaviour constructs through `BehaviourRegistry.TryCreate` with its params;
-every `setting:` ref is declared in its pack; every `requiresOption` is a declared option;
-the seven unsupported cards have the expected names. Output: `OK 278 cards`.
+`Converter.Run` validates the whole table before touching the output:
+
+- numbers 1–278 appear once each; every `pack` matches its range; exactly the 14
+  built-in packs are declared once each; only `pca` and `moc` have `defaultEnabled: true`;
+  pack `name` and `description` are present, and pack/option/setting/card ids follow
+  the character rules (ids unique per pack, options/settings ids unique per pack).
+- option declarations have labels and boolean `default` values and valid parents;
+  setting declarations have exact `bool`/`int` types, valid labels, whole-number or
+  boolean defaults, `min <= max` and defaults inside the declared range.
+- card `kind` is `plane` or `phenomenon`, optional `scryfallId` is a GUID,
+  `requiresOption` references a declared option, behaviours are known and construct
+  through `BehaviourRegistry.TryCreate`, and `setting:` references in setting-capable
+  parameters are declared with the matching type (`int` for `thresholdPlaneswalk.count`,
+  `bool` for the boolean setting parameters; free-text message parameters are not
+  resolved).
+- card `status` is only `null` or `"unsupported"`, and the unsupported cards are exactly
+  the seven reviewed cards recorded in `tools/PackConverter/reviewed-unsupported.json`
+  (checked by number, pack, id and name; swapping, renaming, adding or removing one is
+  rejected).
+- every `source` path is relative to the legacy root, inside it, contains no `:`
+  (ADS/drive), `\` or control characters, and no source file or parent segment is a
+  reparse point/symlink.
+
+Output is built in a fresh staging directory next to the output root and swapped into
+place only after validation and all writes succeed. The output root is therefore clean:
+stale files inside generated pack folders and stale sibling folders inside the output
+root are removed, while paths outside the output root are never touched. `Program`
+prints `ERROR: ...` and exits 1 on unexpected failures (bad input file, JSON or IO).
