@@ -92,12 +92,31 @@ public sealed class Game
                 if (_undo.Count > UndoDepth) _undo.RemoveAt(0);
             }
         }
-        return ReportDeckEmptied(before.Deck.Count, result);
+        return ReportDeckEmptied(EffectiveDeckCount(before), result);
     }
 
-    /// <summary>Adds <see cref="DeckEmptied"/> when a successful action took the deck from some cards to none.</summary>
+    /// <summary>
+    /// Cards in the deck plus cards held out of it that will return: a pending reveal or pick, and the
+    /// phenomenon encountered on a walk in the modes where phenomena are deck cards.
+    /// </summary>
+    private int EffectiveDeckCount(GameState state)
+    {
+        var count = state.Deck.Count;
+        count += state.Pending switch
+        {
+            RevealResolve reveal => reveal.Cards.Count,
+            PickOne pick => pick.Options.Count,
+            _ => 0,
+        };
+        if (_settings.PhenomenonMode is PhenomenonMode.Official or PhenomenonMode.OnMap
+            && state.Walk?.Phenomenon is not null)
+            count++;
+        return count;
+    }
+
+    /// <summary>Adds <see cref="DeckEmptied"/> when a successful action took the effective deck from some cards to none.</summary>
     private ActionResult ReportDeckEmptied(int cardsBefore, ActionResult result) =>
-        result.Ok && cardsBefore > 0 && State.Deck.Count == 0
+        result.Ok && cardsBefore > 0 && EffectiveDeckCount(State) == 0
             ? result with { Events = [.. result.Events, new DeckEmptied()] }
             : result;
 
@@ -116,7 +135,7 @@ public sealed class Game
 
     public ActionResult Start()
     {
-        var cardsBefore = State.Deck.Count;
+        var cardsBefore = EffectiveDeckCount(State);
         var before = State.Clone();
         ActionResult result;
         try { result = _walk.Start(); }
@@ -169,7 +188,7 @@ public sealed class Game
             if (State.Active.Count == 0) return WalkEngine.NotStarted;
             // Merged planes resolve one after the other: a pending ability's held-out cards return to the deck
             // before the next card runs, so the largest single card requirement is enough.
-            var needed = State.Active.Max(c => Behaviours.For(c).Select(b => b.RequiredDeckCards).DefaultIfEmpty(0).Max());
+            var needed = State.Active.Max(c => Behaviours.For(c).Select(b => b.RequiredDeckCardsForChaos).DefaultIfEmpty(0).Max());
             return needed > State.Deck.Count ? "The planar deck has too few cards for this chaos ability" : null;
         }
     }
@@ -300,10 +319,13 @@ public sealed class Game
     {
         if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
         var turns = State.Turns!;
-        player = player?.Trim() ?? turns.Active;
-        if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
-        turns.SetOverride(player);
-        return new ActionResult(true, null, [new ExtraTurnGranted(player)]);
+        var requested = player?.Trim() ?? turns.Active;
+        var canonical = turns.Resolve(requested);
+        if (canonical is null) return ActionResult.Refused($"No player named {requested}");
+        if (turns.NextOverride is { } pending)
+            return ActionResult.Refused($"An extra turn is already set for {pending}");
+        turns.SetOverride(canonical);
+        return new ActionResult(true, null, [new ExtraTurnGranted(canonical)]);
     }
 
     /// <summary>Makes <paramref name="player"/> active without running upkeep.</summary>
@@ -313,10 +335,11 @@ public sealed class Game
     {
         if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
         var turns = State.Turns!;
-        player = player?.Trim() ?? "";
-        if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
-        turns.SetActive(player);
-        return new ActionResult(true, null, [new ActivePlayerSet(player)]);
+        var requested = player?.Trim() ?? "";
+        var canonical = turns.Resolve(requested);
+        if (canonical is null) return ActionResult.Refused($"No player named {requested}");
+        turns.SetActive(canonical);
+        return new ActionResult(true, null, [new ActivePlayerSet(canonical)]);
     }
 
     /// <summary>Removes a player; removing the active player starts the next turn (upkeep runs).</summary>
@@ -326,11 +349,12 @@ public sealed class Game
     {
         if (NextTurnBlockedReason is { } blocked) return ActionResult.Refused(blocked);
         var turns = State.Turns!;
-        player = player?.Trim() ?? "";
-        if (!turns.Contains(player)) return ActionResult.Refused($"No player named {player}");
+        var requested = player?.Trim() ?? "";
+        var canonical = turns.Resolve(requested);
+        if (canonical is null) return ActionResult.Refused($"No player named {requested}");
         if (turns.Players.Count == 1) return ActionResult.Refused("Can't remove the last player");
-        var (turnStarted, extra) = turns.Remove(player);
-        var events = new List<GameEvent> { new PlayerRemoved(player) };
+        var (turnStarted, extra) = turns.Remove(canonical);
+        var events = new List<GameEvent> { new PlayerRemoved(canonical) };
         // Ruling 10: removing the active player starts the next player's turn, upkeep included.
         if (turnStarted) StartTurn(extra, events);
         return new ActionResult(true, null, events);

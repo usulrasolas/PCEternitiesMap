@@ -99,6 +99,7 @@ public class TurnTests
     {
         var game = Started(Names);
         Assert.Equal(new ExtraTurnGranted("Ann"), Assert.Single(game.ExtraTurn().Events));
+        Assert.True(game.NextTurn().Ok); // consumes Ann's extra turn
         Assert.Equal(new ExtraTurnGranted("Cy"), Assert.Single(game.ExtraTurn(" Cy ").Events));
         Assert.Equal(new ActivePlayerSet("Bo"), Assert.Single(game.SetActivePlayer("Bo").Events));
     }
@@ -254,6 +255,79 @@ public class TurnTests
     private sealed class NoPackSettings : Settings.IPackSettings
     {
         public string? Get(string packId, string settingId) => null;
+    }
+
+    [Fact]
+    public void PlayerNames_AreResolvedCaseInsensitively_EventsUseCanonicalName()
+    {
+        var game = Started(Names);
+        var r = game.ExtraTurn("bO");
+        Assert.True(r.Ok, r.Reason);
+        Assert.Equal(new ExtraTurnGranted("Bo"), Assert.Single(r.Events));
+        Assert.Equal("Bo", game.State.Turns!.NextOverride);
+        var next = game.NextTurn();
+        Assert.Equal(new TurnAdvanced("Bo", true), Assert.Single(next.Events.OfType<TurnAdvanced>()));
+        Assert.Equal("Bo", Active(game));
+
+        var set = game.SetActivePlayer("cY");
+        Assert.True(set.Ok, set.Reason);
+        Assert.Equal(new ActivePlayerSet("Cy"), Assert.Single(set.Events));
+        Assert.Equal("Cy", Active(game));
+
+        var remove = game.RemovePlayer("aNN");
+        Assert.True(remove.Ok, remove.Reason);
+        Assert.Equal(new PlayerRemoved("Ann"), Assert.Single(remove.Events.OfType<PlayerRemoved>()));
+        Assert.Equal(["Bo", "Cy"], game.State.Turns!.Players);
+        Assert.Equal("Cy", Active(game));
+
+        Assert.Equal("No player named zed", game.ExtraTurn("zed").Reason);
+        Assert.Equal("No player named zed", game.SetActivePlayer("zed").Reason);
+        Assert.Equal("No player named zed", game.RemovePlayer("zed").Reason);
+    }
+
+    [Fact]
+    public void ExtraTurn_WhenAlreadySet_Refused_StateUnchanged_NoUndoSnapshot()
+    {
+        var game = Started(Names);
+        var before = game.State.Clone();
+        Assert.True(game.ExtraTurn("bO").Ok);
+        var withOverride = game.State.Clone();
+
+        var r = game.ExtraTurn("Cy");
+
+        Assert.False(r.Ok);
+        Assert.Equal("An extra turn is already set for Bo", r.Reason);
+        Assert.Empty(r.Events);
+        GameStateAssert.Equal(withOverride, game.State);
+        Assert.True(game.Undo().Ok);
+        GameStateAssert.Equal(before, game.State);
+        Assert.Equal("Nothing to undo", game.UndoBlockedReason);
+    }
+
+    [Fact]
+    public void ExtraTurn_DefaultPlayer_WhenAlreadySet_NamesCurrentOverride()
+    {
+        var game = Started(Names);
+        Assert.True(game.ExtraTurn().Ok);
+        var r = game.ExtraTurn("Bo");
+        Assert.False(r.Ok);
+        Assert.Equal("An extra turn is already set for Ann", r.Reason);
+        Assert.Equal("Ann", game.State.Turns!.NextOverride);
+    }
+
+    [Fact]
+    public void PlayersSnapshot_DoesNotChangeWhenRosterChanges()
+    {
+        var game = Started(Names);
+        var players = game.State.Turns!.Players;
+        var mutable = Assert.IsAssignableFrom<IList<string>>(players);
+        Assert.True(mutable.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => mutable.Add("Dee"));
+
+        Assert.True(game.RemovePlayer("Cy").Ok);
+
+        Assert.Equal(Names, players);
+        Assert.Equal(["Ann", "Bo"], game.State.Turns.Players);
     }
 
     [Fact]

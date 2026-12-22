@@ -85,4 +85,19 @@ public class PlanarDeckTests
         Assert.Equal("a,b", Names(deck));
         Assert.Equal("z,b", Names(clone));
     }
+
+    [Fact]
+    public void Cards_IsReadOnlyDetachedSnapshot()
+    {
+        var deck = new PlanarDeck([TestCards.Plane("a"), TestCards.Plane("b")]);
+        var snapshot = deck.Cards;
+        var mutable = Assert.IsAssignableFrom<IList<EternitiesMap.Core.Cards.CardDef>>(snapshot);
+        Assert.True(mutable.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => mutable.Add(TestCards.Plane("c")));
+
+        deck.Draw();
+
+        Assert.Equal("a,b", string.Join(",", snapshot.Select(c => c.Name)));
+        Assert.Equal("b", Names(deck));
+    }
 }

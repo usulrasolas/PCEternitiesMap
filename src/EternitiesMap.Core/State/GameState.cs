@@ -16,16 +16,19 @@ public sealed class GameState
 
     public PlanarDeck Deck { get; private set; }
 
-    /// <summary>Snapshot view; usually one card per cell. Mutating it is impossible.</summary>
+    /// <summary>Snapshot view; usually one card per cell. Later state changes do not affect it and mutating it is impossible.</summary>
     public IReadOnlyDictionary<Coord, IReadOnlyList<CardDef>> Map =>
-        _map.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<CardDef>)kv.Value.AsReadOnly()).AsReadOnly();
+        _map.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<CardDef>)Array.AsReadOnly(kv.Value.ToArray())).AsReadOnly();
 
-    /// <summary>Cards at the origin.</summary>
+    /// <summary>Snapshot of the cards at the origin.</summary>
     public IReadOnlyList<CardDef> Active =>
-        _map.TryGetValue(Coord.Origin, out var l) ? l.AsReadOnly() : [];
+        _map.TryGetValue(Coord.Origin, out var l) ? Array.AsReadOnly(l.ToArray()) : Array.AsReadOnly(Array.Empty<CardDef>());
 
-    public IReadOnlyList<CardDef> PhenomenonPool => _pool.AsReadOnly();
-    public IReadOnlyList<CardDef> PersistentPhenomena => _persistent.AsReadOnly();
+    /// <summary>Snapshot of the phenomenon pool.</summary>
+    public IReadOnlyList<CardDef> PhenomenonPool => Array.AsReadOnly(_pool.ToArray());
+
+    /// <summary>Snapshot of the persistent phenomena.</summary>
+    public IReadOnlyList<CardDef> PersistentPhenomena => Array.AsReadOnly(_persistent.ToArray());
 
     public int GetCounters(CardDef card) => _counters.TryGetValue(card.Id, out var n) ? n : 0;
 

@@ -289,6 +289,22 @@ public class PhenomenonOnMapTests
     }
 
     [Fact]
+    public void OnMap_MapSnapshot_HeldAcrossPhenomenonRemoval()
+    {
+        var ph = Phenomenon("ph");
+        var game = Started([Plane("p1"), ph, .. Planes(2, 5)]);
+        var before = game.State.Map;
+        var northCell = before[North];
+        Assert.Equal([ph], northCell);
+
+        WalkTo(game, North);
+
+        Assert.False(game.State.Map.ContainsKey(North));
+        Assert.Equal([ph], before[North]);
+        Assert.Equal([ph], northCell);
+    }
+
+    [Fact]
     public void OnMap_UndoAcrossEncounter_RestoresExactState()
     {
         var ph = Phenomenon("ph", B("persistUntilPlaneswalk"));

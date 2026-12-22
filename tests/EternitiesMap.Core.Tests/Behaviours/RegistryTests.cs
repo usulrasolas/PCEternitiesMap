@@ -81,6 +81,43 @@ public class RegistryTests
         Assert.Equal("Behaviour \"amount\" needs parameter \"amount\"", error);
     }
 
+    [Theory]
+    [InlineData("chaosReminder")]
+    [InlineData("chaosPlaneswalkThenChaos")]
+    [InlineData("onLeaveReminder")]
+    public void TryCreate_RequiredMessage_Missing_ReturnsError(string type)
+    {
+        var ok = BehaviourRegistry.CreateDefault().TryCreate(B(type), out var b, out var error);
+        Assert.False(ok);
+        Assert.Null(b);
+        Assert.Equal($"Behaviour \"{type}\" needs parameter \"message\"", error);
+    }
+
+    [Theory]
+    [InlineData("chaosReminder", "")]
+    [InlineData("chaosReminder", "   ")]
+    [InlineData("chaosPlaneswalkThenChaos", "")]
+    [InlineData("chaosPlaneswalkThenChaos", " \t ")]
+    [InlineData("onLeaveReminder", "")]
+    [InlineData("onLeaveReminder", "  ")]
+    public void TryCreate_RequiredMessage_Blank_ReturnsError(string type, string message)
+    {
+        var ok = BehaviourRegistry.CreateDefault().TryCreate(B(type, ("message", message)), out var b, out var error);
+        Assert.False(ok);
+        Assert.Null(b);
+        Assert.Equal($"Behaviour \"{type}\": \"message\" must not be blank", error);
+    }
+
+    [Fact]
+    public void Game_BlankRequiredMessage_ThrowsNamingCard()
+    {
+        var card = Plane("bad", null, B("chaosReminder", ("message", "  ")));
+        var ex = Assert.Throws<ArgumentException>(() =>
+            new Game([card], new GameSettings(), new SystemRandom(1), BehaviourRegistry.CreateDefault(), new FakeSettings()));
+        Assert.Contains("test:bad", ex.Message);
+        Assert.Contains("must not be blank", ex.Message);
+    }
+
     [Fact]
     public void TryCreate_BadInt_ReturnsError()
     {
@@ -138,6 +175,8 @@ public class RegistryTests
         var registry = BehaviourRegistry.CreateDefault();
         Assert.True(registry.TryCreate(B("onLeaveReset", ("enabled", "false")), out _, out var error), error);
         Assert.True(registry.TryCreate(B("onLeaveReminder", ("message", "m"), ("onlyIfCounters", "false"), ("resetAfter", "false")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("chaosReminder", ("message", "m")), out _, out error), error);
+        Assert.True(registry.TryCreate(B("chaosPlaneswalkThenChaos", ("message", "m")), out _, out error), error);
         Assert.True(registry.TryCreate(B("thresholdPlaneswalk", ("count", "3"), ("resetAfter", "false")), out _, out error), error);
         Assert.True(registry.TryCreate(B("counterOnEnter", ("amount", "1"), ("message", "m")), out _, out error), error);
         Assert.True(registry.TryCreate(B("phenomenonPickToTop", ("reveal", "3")), out _, out error), error);
@@ -191,6 +230,16 @@ public class RegistryTests
         Assert.Equal(0, ctx.SettingInt(card, "setting:missing"));
         Assert.Equal(0, ctx.SettingInt(card, "setting:word"));
         Assert.Equal(0, ctx.SettingInt(card, "abc"));
+    }
+
+    [Fact]
+    public void Context_Format_BlankCounterName_UsesCounters()
+    {
+        var ctx = Ctx();
+        Assert.Equal("counters", ctx.Format("{counterName}", Plane("x")));
+        Assert.Equal("counters", ctx.Format("{counterName}", Plane("x", "")));
+        Assert.Equal("counters", ctx.Format("{counterName}", Plane("x", "   ")));
+        Assert.Equal("charge", ctx.Format("{counterName}", Plane("x", "charge")));
     }
 
     [Fact]

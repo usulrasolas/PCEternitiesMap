@@ -1,3 +1,4 @@
+using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Geometry;
 using EternitiesMap.Core.State;
 using EternitiesMap.Core.Tests.TestSupport;
@@ -109,14 +110,77 @@ public class GameStartTests
         GameFactory.Create(SixPlanes(), new GameSettings { PhenomenonWalkChance = 100, PhenomenonHellrideChance = 0 });
     }
 
+    private static void AssertReadOnlyList<T>(IReadOnlyList<T> list, T sample)
+    {
+        var mutable = Assert.IsAssignableFrom<IList<T>>(list);
+        Assert.True(mutable.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => mutable.Add(sample));
+        Assert.Throws<NotSupportedException>(() => mutable.RemoveAt(0));
+        if (list.Count > 0) Assert.Throws<NotSupportedException>(() => mutable[0] = sample);
+    }
+
     [Fact]
     public void ExposedCollections_AreReadOnly()
     {
-        var game = GameFactory.Create(SixPlanes());
-        Assert.False(game.State.Deck.Cards is List<EternitiesMap.Core.Cards.CardDef>);
-        Assert.False(game.State.PhenomenonPool is List<EternitiesMap.Core.Cards.CardDef>);
-        Assert.False(game.State.PersistentPhenomena is List<EternitiesMap.Core.Cards.CardDef>);
-        Assert.False(game.State.Active is List<EternitiesMap.Core.Cards.CardDef>);
+        var ph = TestCards.Phenomenon("ph");
+        var game = GameFactory.Create([.. SixPlanes(), ph], players: ["Ann", "Bo"]);
+        Assert.True(game.Start().Ok);
+        game.State.AddPersistent(ph);
+        var state = game.State;
+
+        AssertReadOnlyList(state.Deck.Cards, TestCards.Plane("x"));
+        AssertReadOnlyList(state.PhenomenonPool, TestCards.Phenomenon("x"));
+        AssertReadOnlyList(state.PersistentPhenomena, TestCards.Phenomenon("x"));
+        AssertReadOnlyList(state.Active, TestCards.Plane("x"));
+        AssertReadOnlyList(state.Turns!.Players, "X");
+        foreach (var cell in state.Map.Values) AssertReadOnlyList(cell, TestCards.Plane("x"));
+
+        var map = Assert.IsAssignableFrom<IDictionary<Coord, IReadOnlyList<CardDef>>>(state.Map);
+        Assert.True(map.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => map[new Coord(9, 9)] = []);
+    }
+
+    [Fact]
+    public void Snapshots_AreDetachedFromLaterStateChanges()
+    {
+        var ph = TestCards.Phenomenon("ph");
+        var ph2 = TestCards.Phenomenon("ph2");
+        var game = GameFactory.Create([.. SixPlanes(), ph], players: ["Ann", "Bo"]);
+        Assert.True(game.Start().Ok);
+        var state = game.State;
+        state.AddPersistent(ph);
+
+        var map = state.Map;
+        var originCell = map[Coord.Origin];
+        var active = state.Active;
+        var originCard = active.Single();
+        var deck = state.Deck.Cards;
+        var deckCopy = deck.ToList();
+        var pool = state.PhenomenonPool;
+        var persistent = state.PersistentPhenomena;
+        var players = state.Turns!.Players;
+
+        Assert.True(state.RemoveFromCell(Coord.Origin, originCard));
+        state.AddToCell(Coord.Origin, ph2);
+        state.RemoveFromPool(ph);
+        state.AddToPool(ph2);
+        state.RemovePersistent(ph);
+        state.AddPersistent(ph2);
+        state.Deck.Draw();
+        Assert.True(game.NextTurn().Ok);
+        Assert.True(game.RemovePlayer("Bo").Ok);
+
+        Assert.Equal([originCard], originCell);
+        Assert.Equal([originCard], active);
+        Assert.Equal(deckCopy, deck);
+        Assert.Equal([ph], pool);
+        Assert.Equal([ph], persistent);
+        Assert.Equal(["Ann", "Bo"], players);
+        Assert.Equal([originCard], map[Coord.Origin]);
+        Assert.Equal([ph2], state.Map[Coord.Origin]);
+        Assert.Equal([ph2], state.PhenomenonPool);
+        Assert.Equal([ph2], state.PersistentPhenomena);
+        Assert.Equal(["Ann"], state.Turns.Players);
     }
 
     [Fact]

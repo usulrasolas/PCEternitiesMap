@@ -165,8 +165,9 @@ internal sealed class PhenomenonEngine(
         if (state.CellOrNull(walk.Target) is not null)
         {
             var returned = new List<CardDef>();
-            WalkEngine.ReturnCellToBottom(state, walk.Target, settings.ResetOnReturn, returned, events);
-            events.Add(new CardsReturned(returned));
+            var ctx = createContext(events);
+            WalkEngine.ReturnCellToBottom(state, ctx, walk.Target, settings.ResetOnReturn, returned);
+            events.Add(new CardsReturned(returned, Distant: false));
         }
         foreach (var plane in planes) state.AddToCell(walk.Target, plane);
         Finish(walk.Target, walk.Hellride, walk, events);

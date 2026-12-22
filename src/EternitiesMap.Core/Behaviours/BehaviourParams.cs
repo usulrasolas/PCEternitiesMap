@@ -19,6 +19,23 @@ public sealed class BehaviourParams(string type, IReadOnlyDictionary<string, str
         return "";
     }
 
+    /// <summary>Like <see cref="Required"/>, but also rejects a present value that is empty or whitespace.</summary>
+    public string RequiredNonBlank(string key)
+    {
+        _accessed.Add(key);
+        if (!values.TryGetValue(key, out var v))
+        {
+            _errors.Add($"Behaviour \"{type}\" needs parameter \"{key}\"");
+            return "";
+        }
+        if (string.IsNullOrWhiteSpace(v))
+        {
+            _errors.Add($"Behaviour \"{type}\": \"{key}\" must not be blank");
+            return "";
+        }
+        return v;
+    }
+
     public string Optional(string key, string fallback)
     {
         _accessed.Add(key);
