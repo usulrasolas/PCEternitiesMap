@@ -249,6 +249,29 @@ public sealed class UserSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Store_Oversized_DefaultsWithResetWarning_AndKeepsCopy()
+    {
+        var text = "{ \"useScryfallImages\": true }" + new string(' ', JsonUserSettingsStore.MaxSettingsBytes);
+        var path = Write(text);
+        var (s, warning) = new JsonUserSettingsStore(path).Load();
+        Assert.Equal(Reset + SavedAsBad, warning);
+        Assert.False(s.UseScryfallImages);
+        Assert.Equal(text, File.ReadAllText(path + ".bad"));
+    }
+
+    [Fact]
+    public void Store_ReadReturnsOversizedText_DefaultsWithoutParsing()
+    {
+        var path = Write("{ \"useScryfallImages\": true }");
+        var store = new JsonUserSettingsStore(path,
+            _ => "{ \"useScryfallImages\": true }" + new string(' ', JsonUserSettingsStore.MaxSettingsBytes),
+            File.Copy);
+        var (s, warning) = store.Load();
+        Assert.Equal(Reset + SavedAsBad, warning);
+        Assert.False(s.UseScryfallImages);
+    }
+
+    [Fact]
     public void Store_SaveIsAtomic()
     {
         var store = new JsonUserSettingsStore(FilePath);
@@ -330,6 +353,29 @@ public sealed class UserSettingsTests : IDisposable
         Assert.True(r2.IsPackEnabled("p2"));
         Assert.False(r2.IsOptionOn("p1", "o1"));
         Assert.Equal("false", r2.Get("p1", "b"));
+    }
+
+    [Fact]
+    public void Settings_NestedOptionsAndRepeatedCalls_AreConsistent()
+    {
+        var cat = Catalog("{ \"id\": \"n\", \"label\": \"N\", \"type\": \"int\", \"default\": 5, \"min\": 1, \"max\": 99 }",
+            "{ \"id\": \"parent\", \"label\": \"P\", \"default\": false }, "
+            + "{ \"id\": \"child\", \"label\": \"C\", \"default\": true, \"parent\": \"parent\" }");
+        var r = new ResolvedPackSettings(cat, new UserSettings { PackSettings = new Dictionary<string, string> { ["p1/n"] = "7" } });
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.False(r.IsOptionOn("p1", "child"));
+            Assert.False(r.IsOptionOn("p1", "parent"));
+            Assert.Equal("7", r.Get("p1", "n"));
+            Assert.Null(r.Get("p1", "undeclared"));
+        }
+        var enabled = new ResolvedPackSettings(cat, new UserSettings
+        {
+            Options = new Dictionary<string, bool> { ["p1/parent"] = true, ["p1/child"] = true },
+        });
+        Assert.True(enabled.IsOptionOn("p1", "child"));
+        Assert.True(enabled.IsOptionOn("p1", "parent"));
+        Assert.False(enabled.IsOptionOn("p1", "missing"));
     }
 
     [Fact]

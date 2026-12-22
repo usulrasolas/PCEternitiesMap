@@ -1,3 +1,4 @@
+using System.Text;
 using EternitiesMap.Packs.Manifest;
 
 namespace EternitiesMap.Packs.Tests;
@@ -352,5 +353,128 @@ public class ManifestReaderTests
         Assert.Null(r.Error);
         Assert.Null(r.Manifest!.Options[0].Parent);
         Assert.Contains("options[0].parent: expected text", r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("\"\"")]
+    [InlineData("\"   \"")]
+    [InlineData("\"\\t\\n\"")]
+    public void Read_EmptyOrWhitespaceName_Error(string nameJson)
+    {
+        var r = ManifestReader.Read("{ \"formatVersion\": 1, \"id\": \"x\", \"name\": " + nameJson + " }");
+        Assert.Null(r.Manifest);
+        Assert.Equal("pack.json \"name\" must not be empty", r.Error);
+    }
+
+    [Fact]
+    public void Read_MissingName_Error()
+    {
+        var r = ManifestReader.Read("{ \"formatVersion\": 1, \"id\": \"x\" }");
+        Assert.Null(r.Manifest);
+        Assert.Equal("pack.json is missing \"name\"", r.Error);
+    }
+
+    [Fact]
+    public void Read_IntegralNumbers_NormalizedToInvariantWholeNumbers()
+    {
+        var r = ManifestReader.Read("""
+            { "formatVersion": 1e0, "id": "a", "name": "A",
+              "settings": [ { "id": "n", "label": "N", "type": "int", "default": 10.0, "min": 1e0, "max": 99.0 } ],
+              "cards": [ { "id": "c", "name": "C", "kind": "plane", "image": "i.jpg",
+                "behaviours": [ { "type": "counterOnUpkeep", "amount": 1.0 },
+                                { "type": "counterOnChaos", "amount": 1.5 } ] } ] }
+            """);
+        Assert.Null(r.Error);
+        Assert.Equal(1, r.Manifest!.FormatVersion);
+        var setting = Assert.Single(r.Manifest.Settings);
+        Assert.Equal("10", setting.Default);
+        Assert.Equal(1, setting.Min);
+        Assert.Equal(99, setting.Max);
+        Assert.Equal("1", r.Manifest.Cards[0].Behaviours[0].Params["amount"]);
+        Assert.Equal("1.5", r.Manifest.Cards[0].Behaviours[1].Params["amount"]);
+    }
+
+    [Fact]
+    public void Read_OversizedManifest_Error()
+    {
+        var r = ManifestReader.Read(new string(' ', ManifestReader.MaxManifestBytes + 1));
+        Assert.Null(r.Manifest);
+        Assert.Equal("pack.json is too large (maximum 4 MB)", r.Error);
+    }
+
+    private static string OneArrayManifest(string name, int count, string item)
+    {
+        var sb = new StringBuilder();
+        sb.Append("{ \"formatVersion\": 1, \"id\": \"a\", \"name\": \"A\", \"").Append(name).Append("\": [");
+        for (var i = 0; i < count; i++)
+        {
+            if (i > 0) sb.Append(',');
+            sb.Append(item);
+        }
+        sb.Append("] }");
+        return sb.ToString();
+    }
+
+    [Fact]
+    public void Read_TooManyOptionsSettingsOrCards_IsError()
+    {
+        var cases = new (string Name, int Count, string Item)[]
+        {
+            ("options", ManifestReader.MaxOptions + 1, """{ "id": "o", "label": "O", "default": false }"""),
+            ("settings", ManifestReader.MaxSettings + 1, """{ "id": "s", "label": "S", "type": "bool", "default": true }"""),
+            ("cards", ManifestReader.MaxCards + 1, """{ "id": "c", "name": "C", "kind": "plane", "image": "i.jpg" }"""),
+        };
+        foreach (var (name, count, item) in cases)
+        {
+            var r = ManifestReader.Read(OneArrayManifest(name, count, item));
+            Assert.Null(r.Manifest);
+            Assert.Contains($"too many {name}", r.Error);
+            Assert.Contains((count - 1).ToString(), r.Error);
+        }
+    }
+
+    [Fact]
+    public void Read_BehavioursOverLimit_MarkedAndWarned()
+    {
+        static string CardWith(int count)
+        {
+            var sb = new StringBuilder();
+            sb.Append("{ \"formatVersion\": 1, \"id\": \"a\", \"name\": \"A\", \"cards\": [ { \"id\": \"c\", \"name\": \"C\", \"kind\": \"plane\", \"image\": \"i.jpg\", \"behaviours\": [");
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append("""{ "type": "persistUntilPlaneswalk" }""");
+            }
+            sb.Append("] } ] }");
+            return sb.ToString();
+        }
+
+        var atLimit = ManifestReader.Read(CardWith(ManifestReader.MaxBehavioursPerCard));
+        Assert.Null(atLimit.Error);
+        Assert.False(atLimit.Manifest!.Cards[0].BehavioursTooMany);
+        Assert.Equal(ManifestReader.MaxBehavioursPerCard, atLimit.Manifest.Cards[0].Behaviours.Count);
+
+        var over = ManifestReader.Read(CardWith(ManifestReader.MaxBehavioursPerCard + 1));
+        Assert.Null(over.Error);
+        Assert.True(over.Manifest!.Cards[0].BehavioursTooMany);
+        Assert.Empty(over.Manifest.Cards[0].Behaviours);
+        Assert.Contains(over.Warnings, w => w.Contains("too many behaviours", StringComparison.Ordinal));
+        Assert.Contains(ManifestReader.MaxBehavioursPerCard.ToString(), over.Warnings[0]);
+    }
+
+    [Fact]
+    public void Read_Warnings_AreCapped()
+    {
+        var sb = new StringBuilder("{ \"formatVersion\": 1, \"id\": \"a\", \"name\": \"A\", \"cards\": [");
+        for (var i = 0; i < ManifestReader.MaxWarnings + 25; i++)
+        {
+            if (i > 0) sb.Append(',');
+            sb.Append("\"oops\"");
+        }
+        sb.Append("] }");
+        var r = ManifestReader.Read(sb.ToString());
+        Assert.Null(r.Error);
+        Assert.Equal(ManifestReader.MaxWarnings, r.Warnings.Count);
+        Assert.Empty(r.Manifest!.Cards);
     }
 }

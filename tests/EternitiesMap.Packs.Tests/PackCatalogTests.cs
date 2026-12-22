@@ -64,13 +64,61 @@ public class PackCatalogTests
     }
 
     [Fact]
-    public void AppPaths_Linux_UsesLocalShare()
+    public void AppPaths_AllDerivedPaths_AreRooted()
     {
-        if (!OperatingSystem.IsLinux()) return;
-        Assert.EndsWith(".local/share/EternitiesMap", AppPaths.UserData().Replace('\\', '/'));
-        Assert.EndsWith("EternitiesMap/packs", AppPaths.UserPacks().Replace('\\', '/'));
-        Assert.EndsWith("EternitiesMap/settings.json", AppPaths.SettingsFile().Replace('\\', '/'));
-        Assert.EndsWith("EternitiesMap/cache/scryfall", AppPaths.ScryfallCache().Replace('\\', '/'));
-        Assert.EndsWith("/app/packs", AppPaths.BuiltInPacks("/app").Replace('\\', '/'));
+        var userData = AppPaths.UserData();
+        Assert.True(Path.IsPathFullyQualified(userData), $"UserData must be fully qualified: {userData}");
+        Assert.Equal("EternitiesMap", Path.GetFileName(userData));
+        Assert.True(Path.IsPathFullyQualified(AppPaths.UserPacks()));
+        Assert.True(Path.IsPathFullyQualified(AppPaths.SettingsFile()));
+        Assert.True(Path.IsPathFullyQualified(AppPaths.ScryfallCache()));
+        Assert.True(Path.IsPathFullyQualified(AppPaths.Logs()));
+        Assert.True(Path.IsPathRooted(AppPaths.UserPacks()));
+        Assert.True(Path.IsPathRooted(AppPaths.SettingsFile()));
+        Assert.True(Path.IsPathRooted(AppPaths.ScryfallCache()));
+        Assert.True(Path.IsPathRooted(AppPaths.Logs()));
+        Assert.Equal(Path.Combine(userData, "packs"), AppPaths.UserPacks());
+        Assert.Equal(Path.Combine(userData, "settings.json"), AppPaths.SettingsFile());
+        Assert.Equal(Path.Combine(userData, "cache", "scryfall"), AppPaths.ScryfallCache());
+        Assert.Equal(Path.Combine(userData, "logs"), AppPaths.Logs());
+        var appBase = Path.Combine(Path.GetTempPath(), "app");
+        Assert.Equal(Path.Combine(appBase, "packs"), AppPaths.BuiltInPacks(appBase));
+    }
+
+    [Fact]
+    public void AppPaths_ResolveUserData_UsesProvidedPlatformFolder()
+    {
+        var baseDir = Path.Combine(Path.GetTempPath(), "app-paths-base");
+        Assert.Equal(Path.Combine(baseDir, "EternitiesMap"),
+            AppPaths.ResolveUserData(isLinux: true, specialFolder: baseDir, xdgDataHome: null, userHome: null, tempPath: null));
+        Assert.Equal(Path.Combine(baseDir, "EternitiesMap"),
+            AppPaths.ResolveUserData(isLinux: false, specialFolder: baseDir, xdgDataHome: null, userHome: null, tempPath: null));
+    }
+
+    [Fact]
+    public void AppPaths_ResolveUserData_EmptySpecialFolder_LinuxFallsBackToXdgThenHomeThenTemp()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "app-paths-temp");
+        var xdg = Path.Combine(Path.GetTempPath(), "app-paths-xdg");
+        var home = Path.Combine(Path.GetTempPath(), "app-paths-home");
+        Assert.Equal(Path.Combine(xdg, "EternitiesMap"),
+            AppPaths.ResolveUserData(isLinux: true, specialFolder: "", xdgDataHome: xdg, userHome: home, tempPath: temp));
+        Assert.Equal(Path.Combine(home, ".local", "share", "EternitiesMap"),
+            AppPaths.ResolveUserData(isLinux: true, specialFolder: "", xdgDataHome: "", userHome: home, tempPath: temp));
+        var result = AppPaths.ResolveUserData(isLinux: true, specialFolder: null, xdgDataHome: null, userHome: null, tempPath: temp);
+        Assert.True(Path.IsPathFullyQualified(result));
+        Assert.Equal(Path.Combine(temp, "EternitiesMap"), result);
+    }
+
+    [Fact]
+    public void AppPaths_ResolveUserData_EmptyOrRelativeBase_IsNeverRelative()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "app-paths-fallback");
+        var result = AppPaths.ResolveUserData(isLinux: false, specialFolder: "", xdgDataHome: "relative-xdg", userHome: "relative-home", tempPath: temp);
+        Assert.True(Path.IsPathFullyQualified(result));
+        Assert.Equal(Path.Combine(temp, "EternitiesMap"), result);
+        var noTemp = AppPaths.ResolveUserData(isLinux: true, specialFolder: "", xdgDataHome: "", userHome: "", tempPath: "");
+        Assert.True(Path.IsPathFullyQualified(noTemp));
+        Assert.NotEqual("EternitiesMap", noTemp);
     }
 }
