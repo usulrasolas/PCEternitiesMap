@@ -419,7 +419,13 @@ public class ScryfallClientTests
         var time = new FakeTimeProvider();
         var gate = new RequestGate(TimeSpan.FromMilliseconds(100), time);
         var starts = new List<DateTimeOffset>();
-        async Task<int> Call() { await gate.WaitAsync(CancellationToken.None); lock (starts) starts.Add(time.GetUtcNow()); return 0; }
+        Task<int> Call() => gate.RunAsync(_ =>
+        {
+            // Record while holding the gate: recording after WaitAsync returns let the pump advance the fake
+            // clock before the continuation ran, making two callers observe the same timestamp.
+            lock (starts) starts.Add(time.GetUtcNow());
+            return Task.FromResult(0);
+        }, CancellationToken.None);
         var all = Task.WhenAll(Call(), Call(), Call());
         await Pump(all.ContinueWith(_ => 0), time);
         Assert.Equal(3, starts.Count);

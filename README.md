@@ -2,7 +2,22 @@
 
 A free, open-source companion app for the **Blind Eternities Map** variant of Magic: The Gathering Planechase. It runs the map on a TV or monitor so the table does not need a second table of cards.
 
-The current **2.0 rework** is a cross-platform .NET 10 / C# / Avalonia desktop app. The original 1.x VB.NET WinForms app is still kept under `EternitiesMap/` while the 2.0 parity checklist and release packaging are finished; it is not part of `EternitiesMap2.sln`.
+The current release is **Eternities Map 2.0**, a cross-platform .NET 10 / C# / Avalonia desktop app. The original 1.x VB.NET WinForms app is still kept under `EternitiesMap/` until 2.0 real-machine verification is complete; it is not part of `EternitiesMap2.sln` and will be removed in Plan 5.
+
+## Download
+
+Download **Eternities Map 2.0.0** from [GitHub Releases](https://github.com/usulrasolas/PCEternitiesMap/releases/latest):
+
+| Platform | Architecture | Archive |
+|---|---|---|
+| Windows | x64 | `EternitiesMap-win-x64.zip` |
+| macOS | Apple silicon | `EternitiesMap-osx-arm64.zip` |
+| macOS | Intel | `EternitiesMap-osx-x64.zip` |
+| Linux | x64 | `EternitiesMap-linux-x64.zip` |
+
+Each archive is self-contained (no .NET install required), works offline with the bundled packs and images, and contains `packs/` plus the licence and notice files. Verify your download against `SHA256SUMS.txt` on the release page.
+
+**Verification and signing status:** 2.0.0 has been smoke-tested on real Windows and Linux machines; real-machine macOS verification is still in progress (CI tests and publishes both macOS architectures). Release binaries are not code-signed or notarized: Windows may show a SmartScreen prompt, and macOS Gatekeeper may warn on launch (macOS binaries are ad-hoc signed only).
 
 ## Features
 
@@ -16,9 +31,9 @@ The current **2.0 rework** is a cross-platform .NET 10 / C# / Avalonia desktop a
 - Bundled card images, plus an opt-in Scryfall high-resolution image downloader/cache (the game never waits for the network).
 - 12 themed error cards bundled with the app: 3 are wired into the UI (`NoPlanes` — An Empty World, `Unhandled` — Something Has Gone Wrong, `CriticalLogic` — The End of Everything); the other 9 are data/gallery-only for now. Local crash reports are written under the user data folder.
 
-## Build, run and test
+## Run from source, build and test
 
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Python 3 (standard library only) for the contrast check. Regenerating the starfield asset with `tools/gen-starfield.py` additionally requires [Pillow](https://python-pillow.org/) (`pip install pillow`).
+Source builds require the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Python 3 (standard library only) for the contrast check. Regenerating the starfield asset with `tools/gen-starfield.py` additionally requires [Pillow](https://python-pillow.org/) (`pip install pillow`).
 
 ```bash
 dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Network"
