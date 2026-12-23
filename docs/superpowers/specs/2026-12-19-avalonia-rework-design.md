@@ -88,7 +88,7 @@ The current plane is always at the origin; walking translates the whole map (sam
 - **Visible cells**: all cells with `d ≤ 3`. Count: for `y = 3..−3` the row has `2(3−|y|)+1` cells → 1+3+5+7+5+3+1 = **25**, matching 1.x's 25 slots.
 - **Orthogonal neighbours** (`d = 1`): the four walk targets. After every move, any empty orthogonal neighbour is filled from the planar deck (1.x `PopulateBoard`).
 - **Hellride targets**: the four diagonals `(±1, ±1)` (`d = 2`), legal only if that cell is empty and the deck is non-empty. Walking there draws a card into it first.
-- **Finite mode** (1.x "Finite Mode", setting `Infiniteplane = false`): after every move, cards with `d > 3` return to the bottom of the deck and the deck is shuffled.
+- **Finite mode** (1.x "Finite Mode", setting `Infiniteplane = false`): after every move, cards with `d > 3` return to the bottom of the deck and the deck is shuffled. If that returned any cards, empty orthogonal neighbours are filled again, so a small deck never leaves a neighbour empty while it holds cards (1.x filled only before the cull).
 - **Distance reset** setting: cards with `d > 3` have counters reset.
 
 Proof that translation keeps the walked-to card at the origin: walking to target `t = (tx, ty)` applies `(x, y) → (x − tx, y − ty)` to every card; the target maps to `(0, 0)`. Every pairwise offset is unchanged (both points shift by the same vector), so the map's shape is preserved.
@@ -235,7 +235,7 @@ Each behaviour is a C# class in Core implementing a small interface (`OnChaos`, 
 | `chaosRevealResolve` | count | flag 9 Pools of Becoming (3), flag 257 Fertile Lands of Saulvinia (1) |
 | `chaosScryTop` | count (1) | flag 11 Stairs to Infinity |
 | `chaosPlaneswalkThenChaos` | message | Holodeck (flag 101/event 118) |
-| `phenomenonPickToTop` | reveal (5) | Interplanar Tunnel (26) |
+| `phenomenonPickToTop` | reveal (5): reveals until that many **planes** are found; phenomena met on the way go to the bottom, and only planes are offered | Interplanar Tunnel (26) |
 | `phenomenonMergePlanes` | — | Spatial Merging (64) |
 | `persistUntilPlaneswalk` | — | `PersistPhenomDisplay` list (9, 97, 98, 108, 172, 208, 220) |
 | *(none, kind = phenomenon)* | — | standard phenomenon: show, acknowledge, planeswalk |
@@ -310,6 +310,7 @@ Found while reading the code; the new engine's tests cover each.
 ## 13. Player tracker
 
 - Start menu **Players** tab (not a separate New Game dialog): optional list of player names (2–12), reorderable with Up/Down buttons, "Random first player". Leaving the list empty disables tracker features and the board works like 1.x (manual counters).
+- **Game start**: the starting plane is face up before turn 1, so the first player's turn starts at once: `TurnAdvanced` for them, then `OnUpkeep` of the starting plane. Without a tracker no upkeep runs.
 - **Next turn**: advances to the next player, then fires `OnUpkeep` behaviours of the active plane(s) (merged planes: both), producing toasts.
 - **Extra turn**: the chosen player (default current) takes the next turn; then order resumes from them.
 - **Set active player**: tap a name → becomes active (no upkeep fired; it's a correction).

@@ -138,7 +138,17 @@ public sealed class Game
         var cardsBefore = EffectiveDeckCount(State);
         var before = State.Clone();
         ActionResult result;
-        try { result = _walk.Start(); }
+        try
+        {
+            result = _walk.Start();
+            // The starting plane is face up before the first turn, so the first player's upkeep applies to it.
+            if (result.Ok && State.Turns is not null && State.Active.Count > 0)
+            {
+                var events = result.Events.ToList();
+                StartTurn(extra: false, events);
+                result = result with { Events = events };
+            }
+        }
         catch
         {
             State.RestoreFrom(before);

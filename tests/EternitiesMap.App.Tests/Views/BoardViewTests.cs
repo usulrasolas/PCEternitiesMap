@@ -402,16 +402,17 @@ public class BoardViewTests
         var game = Started(Plane("Clock Tower", "time", B("counterOnUpkeep", ("amount", "1"))), players: ["Ann", "Bob"]);
         var vm = Board(game);
         var (window, view) = Show(vm);
-        Assert.Null(((CellViewModel)CardAt(view, Coord.Origin).DataContext!).Badge);
+        // Ann's upkeep ran when the game started.
+        Assert.Equal("1 time", ((CellViewModel)CardAt(view, Coord.Origin).DataContext!).Badge);
 
         Click(window, Centre(Named<Button>(view, "NextTurnButton"), window));
 
         Assert.Equal("Bob", game.State.Turns!.Active);
-        Assert.Contains("Clock Tower: 1 time", vm.Toasts.Visible.Select(m => m.Text));
-        Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Clock Tower: 1 time" && t.FindAncestorOfType<ToastHost>() is not null);
+        Assert.Contains("Clock Tower: 2 time", vm.Toasts.Visible.Select(m => m.Text));
+        Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Clock Tower: 2 time" && t.FindAncestorOfType<ToastHost>() is not null);
         var cell = CardAt(view, Coord.Origin);
-        Assert.Equal("1 time", ((CellViewModel)cell.DataContext!).Badge);
-        Assert.Contains(cell.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "1 time" && t.IsEffectivelyVisible);
+        Assert.Equal("2 time", ((CellViewModel)cell.DataContext!).Badge);
+        Assert.Contains(cell.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "2 time" && t.IsEffectivelyVisible);
     }
 
     [AvaloniaFact]

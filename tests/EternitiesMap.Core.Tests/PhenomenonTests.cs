@@ -248,7 +248,7 @@ public class PhenomenonTests
     }
 
     [Fact]
-    public void Official_PickToTop_RevealsExactTopCardsIncludingPhenomena()
+    public void Official_PickToTop_RevealsUntilEnoughPlanes_PhenomenaGoToTheBottom()
     {
         var pick = Phenomenon("pick", B("phenomenonPickToTop", ("reveal", "3")));
         var ph = Phenomenon("ph");
@@ -257,15 +257,15 @@ public class PhenomenonTests
 
         WalkTo(game, NorthEast);
         var pending = Assert.IsType<PickOne>(game.State.Pending);
-        Assert.Equal(["p6", "ph", "p7"], pending.Options.Select(c => c.Name));
-        Assert.Equal(["p8", "p9", "p10"], game.State.Deck.Cards.Select(c => c.Name));
+        Assert.Equal(["p6", "p7", "p8"], pending.Options.Select(c => c.Name)); // planes only, as the card says
+        Assert.Equal(["p9", "p10", "ph"], game.State.Deck.Cards.Select(c => c.Name));
         CardCount.AssertConserved(game, total);
 
         var done = Choose(game, "test:p6");
         Assert.Single(done.Events.OfType<Planeswalked>());
         Assert.Equal("p6", game.State.Active.Single().Name);
-        // Filling the new neighbours drew p8 and p9; the rest stay in the deck with the bottomed cards.
-        Assert.Equal(["p10", "ph", "p7", "pick"], game.State.Deck.Cards.Select(c => c.Name));
+        // Filling the new neighbours drew p9 and p10; the rest stay in the deck with the bottomed cards.
+        Assert.Equal(["ph", "p7", "p8", "pick"], game.State.Deck.Cards.Select(c => c.Name));
         CardCount.AssertConserved(game, total);
     }
 
@@ -290,8 +290,9 @@ public class PhenomenonTests
         Assert.Empty(game.State.PersistentPhenomena);
     }
 
+    // Pick-to-top offers planes only, so a phenomenon already met on this walk cannot be chosen and met again.
     [Fact]
-    public void Official_PickToTopReencountersPersistentPhenomenon_ListedOnce_ConservesCards()
+    public void Official_PickToTopAfterAPersistentPhenomenon_OffersOnlyPlanes_AndCompletesTheWalk()
     {
         var ph = Phenomenon("ph1", B("persistUntilPlaneswalk"));
         var pick = Phenomenon("pick", B("phenomenonPickToTop", ("reveal", "3")));
@@ -301,23 +302,18 @@ public class PhenomenonTests
 
         var r = WalkTo(game, NorthEast);
         Assert.Equal(ph, Assert.Single(r.Events.OfType<PhenomenonEncountered>()).Card);
-        Assert.IsType<AcknowledgePhenomenon>(game.State.Pending);
         CardCount.AssertConserved(game, total);
 
         var pickResult = Choose(game, "continue");
         Assert.Equal(pick, Assert.Single(pickResult.Events.OfType<PhenomenonEncountered>()).Card);
         var pending = Assert.IsType<PickOne>(game.State.Pending);
-        Assert.Contains(ph, pending.Options);
+        Assert.Equal(["p6", "p7"], pending.Options.Select(c => c.Name)); // only two planes were left to find
         CardCount.AssertConserved(game, total);
 
-        var chosen = Choose(game, "test:ph1");
-        Assert.Equal(ph, Assert.Single(chosen.Events.OfType<PhenomenonEncountered>()).Card);
-        Assert.IsType<AcknowledgePhenomenon>(game.State.Pending);
-        CardCount.AssertConserved(game, total);
-
-        var done = Choose(game, "continue");
-        Assert.Single(done.Events.OfType<Planeswalked>());
-        Assert.Null(game.State.Pending);
+        var chosen = Choose(game, "test:p7");
+        Assert.Empty(chosen.Events.OfType<PhenomenonEncountered>());
+        Assert.Single(chosen.Events.OfType<Planeswalked>());
+        Assert.Equal("p7", game.State.Active.Single().Name);
         Assert.Null(game.State.Walk);
         Assert.Equal(ph, Assert.Single(game.State.PersistentPhenomena));
         CardCount.AssertConserved(game, total);

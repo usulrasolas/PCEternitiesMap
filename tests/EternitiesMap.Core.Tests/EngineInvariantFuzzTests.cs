@@ -95,8 +95,7 @@ public class EngineInvariantFuzzTests
             Assert.True(game.Start().Ok, Where());
             var total = CardCount.All(game.State).Count;
             var undoStack = new List<GameState>();
-            // A pick-to-top choice may legitimately put a phenomenon back on top (see PhenomenonPickToTop), so the
-            // "each phenomenon at most once per walk" guarantee is only asserted for walks without such a pick.
+            // After an undo the history may resume mid-walk, so the per-walk check waits for the next walk.
             var pickedThisWalk = false;
             var metThisWalk = new List<CardDef>();
 
@@ -119,7 +118,7 @@ public class EngineInvariantFuzzTests
                     }
                     else Assert.True(undoStack.Count == 0, "undo refused with history available: " + Where());
                     metThisWalk.Clear();
-                    pickedThisWalk = true; // history may resume mid-walk; skip the per-walk check until the next walk
+                    pickedThisWalk = true;
                     AssertInvariants(game, settings, total, Where);
                     continue;
                 }
@@ -177,7 +176,8 @@ public class EngineInvariantFuzzTests
                         case PickOne pick:
                             name = "Pick"; result = game.Choose(pick.Options[r.Next(pick.Options.Count)].Id);
                             Assert.True(result.Ok, "offered option refused: " + Where());
-                            pickedThisWalk = true;
+                            if (mode != PhenomenonMode.Classic)
+                                Assert.True(pick.Options.All(c => c.Kind == CardKind.Plane), "a phenomenon was offered as a plane: " + Where());
                             break;
                         case RevealResolve: name = "Done"; result = game.Choose("done"); break;
                         case ScryTop: name = "Scry"; result = game.Choose(r.Next(2) == 0 ? "top" : "bottom"); break;
@@ -242,5 +242,12 @@ public class EngineInvariantFuzzTests
             if (turns.NextOverride is { } next) Assert.True(turns.Players.Contains(next), "next-turn override not in the order: " + where());
         }
         Assert.True(s.PersistentPhenomena.All(c => c.Kind == CardKind.Phenomenon), "non-phenomenon shown as persistent: " + where());
+        // Idle: no orthogonal neighbour stays empty while the deck holds a card that could fill it. (Not OnMap:
+        // a walk into a phenomenon that finds no plane is cancelled and leaves that cell empty by design.)
+        if (s.Pending is null && s.Walk is null && mode != PhenomenonMode.OnMap)
+        {
+            var placeable = mode == PhenomenonMode.Official ? s.Deck.Cards.Any(c => c.Kind == CardKind.Plane) : s.Deck.Count > 0;
+            if (placeable) Assert.True(Coord.Orthogonals.All(s.Map.ContainsKey), "empty neighbour while the deck could fill it: " + where());
+        }
     }
 }

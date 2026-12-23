@@ -28,6 +28,20 @@ public class WalkTests
         Assert.True(r.Ok, r.Reason);
     }
 
+    // 12 planes, culling on: after three walks north the first fill finds one card (north only), then the cull
+    // returns the three cards at distance 4. They must fill east and west instead of leaving them unwalkable.
+    [Fact]
+    public void Walk_SmallDeck_FillsAgainWithTheCardsTheCullReturned()
+    {
+        var game = Started(12, new GameSettings { CullDistantPlanes = true });
+        var north = new Coord(0, 1);
+        for (var i = 0; i < 3; i++) Walk(game, north);
+
+        Assert.All(Coord.Orthogonals, c => Assert.True(game.State.Map.ContainsKey(c), $"{c} is empty"));
+        Assert.All(game.State.Map.Keys, c => Assert.True(c.Distance <= 3));
+        Assert.Equal(12, Total(game));
+    }
+
     [Fact]
     public void Start_PlacesActiveAndFourNeighbours()
     {

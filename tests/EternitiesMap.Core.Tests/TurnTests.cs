@@ -39,17 +39,44 @@ public class TurnTests
         Assert.Equal(["Bo", "Cy", "Ann", "Bo"], seen);
     }
 
+    // The starting plane is face up before turn 1, so the first player's upkeep applies to it.
+    [Fact]
+    public void Start_FiresTheFirstPlayersUpkeep()
+    {
+        var up = B("counterOnUpkeep", ("amount", "1"), ("message", "{player}: {card} now {counters}"));
+        var game = GameFactory.Create(Enumerable.Range(1, 12).Select(i => Plane($"p{i}", "c", up)), null,
+            new Randomness.SystemRandom(1), Names);
+        var start = game.Start();
+        Assert.True(start.Ok);
+        Assert.Equal(new TurnAdvanced("Ann", false), start.Events.OfType<TurnAdvanced>().Single());
+        Assert.Equal(1, game.State.GetCounters(game.State.Active.Single()));
+        Assert.StartsWith("Ann:", start.Events.OfType<Reminder>().Single().Text);
+        Assert.False(game.Undo().Ok); // the start itself is not an undo step
+    }
+
+    [Fact]
+    public void Start_WithoutTracker_RunsNoUpkeep()
+    {
+        var up = B("counterOnUpkeep", ("amount", "1"));
+        var game = GameFactory.Create(Enumerable.Range(1, 12).Select(i => Plane($"p{i}", "c", up)), null,
+            new Randomness.SystemRandom(1), null);
+        var start = game.Start();
+        Assert.True(start.Ok);
+        Assert.Empty(start.Events.OfType<TurnAdvanced>());
+        Assert.Equal(0, game.State.GetCounters(game.State.Active.Single()));
+    }
+
     [Fact]
     public void NextTurn_FiresUpkeep_OnAllActiveCards()
     {
         var game = Started(Names, upkeep: true);
         var a = game.State.Active.Single();
         var r = game.NextTurn();
-        Assert.Equal(1, game.State.GetCounters(a));
+        Assert.Equal(2, game.State.GetCounters(a)); // Ann's upkeep at the start, then Bo's
         var rem = r.Events.OfType<Reminder>().Single();
         Assert.Contains("Bo", rem.Text);
         game.NextTurn();
-        Assert.Equal(2, game.State.GetCounters(a));
+        Assert.Equal(3, game.State.GetCounters(a));
     }
 
     [Fact]
@@ -65,7 +92,7 @@ public class TurnTests
         game.State.AddToCell(Core.Geometry.Coord.Origin, second);
         Assert.Equal(2, game.State.Active.Count);
         game.NextTurn();
-        Assert.Equal(1, game.State.GetCounters(first));
+        Assert.Equal(2, game.State.GetCounters(first)); // the start's upkeep and this one
         Assert.Equal(1, game.State.GetCounters(second));
     }
 
@@ -121,7 +148,7 @@ public class TurnTests
         var r = game.SetActivePlayer("Cy");
         Assert.True(r.Ok);
         Assert.Equal("Cy", Active(game));
-        Assert.Equal(0, game.State.GetCounters(a));
+        Assert.Equal(1, game.State.GetCounters(a)); // only Ann's upkeep at the start
         Assert.Empty(r.Events.OfType<CountersChanged>());
         Assert.False(game.SetActivePlayer("Zed").Ok);
     }
@@ -140,7 +167,7 @@ public class TurnTests
         // Ruling 10: Cy's turn starts properly — TurnAdvanced after PlayerRemoved, then upkeep.
         Assert.Equal(new TurnAdvanced("Cy", false), r.Events.OfType<TurnAdvanced>().Single());
         Assert.True(r.Events.ToList().FindIndex(e => e is PlayerRemoved) < r.Events.ToList().FindIndex(e => e is TurnAdvanced));
-        Assert.Equal(2, game.State.GetCounters(a)); // one from the NextTurn, one from Cy's upkeep
+        Assert.Equal(3, game.State.GetCounters(a)); // Ann's at the start, one from the NextTurn, one from Cy's upkeep
         Assert.Contains(r.Events, e => e is Reminder rem && rem.Text.StartsWith("Cy:"));
     }
 
@@ -153,7 +180,7 @@ public class TurnTests
         Assert.True(r.Ok);
         Assert.Equal("Ann", Active(game));
         Assert.DoesNotContain(r.Events, e => e is TurnAdvanced);
-        Assert.Equal(0, game.State.GetCounters(a));
+        Assert.Equal(1, game.State.GetCounters(a)); // only Ann's upkeep at the start
     }
 
     [Fact]
@@ -245,7 +272,10 @@ public class TurnTests
         registry.Register("testUpkeepWalk", _ => new UpkeepWalk());
         var cards = Enumerable.Range(1, 12).Select(i => Plane($"p{i}", null, B("testUpkeepWalk"))).ToList();
         var game = new Game(cards, new GameSettings(), new Randomness.SystemRandom(1), registry, new NoPackSettings(), Names);
+        // The first player's upkeep runs at the start, so the forced planeswalk is already pending.
         Assert.True(game.Start().Ok);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        Assert.True(game.CancelWalk().Ok);
 
         var r = game.NextTurn();
         Assert.True(r.Ok);

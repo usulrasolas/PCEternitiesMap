@@ -65,12 +65,12 @@ public class UndoTests
 
         Assert.True(game.NextTurn().Ok);
         Assert.Equal("Cy", game.State.Turns!.Active);
-        Assert.Equal(1, game.State.GetCounters(card));
+        Assert.Equal(2, game.State.GetCounters(card)); // the start's upkeep and Cy's
 
         Assert.True(game.Undo().Ok);
         Assert.Equal("Ann", game.State.Turns!.Active);
         Assert.Equal("Cy", game.State.Turns.NextOverride);
-        Assert.Equal(0, game.State.GetCounters(card));
+        Assert.Equal(1, game.State.GetCounters(card));
         GameStateAssert.Equal(before, game.State);
     }
 
@@ -219,13 +219,13 @@ public class UndoTests
 
         Assert.True(game.ExtraTurn("bo").Ok);
         Assert.Equal("Bo", game.State.Turns!.NextOverride);
-        Assert.Equal(0, game.State.GetCounters(card)); // granting an extra turn runs no upkeep
+        Assert.Equal(1, game.State.GetCounters(card)); // only the start's upkeep: granting an extra turn runs none
 
         Assert.True(game.Undo().Ok);
         GameStateAssert.Equal(before, game.State);
         Assert.Null(game.State.Turns!.NextOverride);
         Assert.Equal("Ann", game.State.Turns.Active);
-        Assert.Equal(0, game.State.GetCounters(card));
+        Assert.Equal(1, game.State.GetCounters(card));
     }
 
     [Fact]
@@ -239,12 +239,12 @@ public class UndoTests
 
         Assert.True(game.SetActivePlayer("cY").Ok);
         Assert.Equal("Cy", game.State.Turns!.Active);
-        Assert.Equal(1, game.State.GetCounters(card));
+        Assert.Equal(2, game.State.GetCounters(card));
 
         Assert.True(game.Undo().Ok);
         GameStateAssert.Equal(before, game.State);
         Assert.Equal("Bo", game.State.Turns!.Active);
-        Assert.Equal(1, game.State.GetCounters(card));
+        Assert.Equal(2, game.State.GetCounters(card));
     }
 
     [Fact]
@@ -262,14 +262,14 @@ public class UndoTests
         Assert.Equal(["Ann", "Cy"], game.State.Turns!.Players);
         Assert.Equal("Ann", game.State.Turns.Active);
         Assert.Equal("Cy", game.State.Turns.NextOverride);
-        Assert.Equal(0, game.State.GetCounters(card)); // Bo was not active: no turn started
+        Assert.Equal(1, game.State.GetCounters(card)); // only the start's upkeep: Bo was not active, no turn started
 
         Assert.True(game.Undo().Ok);
         GameStateAssert.Equal(before, game.State);
         Assert.Equal(Names, game.State.Turns!.Players);
         Assert.Equal("Ann", game.State.Turns.Active);
         Assert.Equal("Cy", game.State.Turns.NextOverride);
-        Assert.Equal(0, game.State.GetCounters(card));
+        Assert.Equal(1, game.State.GetCounters(card));
     }
 
     [Fact]
@@ -289,14 +289,14 @@ public class UndoTests
         Assert.Null(game.State.Turns.NextOverride);
         Assert.Equal(["Ann", "Cy"], game.State.Turns.Players);
         Assert.Equal(new TurnAdvanced("Cy", true), r.Events.OfType<TurnAdvanced>().Single());
-        Assert.Equal(2, game.State.GetCounters(card)); // Cy's upkeep ran
+        Assert.Equal(3, game.State.GetCounters(card)); // Cy's upkeep ran
 
         Assert.True(game.Undo().Ok);
         GameStateAssert.Equal(before, game.State);
         Assert.Equal("Bo", game.State.Turns!.Active);
         Assert.Equal("Cy", game.State.Turns.NextOverride);
         Assert.Equal(Names, game.State.Turns.Players);
-        Assert.Equal(1, game.State.GetCounters(card));
+        Assert.Equal(2, game.State.GetCounters(card));
     }
 
     [Fact]
