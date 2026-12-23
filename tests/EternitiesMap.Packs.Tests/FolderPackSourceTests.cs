@@ -108,7 +108,7 @@ public class FolderPackSourceTests
     }
 
     [Fact]
-    public void PackJson_UppercaseName_IsIgnoredOnEveryPlatform()
+    public void PackJson_UppercaseName_IsSkippedWithAReasonOnEveryPlatform()
     {
         var root = TempRoot();
         try
@@ -118,12 +118,14 @@ public class FolderPackSourceTests
             File.WriteAllText(Path.Combine(dir, "PACK.JSON"), "{}");
             var src = new FolderPackSource(root, "user");
             Assert.Empty(src.PackFolders());
-            Assert.Empty(src.TakeEnumerationFailures());
+            var skipped = Assert.Single(src.TakeEnumerationFailures());
+            Assert.Equal("upper", skipped.Folder);
+            Assert.Equal("\"PACK.JSON\" must be named pack.json (lower case)", skipped.Error);
             Assert.Null(src.ReadText("upper", "pack.json"));
             Assert.False(src.FileExists("upper", "pack.json"));
             var (packs, failures) = PackLoader.LoadAll(src, Core.Behaviours.BehaviourRegistry.CreateDefault());
             Assert.Empty(packs);
-            Assert.Empty(failures);
+            Assert.Single(failures);
         }
         finally { Directory.Delete(root, true); }
     }
@@ -390,5 +392,24 @@ public class FolderPackSourceTests
         public bool FileExists(string folder, string relativePath) => false;
         public IEnumerable<string> ListFiles(string folder) => [];
         public string? FullPath(string folder, string relativePath) => null;
+    }
+
+    [Fact]
+    public void PackFolders_PackOneLevelTooDeep_IsSkippedWithAReason()
+    {
+        var root = TempRoot();
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "wrapper", "inner"));
+            File.WriteAllText(Path.Combine(root, "wrapper", "inner", "pack.json"), "{}");
+            Directory.CreateDirectory(Path.Combine(root, "notes"));
+            File.WriteAllText(Path.Combine(root, "notes", "readme.txt"), "not a pack");
+            var src = new FolderPackSource(root, "user");
+            Assert.Empty(src.PackFolders());
+            var skipped = Assert.Single(src.TakeEnumerationFailures());
+            Assert.Equal("wrapper", skipped.Folder);
+            Assert.Equal("pack.json is inside \"inner\"; move that folder's contents up one level", skipped.Error);
+        }
+        finally { Directory.Delete(root, true); }
     }
 }

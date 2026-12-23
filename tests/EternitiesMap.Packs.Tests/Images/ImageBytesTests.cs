@@ -196,4 +196,31 @@ public sealed class ImageBytesTests : IDisposable
         Assert.False(ImageBytes.TryReadFileHeader(path, out _));
         Assert.False(ImageBytes.TryValidateFile(path, out _));
     }
+
+    // The cheap probe reads 256 KB and looks for EOI in the last 4 KB; files outside that shape must fall back to
+    // the full validator rather than be rejected (a mod's JPEG with a large ICC profile, or trailing camera data).
+    [Theory]
+    [InlineData("large-profile")]
+    [InlineData("trailing-data")]
+    public void FileHeaderHelper_AcceptsWhateverTheFullValidatorAccepts(string kind)
+    {
+        var jpeg = TestImages.Jpeg(320, 200);
+        byte[] bytes;
+        if (kind == "large-profile")
+        {
+            // Five maximum-size APP2 segments (FF E2, length FFFF) between SOI and the rest of the file.
+            var segment = new byte[2 + 0xFFFF];
+            segment[0] = 0xFF; segment[1] = 0xE2; segment[2] = 0xFF; segment[3] = 0xFF;
+            bytes = [.. jpeg.AsSpan(0, 2), .. Enumerable.Repeat(segment, 5).SelectMany(x => x), .. jpeg.AsSpan(2)];
+            Assert.True(bytes.Length > ImageBytes.HeaderProbeBytes);
+        }
+        else bytes = [.. jpeg, .. new byte[8000]];
+
+        var path = Path.Combine(_dir, kind + ".jpg");
+        File.WriteAllBytes(path, bytes);
+        Assert.True(ImageBytes.TryValidateFile(path, out var full));
+        Assert.True(ImageBytes.TryReadFileHeader(path, out var probed));
+        Assert.Equal(full, probed);
+        Assert.Equal(new ImageInfo(".jpg", 320, 200), probed);
+    }
 }

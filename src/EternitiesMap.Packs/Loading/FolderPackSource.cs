@@ -46,13 +46,20 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
                 var folders = new List<string>();
                 foreach (var (entryName, isDirectory) in entries)
                 {
-                    if (!isDirectory || !IsValidFolderName(entryName)) continue;
+                    if (!isDirectory) continue;
+                    if (!IsValidFolderName(entryName))
+                    {
+                        failures.Add(new PackLoadFailure(Name, entryName, "pack folder name may not contain ':' or '\\'"));
+                        continue;
+                    }
                     var dir = Path.Combine(rootFull, entryName);
                     try
                     {
                         var children = ReadEntries(dir);
                         if (children.Any(e => !e.IsDirectory && string.Equals(e.Name, ManifestName, StringComparison.Ordinal)))
                             folders.Add(entryName);
+                        else if (MissingManifestReason(dir, children) is { } reason)
+                            failures.Add(new PackLoadFailure(Name, entryName, reason));
                     }
                     catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
                     {
@@ -253,6 +260,27 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
         {
             throw new IOException(ex.Message, ex);
         }
+    }
+
+    /// <summary>
+    /// Why a folder that looks like a mistaken pack was skipped (wrongly cased manifest, or the pack one level too
+    /// deep, as an unzipped archive with a wrapper folder leaves it); null for a folder that is simply not a pack.
+    /// </summary>
+    private static string? MissingManifestReason(string dir, List<(string Name, bool IsDirectory)> children)
+    {
+        var miscased = children.FirstOrDefault(e => !e.IsDirectory && string.Equals(e.Name, ManifestName, StringComparison.OrdinalIgnoreCase));
+        if (miscased.Name is not null) return $"\"{miscased.Name}\" must be named {ManifestName} (lower case)";
+        foreach (var (childName, isDirectory) in children)
+        {
+            if (!isDirectory) continue;
+            try
+            {
+                if (ReadEntries(Path.Combine(dir, childName)).Any(e => !e.IsDirectory && string.Equals(e.Name, ManifestName, StringComparison.OrdinalIgnoreCase)))
+                    return $"{ManifestName} is inside \"{childName}\"; move that folder's contents up one level";
+            }
+            catch (IOException) { }
+        }
+        return null;
     }
 
     private static bool IsValidFolderName(string? folder) =>

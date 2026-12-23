@@ -7,7 +7,18 @@ internal sealed class FakeTimeProvider : TimeProvider
     private readonly List<FakeTimer> _timers = [];
     private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    public override DateTimeOffset GetUtcNow() { lock (_lock) return _now; }
+    private static readonly DateTimeOffset Epoch = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private TimeSpan _wallClockSkew;
+
+    public override DateTimeOffset GetUtcNow() { lock (_lock) return _now + _wallClockSkew; }
+
+    /// <summary>Monotonic: follows <see cref="Advance"/> only, never <see cref="SkewWallClock"/>.</summary>
+    public override long GetTimestamp() { lock (_lock) return (_now - Epoch).Ticks; }
+
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    /// <summary>Moves the wall clock (as an NTP correction would) without touching timers or the timestamp.</summary>
+    public void SkewWallClock(TimeSpan by) { lock (_lock) _wallClockSkew += by; }
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
@@ -18,7 +29,8 @@ internal sealed class FakeTimeProvider : TimeProvider
 
     public void Advance(TimeSpan by)
     {
-        var target = GetUtcNow() + by;
+        DateTimeOffset target;
+        lock (_lock) target = _now + by;
         while (true)
         {
             FakeTimer? next;

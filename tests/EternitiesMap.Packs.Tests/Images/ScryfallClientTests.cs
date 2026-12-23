@@ -435,6 +435,33 @@ public class ScryfallClientTests
     }
 
     [Fact]
+    public async Task Gate_WallClockSetBack_DoesNotStallTheQueue()
+    {
+        var time = new FakeTimeProvider();
+        var gate = new RequestGate(TimeSpan.FromMilliseconds(100), time);
+        await gate.WaitAsync(CancellationToken.None);
+        time.SkewWallClock(TimeSpan.FromHours(-1));
+        var second = gate.WaitAsync(CancellationToken.None);
+        Assert.False(second.IsCompleted);
+        time.Advance(TimeSpan.FromMilliseconds(100));
+        await second.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Gate_WallClockSetForward_DoesNotVoidAPause()
+    {
+        var time = new FakeTimeProvider();
+        var gate = new RequestGate(TimeSpan.FromMilliseconds(100), time);
+        gate.Pause(TimeSpan.FromSeconds(30));
+        time.SkewWallClock(TimeSpan.FromHours(1));
+        var waiter = gate.WaitAsync(CancellationToken.None);
+        time.Advance(TimeSpan.FromSeconds(29));
+        Assert.False(waiter.IsCompleted);
+        time.Advance(TimeSpan.FromSeconds(1));
+        await waiter.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task Client_Redirect_ApiRequest_IsError()
     {
         var (c, h, t) = Make();

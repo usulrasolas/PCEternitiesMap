@@ -55,6 +55,8 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
         string text;
         try
         {
+            if (Directory.Exists(_path))
+                return (new UserSettings(), $"{Path.GetFileName(_path)} is a folder, so settings can't be saved; remove or rename it");
             if (!File.Exists(_path)) return (new UserSettings(), null);
             if (new FileInfo(_path).Length > MaxSettingsBytes) return Unreadable();
             text = _readAllText(_path);
@@ -81,8 +83,9 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
             };
             return (settings, bad ? FieldWarning : null);
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
+            // InvalidOperationException: reading an unpaired surrogate escape (e.g. "\ud800") as a string.
             return Unreadable();
         }
     }
@@ -207,8 +210,10 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
     private static PhenomenonMode ReadMode(JsonElement parent, PhenomenonMode fallback, ref bool bad)
     {
         if (!parent.TryGetProperty("phenomenonMode", out var e)) return fallback;
-        if (e.ValueKind == JsonValueKind.String && Enum.TryParse<PhenomenonMode>(e.GetString(), true, out var m)
-            && Enum.IsDefined(m))
+        // Names only: Enum.TryParse would also accept a numeric string such as "1".
+        if (e.ValueKind == JsonValueKind.String && e.GetString() is { } text
+            && !text.Any(c => char.IsAsciiDigit(c) || c is '-' or '+' or ',')
+            && Enum.TryParse<PhenomenonMode>(text, true, out var m) && Enum.IsDefined(m))
             return m;
         bad = true;
         return fallback;

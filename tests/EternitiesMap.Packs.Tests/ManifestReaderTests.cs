@@ -477,4 +477,18 @@ public class ManifestReaderTests
         Assert.Equal(ManifestReader.MaxWarnings, r.Warnings.Count);
         Assert.Empty(r.Manifest!.Cards);
     }
+
+    // JsonDocument.Parse accepts an unpaired surrogate escape, but reading it as a string throws
+    // InvalidOperationException; that must be a pack failure, not a crash.
+    [Theory]
+    [InlineData("{ \"formatVersion\": 1, \"id\": \"x\", \"name\": \"\\ud800\", \"cards\": [] }")]
+    [InlineData("{ \"formatVersion\": 1, \"id\": \"x\", \"name\": \"X\", \"\\ud800\": 1, \"cards\": [] }")]
+    [InlineData("{ \"formatVersion\": 1, \"id\": \"x\", \"name\": \"X\", \"cards\": [{ \"id\": \"a\", \"name\": \"\\udc00\", \"kind\": \"plane\", \"image\": \"a.jpg\" }] }")]
+    [InlineData("{ \"formatVersion\": 1, \"id\": \"x\", \"name\": \"X\", \"cards\": [{ \"id\": \"a\", \"name\": \"A\", \"kind\": \"plane\", \"image\": \"a.jpg\", \"behaviours\": [{ \"type\": \"chaosReminder\", \"\\ud800\": \"m\" }] }] }")]
+    public void Read_UnpairedSurrogateEscape_FailsInsteadOfThrowing(string json)
+    {
+        var r = ManifestReader.Read(json);
+        Assert.Null(r.Manifest);
+        Assert.StartsWith("pack.json is not valid JSON", r.Error);
+    }
 }

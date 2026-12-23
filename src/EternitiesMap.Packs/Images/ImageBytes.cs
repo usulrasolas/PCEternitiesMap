@@ -97,6 +97,9 @@ public static class ImageBytes
     /// Validates a file cheaply before decoding: enforces the file-length cap, reads and validates the header
     /// (format, dimensions, pixel caps) and checks that the file ends with PNG IEND or a JPEG EOI marker.
     /// Does not read or validate the whole body; a corrupt body is still caught when the caller decodes.
+    /// A file the cheap probe cannot place (a JPEG whose SOF lies beyond the probe because of a large embedded
+    /// profile, or with more than a little data after EOI) gets the full <see cref="TryValidateFile"/> check
+    /// instead, so the probe never rejects an image the full validator accepts.
     /// </summary>
     public static bool TryReadFileHeader(string path, out ImageInfo info, int maxBytes = MaxLocalBytes)
     {
@@ -109,13 +112,15 @@ public static class ImageBytes
             var want = (int)Math.Min(length, HeaderProbeBytes);
             var header = new byte[want];
             var read = stream.ReadAtLeast(header, want, throwOnEndOfStream: false);
-            if (!TryReadHeader(header.AsSpan(0, read), out info)) return false;
-            return HasEndMarker(stream, length, info.Extension);
+            if (TryReadHeader(header.AsSpan(0, read), out info) && HasEndMarker(stream, length, info.Extension))
+                return true;
+            if (ExtensionFor(header.AsSpan(0, read)) is null) return false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             return false;
         }
+        return TryValidateFile(path, out info, maxBytes);
     }
 
     private static bool HasEndMarker(FileStream stream, long length, string extension)

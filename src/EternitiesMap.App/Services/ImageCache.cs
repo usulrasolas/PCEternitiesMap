@@ -89,6 +89,18 @@ public sealed class ImageCache(PackCatalog catalog, Func<string, object?> loadBi
 
     private object Load(CardDef card)
     {
+        // Resolving touches the disk (pack folder listing, cache file validation) and can throw when a folder
+        // becomes unreadable mid-game; like a failed decode, that must end in the placeholder, not in the caller.
+        try { return LoadResolved(card); }
+        catch (Exception ex)
+        {
+            log?.Invoke($"{card.Id}: image couldn't be resolved: {ex.Message}");
+            return placeholder;
+        }
+    }
+
+    private object LoadResolved(CardDef card)
+    {
         var resolved = _resolver?.Resolve(card, useScryfall);
         if (resolved is { FromScryfall: true, Path: { } scryfallPath })
         {
