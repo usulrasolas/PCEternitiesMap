@@ -131,13 +131,26 @@ public partial class BoardView : UserControl
         Focus();
     }
 
+    internal const double MinTouchTarget = 40;
+    private const double KeyboardZoomStep = 1.25;
+    private const double KeyboardPanFraction = 0.15;
+
+    /// <summary>Zooms about the centre of the board area (keyboard + / −).</summary>
+    private void ZoomByKey(double factor) =>
+        BoardViewport.ZoomAt(new Point(BoardViewport.Bounds.Width / 2, BoardViewport.Bounds.Height / 2), factor);
+
+    /// <summary>Pans by a fraction of the board area (arrow keys while zoomed in); the viewport clamps it.</summary>
+    private void PanByKey(int dx, int dy) =>
+        BoardViewport.PanBy(new Vector(dx * BoardViewport.Bounds.Width * KeyboardPanFraction, dy * BoardViewport.Bounds.Height * KeyboardPanFraction));
+
     private void ApplyScale(ScreenLayout layout, Size size)
     {
         var ui = size.Height / ReferenceHeight;
         Resources["UiFontSize"] = Math.Max(12, 20 * ui);
         Resources["StatusFontSize"] = Math.Max(13, 26 * ui);
         Resources["CardFontSize"] = Math.Max(9, 16 * layout.FontScale);
-        Resources["TouchTarget"] = 48 * ui;
+        // 48 px at 1080p; never below MinTouchTarget, so buttons stay tappable on small touch laptops.
+        Resources["TouchTarget"] = Math.Max(MinTouchTarget, 48 * ui);
         Resources["Size.Symbol"] = Math.Max(16, 30 * ui);
         ApplyGlowTokens(ui);
         var inset = DiamondPanel.ScaledInset(Diamond.Inset, size.Height);
@@ -215,7 +228,8 @@ public partial class BoardView : UserControl
     /// While a modal is open, Space/Enter = OK and every other shortcut is blocked. While an overlay is open, Esc =
     /// close/cancel and every other key goes to its focused button. Otherwise: Space = Planeswalk/Cancel (unless a
     /// button or menu item has the focus), C = Chaos, N = Next turn, Ctrl+Z = Undo, R = reset board zoom/pan,
-    /// L = log, M = menu, Esc = close zoom/cancel walk, F11 = full screen.
+    /// + / − = zoom the board, arrows = pan while zoomed in, L = log, M = menu, Esc = close zoom/cancel walk/close
+    /// the log, F11 = full screen.
     /// Held Space/Enter auto-repeat is ignored until the key is released, so holding OK cannot pop queued modals;
     /// the single-letter action keys and F11 are guarded the same way, so a key held down (or a remote resting on
     /// it) cannot advance several turns or re-roll chaos. Ctrl+Z, Esc and the arrows still repeat.
@@ -270,6 +284,14 @@ public partial class BoardView : UserControl
             case Key.N when !ctrl && vm.Tracker is { } tracker: Invoke(vm, tracker.NextTurnCommand, tracker.TurnDisabledReason); break;
             case Key.Z when ctrl: Invoke(vm, vm.UndoCommand, vm.UndoDisabledReason); break;
             case Key.R when !ctrl: ResetView(); break;
+            // Keyboard zoom and pan, for a remote or keyboard without a pointer. The arrows pan only while zoomed
+            // in and no walk target is being chosen (they select targets then, see above).
+            case Key.OemPlus or Key.Add when !ctrl: ZoomByKey(KeyboardZoomStep); break;
+            case Key.OemMinus or Key.Subtract when !ctrl: ZoomByKey(1 / KeyboardZoomStep); break;
+            case Key.Left when BoardViewport.Zoom > BoardViewport.MinZoom: PanByKey(1, 0); break;
+            case Key.Right when BoardViewport.Zoom > BoardViewport.MinZoom: PanByKey(-1, 0); break;
+            case Key.Up when BoardViewport.Zoom > BoardViewport.MinZoom: PanByKey(0, 1); break;
+            case Key.Down when BoardViewport.Zoom > BoardViewport.MinZoom: PanByKey(0, -1); break;
             case Key.L when !ctrl: vm.ToggleLogCommand.Execute(null); break;
             case Key.M when !ctrl: Invoke(vm, vm.MenuCommand, null); break;
             case Key.Escape: vm.EscapeCommand.Execute(null); break;

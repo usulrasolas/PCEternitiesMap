@@ -79,7 +79,8 @@
               <CheckBox Content="Use Scryfall images when available (downloads high-resolution images; needs internet once)"
                         IsChecked="{Binding UseScryfallImages}" />
               <WrapPanel Orientation="Horizontal">
-                <Button Content="Download images now" Command="{Binding DownloadImagesCommand}" Margin="0,0,12,4" />
+                <Button Content="Download images now" Command="{Binding DownloadImagesCommand}" Margin="0,0,12,4"
+                        IsVisible="{Binding UseScryfallImages}" />
                 <ProgressBar Minimum="0" Maximum="{Binding DownloadTotal}" Value="{Binding DownloadDone}" Width="320"
                              VerticalAlignment="Center" Margin="0,0,12,4" IsVisible="{Binding HasDownloadProgress}" />
                 <TextBlock Text="{Binding DownloadProgressText}" VerticalAlignment="Center" Margin="0,0,12,4"

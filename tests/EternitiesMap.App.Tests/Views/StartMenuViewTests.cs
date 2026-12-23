@@ -66,6 +66,7 @@ public sealed class StartMenuViewTests : IDisposable
     public void StartMenuView_Buttons_ReadableAndCentred()
     {
         var vm = _f.Menu();
+        vm.UseScryfallImages = true; // "Download images now" is only offered with the setting on
         var (window, view) = Show(vm);
         view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 3;
         window.UpdateLayout();

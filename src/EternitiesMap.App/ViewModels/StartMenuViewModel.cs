@@ -159,9 +159,14 @@ public sealed partial class StartMenuViewModel : ViewModelBase
 
     private CancellationTokenSource? _downloadCts;
 
-    partial void OnUseScryfallImagesChanged(bool value) => Update(s => s with { UseScryfallImages = value });
+    partial void OnUseScryfallImagesChanged(bool value)
+    {
+        Update(s => s with { UseScryfallImages = value });
+        DownloadImagesCommand.NotifyCanExecuteChanged();
+    }
 
-    private bool CanDownloadImages() => _downloader is not null && !IsDownloading;
+    /// <summary>Downloading is part of the Scryfall opt-in: nothing is fetched while the setting is off.</summary>
+    private bool CanDownloadImages() => _downloader is not null && !IsDownloading && UseScryfallImages;
 
     /// <summary>
     /// Fetches the missing Scryfall images of every card in the enabled card sets (planes and phenomena, option-gated
@@ -170,7 +175,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanDownloadImages))]
     private async Task DownloadImages()
     {
-        if (_downloader is null || IsDownloading) return;
+        if (_downloader is null || IsDownloading || !UseScryfallImages) return;
         var cards = DeckAssembler.EnabledCards(_services.Catalog, _services.Resolve());
         var cts = _downloadCts = new CancellationTokenSource();
         IsDownloading = true;

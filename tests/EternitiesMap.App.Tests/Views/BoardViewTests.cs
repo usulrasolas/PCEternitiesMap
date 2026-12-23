@@ -1149,7 +1149,19 @@ public class BoardViewTests
         cell.Cards = [Plane("One"), Plane("Two")];
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
-        Assert.Equal("One, Two", AutomationProperties.GetName(card));
+        Assert.Equal("One and Two", AutomationProperties.GetName(card));
+
+        // What the glow and badge show sighted players is spoken too.
+        cell.IsTarget = true;
+        cell.Badge = "3 scroll";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("One and Two, walk target, 3 scroll", AutomationProperties.GetName(card));
+        cell.IsTarget = false;
+        cell.Badge = null;
+        cell.IsActive = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("One and Two, current plane", AutomationProperties.GetName(card));
+        cell.IsActive = false;
 
         cell.Cards = [];
         Dispatcher.UIThread.RunJobs();
