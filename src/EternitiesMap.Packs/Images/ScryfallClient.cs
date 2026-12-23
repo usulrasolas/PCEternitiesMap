@@ -4,8 +4,12 @@ using System.Text.Json;
 
 namespace EternitiesMap.Packs.Images;
 
-/// <summary>Exactly one of <see cref="Bytes"/> / <see cref="Error"/> is non-null.</summary>
-public sealed record FetchResult(byte[]? Bytes, string? Error);
+/// <summary>
+/// Exactly one of <see cref="Bytes"/> / <see cref="Error"/> is non-null. <see cref="RetryAfter"/> is set when
+/// Scryfall answered 429: how long it asked us to stay away (its Retry-After, capped at
+/// <see cref="ScryfallClient.MaxRateLimitHold"/>).
+/// </summary>
+public sealed record FetchResult(byte[]? Bytes, string? Error, TimeSpan? RetryAfter = null);
 
 /// <summary>Fetches a card image from Scryfall. Ids and URLs come from untrusted mods, so everything is validated.</summary>
 public sealed class ScryfallClient
@@ -15,6 +19,10 @@ public sealed class ScryfallClient
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan MinRetryDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
+    /// <summary>Hold-off after a 429 that names no Retry-After.</summary>
+    private static readonly TimeSpan DefaultRateLimitHold = TimeSpan.FromSeconds(60);
+    /// <summary>Longest hold-off honoured after a 429, however long Retry-After asks for.</summary>
+    public static readonly TimeSpan MaxRateLimitHold = TimeSpan.FromMinutes(15);
     private const string ImageHost = "cards.scryfall.io";
 
     private readonly HttpClient _http;
@@ -53,7 +61,7 @@ public sealed class ScryfallClient
         try
         {
             var api = await GetAsync(new Uri($"https://api.scryfall.com/cards/{guid:D}"), "api.scryfall.com", "application/json", MaxJsonBytes, ct);
-            if (api.Error is not null) return Fail(api.Error);
+            if (api.Error is not null) return new FetchResult(null, api.Error, api.RetryAfter);
 
             var url = ExtractImageUrl(api.Bytes!);
             if (url is null) return Fail("no image available");
@@ -65,7 +73,7 @@ public sealed class ScryfallClient
                 return Fail("unexpected image host");
 
             var img = await GetAsync(uri, ImageHost, "image/*", MaxImageBytes, ct);
-            if (img.Error is not null) return Fail(img.Error);
+            if (img.Error is not null) return new FetchResult(null, img.Error, img.RetryAfter);
             return ImageBytes.TryValidate(img.Bytes!, out _) ? new FetchResult(img.Bytes, null) : Fail("not an image");
         }
         // Caller cancellation propagates; our own 20 s timeout cancels a linked token and is reported as unreachable below.
@@ -78,8 +86,8 @@ public sealed class ScryfallClient
 
     private static FetchResult Fail(string error) => new(null, error);
 
-    private Task<(byte[]? Bytes, string? Error)> GetAsync(Uri uri, string expectedHost, string accept, int limit, CancellationToken ct) =>
-        _gate.RunAsync<(byte[]? Bytes, string? Error)>(async token =>
+    private Task<(byte[]? Bytes, string? Error, TimeSpan? RetryAfter)> GetAsync(Uri uri, string expectedHost, string accept, int limit, CancellationToken ct) =>
+        _gate.RunAsync<(byte[]? Bytes, string? Error, TimeSpan? RetryAfter)>(async token =>
         {
             // The timeout covers the whole exchange: headers and body.
             using var timeout = new CancellationTokenSource(RequestTimeout, _time);
@@ -96,9 +104,9 @@ public sealed class ScryfallClient
             if (resp.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 _gate.Pause(RetryDelay(resp.Headers.RetryAfter));
-                return (null, "Scryfall asked us to slow down");
+                return (null, "Scryfall asked us to slow down", RateLimitHold(resp.Headers.RetryAfter));
             }
-            if (code is >= 300 and < 400) return (null, isImage ? "unexpected image host" : $"Scryfall returned {code}");
+            if (code is >= 300 and < 400) return (null, isImage ? "unexpected image host" : $"Scryfall returned {code}", null);
             var final = resp.RequestMessage?.RequestUri;
             // Never trust the requested URI when the response does not prove which request/URI it came from.
             if (final is null
@@ -107,13 +115,13 @@ public sealed class ScryfallClient
                 || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase)
                 || !final.IsDefaultPort
                 || final.UserInfo.Length > 0)
-                return (null, "unexpected image host");
+                return (null, "unexpected image host", null);
             // Server errors back off the gate too (Retry-After when present, clamped to 1–30 s).
             if (code is >= 500 and < 600) _gate.Pause(RetryDelay(resp.Headers.RetryAfter));
-            if (!resp.IsSuccessStatusCode) return (null, $"Scryfall returned {code}");
+            if (!resp.IsSuccessStatusCode) return (null, $"Scryfall returned {code}", null);
 
             var tooLarge = isImage ? "image too large" : "Scryfall couldn't be reached";
-            if (resp.Content.Headers.ContentLength > limit) return (null, tooLarge);
+            if (resp.Content.Headers.ContentLength > limit) return (null, tooLarge, null);
 
             await using var stream = await resp.Content.ReadAsStreamAsync(requestToken).ConfigureAwait(false);
             using var ms = new MemoryStream();
@@ -121,10 +129,10 @@ public sealed class ScryfallClient
             int n;
             while ((n = await stream.ReadAsync(buf, requestToken).ConfigureAwait(false)) > 0)
             {
-                if (ms.Length + n > limit) return (null, tooLarge);
+                if (ms.Length + n > limit) return (null, tooLarge, null);
                 ms.Write(buf, 0, n);
             }
-            return (ms.ToArray(), null);
+            return (ms.ToArray(), null, null);
         }, ct);
 
     /// <summary>Retry-After delta or date, clamped to 1–30 s; defaults to 1 s when absent or unusable.</summary>
@@ -143,6 +151,16 @@ public sealed class ScryfallClient
         }
         if (delay < MinRetryDelay) return MinRetryDelay;
         return delay > MaxRetryDelay ? MaxRetryDelay : delay;
+    }
+
+    /// <summary>The full Retry-After of a 429 (delta or date), at least 1 s and at most <see cref="MaxRateLimitHold"/>.</summary>
+    private TimeSpan RateLimitHold(RetryConditionHeaderValue? retryAfter)
+    {
+        var hold = DefaultRateLimitHold;
+        if (retryAfter?.Delta is { } delta && delta > TimeSpan.Zero) hold = delta;
+        else if (retryAfter?.Date is { } date && date - _time.GetUtcNow() is var until && until > TimeSpan.Zero) hold = until;
+        if (hold < MinRetryDelay) return MinRetryDelay;
+        return hold > MaxRateLimitHold ? MaxRateLimitHold : hold;
     }
 
     private static string? ExtractImageUrl(byte[] json)

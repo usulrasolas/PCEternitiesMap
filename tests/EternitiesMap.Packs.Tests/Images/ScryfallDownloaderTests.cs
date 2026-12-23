@@ -19,7 +19,7 @@ public sealed class ScryfallDownloaderTests : IDisposable
         _handler = new FakeHttpHandler(_time);
         _cache = new ScryfallDiskCache(_dir);
         var client = new ScryfallClient(_handler, new RequestGate(TimeSpan.FromMilliseconds(100), _time), _time);
-        _dl = new ScryfallDownloader(client, _cache);
+        _dl = new ScryfallDownloader(client, _cache, _time);
     }
 
     public void Dispose() { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); }
@@ -165,39 +165,88 @@ public sealed class ScryfallDownloaderTests : IDisposable
         Assert.Equal(9, _handler.Requests.Count(r => r.Uri.Host == "api.scryfall.com"));
     }
 
+    // A server that answers 5xx to everything is as unreachable as one that doesn't answer.
     [Fact]
-    public async Task Download_OtherErrorsDoNotCountAsUnreachable()
+    public async Task Download_ServerErrors_CountAsUnreachable_AndAreRetriedInALaterRun()
     {
         var ids = Enumerable.Range(0, 7).Select(_ => NewId()).ToArray();
         foreach (var id in ids) _handler.On(Api(id), HttpStatusCode.InternalServerError, []);
 
         var s = await Run(ids.Select(Card));
 
-        Assert.Null(s.Message);
+        Assert.Equal("Scryfall couldn't be reached — using bundled images", s.Message);
         Assert.Equal(7, s.Failed);
+        Assert.Equal(5, _handler.Requests.Count);
+
+        // Not remembered as refused: once the server recovers, the same ids download.
+        foreach (var id in ids) Serve(id);
+        var later = await Run(ids.Select(Card));
+        Assert.Equal(7, later.Downloaded);
     }
 
+    private void RateLimit(string id, TimeSpan? retryAfter = null) =>
+        _handler.On(Api(id), () =>
+        {
+            var r = FakeHttpHandler.Bytes(HttpStatusCode.TooManyRequests, []);
+            if (retryAfter is { } delay) r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(delay);
+            return r;
+        });
+
+    // A 429 means "stop asking": the run ends at once instead of trying the next id.
     [Fact]
-    public async Task Download_429_BacksOffAndCountsFailure()
+    public async Task Download_429_StopsTheRunAtOnce()
     {
         string a = NewId(), b = NewId();
-        _handler.On(Api(a), HttpStatusCode.TooManyRequests, []);
+        RateLimit(a);
         Serve(b);
 
         var s = await Run([Card(a), Card(b)]);
 
-        Assert.Equal(1, s.Downloaded);
-        Assert.Equal(1, s.Failed);
-        Assert.Null(s.Message);
-        var reqs = _handler.Requests;
-        Assert.True(reqs[1].At - reqs[0].At >= TimeSpan.FromSeconds(1), "should back off after 429");
+        Assert.Equal(0, s.Downloaded);
+        Assert.Equal(2, s.Failed);
+        Assert.Equal("Scryfall asked us to slow down — using bundled images", s.Message);
+        Assert.Single(_handler.Requests);
+    }
+
+    // The hold-off outlives the run: a new game started inside Retry-After sends nothing at all.
+    [Fact]
+    public async Task Download_AfterA429_LaterRunsSendNothingUntilRetryAfterHasPassed()
+    {
+        string a = NewId(), b = NewId();
+        RateLimit(a, TimeSpan.FromMinutes(10));
+        Serve(b);
+        await Run([Card(a), Card(b)]);
+        Assert.Single(_handler.Requests);
+
+        _time.Advance(TimeSpan.FromMinutes(9));
+        var held = await Run([Card(b)]);
+        Assert.Equal("Scryfall asked us to slow down — using bundled images", held.Message);
+        Assert.Equal(1, held.Failed);
+        Assert.Single(_handler.Requests); // still nothing sent
+
+        _time.Advance(TimeSpan.FromMinutes(1) + TimeSpan.FromSeconds(1));
+        var after = await Run([Card(b)]);
+        Assert.Equal(new DownloadSummary(1, 0, 0, false, null), after);
     }
 
     [Fact]
-    public async Task Download_Repeated429_StopsAfterThreeConsecutive()
+    public async Task Download_429WithHugeRetryAfter_HoldIsCappedAtFifteenMinutes()
+    {
+        string a = NewId(), b = NewId();
+        RateLimit(a, TimeSpan.FromHours(6));
+        Serve(b);
+        await Run([Card(a)]);
+
+        _time.Advance(ScryfallClient.MaxRateLimitHold + TimeSpan.FromSeconds(1));
+        var after = await Run([Card(b)]);
+        Assert.Equal(new DownloadSummary(1, 0, 0, false, null), after);
+    }
+
+    [Fact]
+    public async Task Download_429_ReportsEveryRemainingIdAsFailed()
     {
         var ids = Enumerable.Range(0, 8).Select(_ => NewId()).ToArray();
-        foreach (var id in ids) _handler.On(Api(id), HttpStatusCode.TooManyRequests, []);
+        foreach (var id in ids) RateLimit(id);
         var p = new SyncProgress();
 
         var s = await Run(ids.Select(Card), p);
@@ -207,28 +256,40 @@ public sealed class ScryfallDownloaderTests : IDisposable
         Assert.Equal(8, s.Failed);
         Assert.False(s.Cancelled);
         Assert.Equal("Scryfall asked us to slow down — using bundled images", s.Message);
-        Assert.Equal(3, _handler.Requests.Count);
+        Assert.Single(_handler.Requests);
         Assert.Equal(8, p.Items[^1].Done);
         Assert.Equal(8, p.Items[^1].Failed);
     }
 
+    // Ids Scryfall refused for good are remembered for the rest of the process: a later run does not ask again.
     [Fact]
-    public async Task Download_429StreakResetsOnSuccess()
+    public async Task Download_RefusedIds_AreNotRequestedAgainInLaterRuns()
     {
-        var ids = Enumerable.Range(0, 5).Select(_ => NewId()).ToArray();
-        _handler.On(Api(ids[0]), HttpStatusCode.TooManyRequests, []);
-        _handler.On(Api(ids[1]), HttpStatusCode.TooManyRequests, []);
-        Serve(ids[2]);
-        _handler.On(Api(ids[3]), HttpStatusCode.TooManyRequests, []);
-        _handler.On(Api(ids[4]), HttpStatusCode.TooManyRequests, []);
+        string missing = NewId(), ok = NewId();
+        _handler.On(Api(missing), HttpStatusCode.NotFound, []);
+        Serve(ok);
+
+        var first = await Run([Card(missing), Card(ok)]);
+        Assert.Equal(1, first.Downloaded);
+        Assert.Equal(1, first.Failed);
+        var requests = _handler.Requests.Count;
+
+        var second = await Run([Card(missing), Card(ok)]);
+        Assert.Equal(new DownloadSummary(0, 1, 1, false, null), second);
+        Assert.Equal(requests, _handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Download_ManyRefusedIdsInARow_StopsTheRun()
+    {
+        var ids = Enumerable.Range(0, 30).Select(_ => NewId()).ToArray();
+        foreach (var id in ids) _handler.On(Api(id), HttpStatusCode.NotFound, []);
 
         var s = await Run(ids.Select(Card));
 
-        Assert.Null(s.Message);
-        Assert.Equal(1, s.Downloaded);
-        Assert.Equal(4, s.Failed);
-        Assert.False(s.Cancelled);
-        Assert.Equal(5, _handler.Requests.Count(r => r.Uri.Host == "api.scryfall.com"));
+        Assert.Equal("Scryfall refused these images — using bundled images", s.Message);
+        Assert.Equal(30, s.Failed);
+        Assert.Equal(20, _handler.Requests.Count);
     }
 
     [Fact]
@@ -297,27 +358,25 @@ public sealed class ScryfallDownloaderTests : IDisposable
         Assert.Equal(2, _handler.Requests.Count); // api + image, once
     }
 
+    // A save that fails (disk full, cache folder unwritable) would fail for every image: stop instead of
+    // downloading the rest only to discard it.
     [Fact]
-    public async Task Download_StoreFails_CountsAsFailure_KeepsGoing()
+    public async Task Download_StoreFails_StopsTheRun()
     {
         string a = NewId(), b = NewId();
-        // First id's "image" is a valid JPEG for the client, but the cache can't write it.
-        var failing = new ScryfallDiskCache(_dir, (temp, bytes) =>
-        {
-            if (Path.GetFileName(temp).StartsWith(a.Replace("-", ""))) throw new IOException("disk full");
-            File.WriteAllBytes(temp, bytes);
-        });
+        var failing = new ScryfallDiskCache(_dir, (temp, bytes) => throw new IOException("disk full"));
         var client = new ScryfallClient(_handler, new RequestGate(TimeSpan.FromMilliseconds(100), _time), _time);
-        var dl = new ScryfallDownloader(client, failing);
+        var dl = new ScryfallDownloader(client, failing, _time);
         Serve(a); Serve(b);
         var p = new SyncProgress();
 
         var s = await ScryfallClientTests.Pump(dl.DownloadMissingAsync([Card(a), Card(b)], p, CancellationToken.None), _time);
 
-        Assert.Equal(1, s.Downloaded);
-        Assert.Equal(1, s.Failed);
+        Assert.Equal(0, s.Downloaded);
+        Assert.Equal(2, s.Failed);
+        Assert.Equal("Downloaded images couldn't be saved — using bundled images", s.Message);
         Assert.Contains("couldn't save image", p.Items.Select(i => i.LastError));
-        Assert.NotNull(failing.PathFor(b));
+        Assert.Equal(2, _handler.Requests.Count); // a's metadata and image; b was never requested
     }
     [Fact]
     public async Task Download_EarlyStop_CountsCachedRemainderAsAlreadyCached()
