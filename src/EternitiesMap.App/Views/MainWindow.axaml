@@ -35,10 +35,15 @@
                 IsVisible="{Binding HasDetails}">
           <SelectableTextBlock Name="ErrorDetails" Text="{Binding Details}" TextWrapping="Wrap" />
         </Border>
-        <SelectableTextBlock Name="ErrorLogPath" Classes="secondary" Text="{Binding LogText}" TextWrapping="Wrap"
-                             IsVisible="{Binding HasLog}" HorizontalAlignment="Center" />
-        <TextBlock Name="ErrorCopyStatus" Classes="gold" Text="{Binding CopyStatus}" HorizontalAlignment="Center"
-                   IsVisible="{Binding CopyStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <!-- On a panel, not bare on the scrim: over bright card art the scrim alone leaves this text near 3:1. -->
+        <Border Classes="panel strong" Padding="{DynamicResource Pad.Dialog}" IsVisible="{Binding HasLog}">
+          <StackPanel Spacing="{DynamicResource Space.L}">
+            <SelectableTextBlock Name="ErrorLogPath" Classes="secondary" Text="{Binding LogText}" TextWrapping="Wrap"
+                                 HorizontalAlignment="Center" />
+            <TextBlock Name="ErrorCopyStatus" Classes="gold" Text="{Binding CopyStatus}" HorizontalAlignment="Center"
+                       IsVisible="{Binding CopyStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </Border>
         <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
           <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorOkButton" HorizontalContentAlignment="Center" Content="OK" Command="{Binding DismissCommand}" MinWidth="120" />
           <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorCopyButton" HorizontalContentAlignment="Center" Content="Copy report" Command="{Binding CopyReportCommand}" IsVisible="{Binding HasLog}" />

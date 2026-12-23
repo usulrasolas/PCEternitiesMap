@@ -67,12 +67,15 @@ public sealed class CrashLog
                     """;
                 var path = WriteNewFile(stamp, fatal, text);
                 if (path is null) return null;
-                Prune(path);
+                // The report is on disk: a failure while tidying old ones must not hide its path from the caller.
+                try { Prune(path); }
+                catch (Exception) { }
                 return path;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        catch (Exception)
         {
+            // Must never throw: this runs from crash handlers, including on the finalizer thread.
             return null;
         }
     }

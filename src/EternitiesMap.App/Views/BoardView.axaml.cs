@@ -94,7 +94,14 @@ public partial class BoardView : UserControl
     /// <summary>Keeps the modal OK button focused when a queued modal replaces the current one, and restores focus afterwards.</summary>
     private void OnBoardVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(BoardViewModel.Modal) || Vm is not { } vm) return;
+        if (Vm is not { } vm) return;
+        if (e.PropertyName == nameof(BoardViewModel.Overlay))
+        {
+            // Closing an overlay removes the focused control; without this, focus is left on nothing.
+            if (vm.Overlay is null) RestoreFocusAfterModal();
+            return;
+        }
+        if (e.PropertyName != nameof(BoardViewModel.Modal)) return;
         if (vm.Modal is not null) FocusModal();
         else RestoreFocusAfterModal();
     }
@@ -193,9 +200,13 @@ public partial class BoardView : UserControl
         _consumeKeyUp.Clear();
     }
 
+    /// <summary>Keys whose auto-repeat is ignored while held (KeyEventArgs has no repeat flag).</summary>
+    private static bool IsRepeatGuarded(Key key) =>
+        key is Key.Space or Key.Enter or Key.C or Key.N or Key.L or Key.M or Key.R or Key.F11;
+
     private void OnKeyUp(object? sender, KeyEventArgs e)
     {
-        if (e.Key is not (Key.Space or Key.Enter)) return;
+        if (!IsRepeatGuarded(e.Key)) return;
         _keysDown.Remove(e.Key);
         if (_consumeKeyUp.Remove(e.Key)) e.Handled = true;
     }
@@ -205,13 +216,15 @@ public partial class BoardView : UserControl
     /// close/cancel and every other key goes to its focused button. Otherwise: Space = Planeswalk/Cancel (unless a
     /// button or menu item has the focus), C = Chaos, N = Next turn, Ctrl+Z = Undo, R = reset board zoom/pan,
     /// L = log, M = menu, Esc = close zoom/cancel walk, F11 = full screen.
-    /// Held Space/Enter auto-repeat is ignored until the key is released, so holding OK cannot pop queued modals.
+    /// Held Space/Enter auto-repeat is ignored until the key is released, so holding OK cannot pop queued modals;
+    /// the single-letter action keys and F11 are guarded the same way, so a key held down (or a remote resting on
+    /// it) cannot advance several turns or re-roll chaos. Ctrl+Z, Esc and the arrows still repeat.
     /// </summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if ((e.Key is Key.Space or Key.Enter) && !_keysDown.Add(e.Key))
+        if (IsRepeatGuarded(e.Key) && !_keysDown.Add(e.Key))
         {
-            _consumeKeyUp.Add(e.Key);
+            if (e.Key is Key.Space or Key.Enter) _consumeKeyUp.Add(e.Key);
             e.Handled = true;
             return;
         }
@@ -246,7 +259,8 @@ public partial class BoardView : UserControl
                 case Key.Right: SelectTarget(vm, 1, 0); e.Handled = true; return;
                 case Key.Up: SelectTarget(vm, 0, 1); e.Handled = true; return;
                 case Key.Down: SelectTarget(vm, 0, -1); e.Handled = true; return;
-                case Key.Enter: vm.WalkKeyboardTarget(); e.Handled = true; return;
+                // Without an arrow-selected target, Enter goes on to the focused card (a Tab-focused walk target).
+                case Key.Enter when vm.KeyboardTarget is not null: vm.WalkKeyboardTarget(); e.Handled = true; return;
             }
         }
         switch (e.Key)

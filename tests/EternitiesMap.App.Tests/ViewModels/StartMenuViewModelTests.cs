@@ -71,6 +71,7 @@ public sealed class StartMenuViewModelTests : IDisposable
         Assert.NotNull(vm.Banner);
         Assert.Equal(6, StartMenuViewModel.TabNames.Count);
         Assert.Contains("Planechase", vm.Credits);
+        Assert.StartsWith("Eternities Map " + EternitiesMap.App.Services.CrashLog.AppVersion, vm.Credits);
     }
 
     [Fact]

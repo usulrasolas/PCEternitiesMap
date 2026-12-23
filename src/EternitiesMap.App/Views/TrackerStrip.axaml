@@ -27,7 +27,8 @@
             <Border Classes="explain">
               <Button Command="{Binding $parent[ItemsControl].((vm:TrackerViewModel)DataContext).SetActiveCommand}"
                       CommandParameter="{Binding Name}" Classes.active="{Binding IsActive}"
-                      ToolTip.Tip="{Binding ToolTipText}" ToolTip.ShowOnDisabled="True">
+                      ToolTip.Tip="{Binding ToolTipText}" ToolTip.ShowOnDisabled="True"
+                      AutomationProperties.Name="{Binding Name}">
                 <!-- Label text keeps the button's own foreground (Text.Primary, Text.Hover on hover, Text.Primary when
                      pressed) so it stays >= 7:1 on every button fill; only the active border is gold. -->
                 <StackPanel Orientation="Horizontal" Spacing="6">
