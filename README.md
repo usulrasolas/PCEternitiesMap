@@ -32,7 +32,7 @@ Each archive is self-contained (no .NET install required), works offline with th
 
 ## Features
 
-- Scalable 25-cell Eternities Map board that fits any window (720p to 4K, ultrawide, portrait), with mouse-wheel/pinch zoom, drag pan, and a Reset view control/shortcut.
+- Scalable 25-cell Eternities Map board that fits any window (720p to 4K, ultrawide, portrait), with mouse-wheel/pinch zoom, drag pan, keyboard zoom (`+` / `-`) and pan (arrow keys while zoomed in), and a Reset view control/shortcut (`R`). The start menu scales up on screens larger than 1080p.
 - Card packs loaded at runtime from `packs/` and the user mods folder; no card names or images are baked into code.
 - Per-pack **Include planes** / **Include phenomena** toggles, nested pack options, and pack-declared (pack-scoped) settings.
 - Classic, Official (in-deck) and On-the-map phenomena modes; the classic default is a 25% hellride phenomenon chance (0% on a normal walk).
@@ -68,7 +68,7 @@ A pack is a folder with `pack.json` and its images. Every pack automatically get
 
 ## Images
 
-Bundled images are used by default and the app works offline. Turning on **Use Scryfall images when available** makes the app prefer cached images from Scryfall, download missing ones in the background at a polite rate, and cache them under the app-data `EternitiesMap/cache/scryfall/` folder. Failures fall back to the bundled image or the card-back placeholder.
+Bundled images are used by default and the app works offline. Turning on **Use Scryfall images when available** makes the app prefer cached images from Scryfall, download missing ones in the background at a polite rate, and cache them under the app-data `EternitiesMap/cache/scryfall/` folder. Failures fall back to the bundled image or the card-back placeholder. Downloading is only offered while the setting is on, stops as soon as Scryfall asks the app to slow down, and keeps the cache under 512 MB (oldest images are removed first); **Clear downloaded images** on the Card sets tab empties it.
 
 ## Settings, mods and logs
 
