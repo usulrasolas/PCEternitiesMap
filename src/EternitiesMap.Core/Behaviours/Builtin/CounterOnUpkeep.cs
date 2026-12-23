@@ -9,7 +9,7 @@ internal sealed class CounterOnUpkeep(BehaviourParams p) : IBehaviour
 
     public void OnUpkeep(IBehaviourContext ctx, CardDef self)
     {
-        ctx.SetCounters(self, ctx.GetCounters(self) + _amount);
+        ctx.AddCounters(self, _amount);
         if (_message is not null) ctx.Emit(new Events.Reminder(self, ctx.Format(_message, self), false));
     }
 }

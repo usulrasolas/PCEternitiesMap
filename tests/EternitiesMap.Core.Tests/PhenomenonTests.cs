@@ -377,6 +377,28 @@ public class PhenomenonTests
         Assert.Null(game.State.Walk);
     }
 
+    // The redraw chain's budget assumes phenomena already met stay behind every card still to be drawn. A merge
+    // that finds fewer than two planes must therefore leave the deck order alone: rotating it would bring the
+    // earlier phenomenon back in front of the last plane and cancel a walk that could have completed.
+    [Fact]
+    public void Official_MergeFallbackAfterAnEarlierPhenomenon_StillReachesTheLastPlane()
+    {
+        var merge = Phenomenon("merge", B("phenomenonMergePlanes"));
+        var ph = Phenomenon("ph");
+        var game = Started([.. Planes(5), ph, merge, Plane("p6")], Official);
+        var total = CardCount.All(game.State).Count;
+
+        var encountered = new List<string>();
+        encountered.AddRange(WalkTo(game, NorthEast).Events.OfType<PhenomenonEncountered>().Select(e => e.Card.Name));
+        for (var i = 0; i < total && game.State.Pending is AcknowledgePhenomenon; i++)
+            encountered.AddRange(Choose(game, "continue").Events.OfType<PhenomenonEncountered>().Select(e => e.Card.Name));
+
+        Assert.Equal([ph.Name, merge.Name], encountered); // each phenomenon met exactly once
+        Assert.Equal("p6", game.State.Active.Single().Name);
+        Assert.Null(game.State.Walk);
+        CardCount.AssertConserved(game, total);
+    }
+
     [Fact]
     public void Classic_BrokenEncounterBehaviour_FallsBackToAcknowledge()
     {

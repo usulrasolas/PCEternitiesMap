@@ -171,7 +171,7 @@ public sealed class Game
         if (delta == 0) return new ActionResult(true, null, []);
 
         var events = new List<GameEvent>();
-        CreateContext(events).SetCounters(card, State.GetCounters(card) + delta);
+        ((IBehaviourContext)CreateContext(events)).AddCounters(card, delta);
         return new ActionResult(true, null, events);
     }
 

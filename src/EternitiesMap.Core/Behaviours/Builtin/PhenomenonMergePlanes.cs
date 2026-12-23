@@ -14,13 +14,11 @@ internal sealed class PhenomenonMergePlanes : IBehaviour
 
     public bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self)
     {
+        // Not enough planes to merge: resolve as a plain phenomenon WITHOUT touching the deck. The redraw chain's
+        // draw budget relies on phenomena already met staying behind every card still to be drawn; DrawPlanes
+        // rotates the deck, which would bring them back to the front.
+        if (ctx.State.Deck.Cards.Count(c => c.Kind == CardKind.Plane) < 2) return false;
         var planes = ctx.State.Deck.DrawPlanes(2);
-        if (planes.Count < 2)
-        {
-            // Not enough planes to merge: put them back and resolve as a plain phenomenon.
-            foreach (var plane in planes) ctx.State.Deck.PutBottom(plane);
-            return false;
-        }
         ctx.SetPending(new AcknowledgePhenomenon(self, planes));
         return true;
     }
