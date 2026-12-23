@@ -65,6 +65,27 @@ public sealed class ScryfallIntegrationTests : IDisposable
         };
 
     [Fact]
+    public async Task StartMenu_ClearDownloadedImages_EmptiesTheCache()
+    {
+        var ids = NewIds(2);
+        WritePack("one", ids);
+        foreach (var id in ids) _handler.Serve(id);
+        var menu = Menu();
+        Assert.Equal("No downloaded images on this computer", menu.ImageCacheText);
+        Assert.False(menu.ClearImageCacheCommand.CanExecute(null));
+
+        await menu.DownloadImagesCommand.ExecuteAsync(null);
+        Assert.StartsWith("Downloaded images: ", menu.ImageCacheText);
+        Assert.True(menu.ClearImageCacheCommand.CanExecute(null));
+
+        menu.ClearImageCacheCommand.Execute(null);
+        Assert.Equal("Removed 2 downloaded images", menu.DownloadMessage);
+        Assert.Equal("No downloaded images on this computer", menu.ImageCacheText);
+        Assert.Null(_cache.PathFor(ids[0]));
+        Assert.False(menu.ClearImageCacheCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task StartMenu_Download_IsOnlyOfferedWhileTheScryfallSettingIsOn()
     {
         var id = NewIds(1)[0];

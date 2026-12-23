@@ -268,6 +268,27 @@ public sealed class ScryfallDiskCacheTests : IDisposable
     }
 
     [Fact]
+    public void Cache_SizeTrimAndClear()
+    {
+        var cache = new ScryfallDiskCache(_dir);
+        Assert.Equal(0, cache.SizeBytes());
+        var ids = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid().ToString("D")).ToArray();
+        var paths = ids.Select(id => cache.Store(id, Jpeg)!).ToArray();
+        for (var i = 0; i < paths.Length; i++) File.SetLastWriteTimeUtc(paths[i], DateTime.UtcNow.AddMinutes(i - 10));
+        Assert.Equal(3L * Jpeg.Length, cache.SizeBytes());
+
+        // Room for two: the least recently written one goes.
+        Assert.Equal(1, cache.Trim(2L * Jpeg.Length));
+        Assert.False(File.Exists(paths[0]));
+        Assert.True(File.Exists(paths[1]) && File.Exists(paths[2]));
+        Assert.Equal(0, cache.Trim()); // well under the default cap
+
+        Assert.Equal(2, cache.Clear());
+        Assert.Equal(0, cache.SizeBytes());
+        Assert.Null(cache.PathFor(ids[2]));
+    }
+
+    [Fact]
     public void Cache_Remove_DeletesBothExtensions()
     {
         var cache = new ScryfallDiskCache(_dir);

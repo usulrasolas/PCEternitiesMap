@@ -18,6 +18,9 @@ public sealed record DownloadSummary(int Downloaded, int AlreadyCached, int Fail
 public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache cache, TimeProvider? time = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    /// <summary>The disk cache this downloader fills (for its size and for clearing it).</summary>
+    public ScryfallDiskCache Cache => cache;
     private readonly object _memoryLock = new();
     /// <summary>Monotonic timestamp until which Scryfall asked us to stay away; null when not rate limited.</summary>
     private long? _rateLimitedUntil;
@@ -191,6 +194,8 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
                 break;
             }
         }
+        // Keep the cache bounded: a mod listing thousands of real ids must not fill the disk for good.
+        if (downloaded > 0) cache.Trim();
         return new DownloadSummary(downloaded, cached, failed, ct.IsCancellationRequested, message);
     }
 }

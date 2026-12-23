@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -67,6 +68,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         _downloader = downloader;
         _dispatcher = dispatcher ?? new AvaloniaUiDispatcher();
         Players = new PlayerSetupViewModel(random);
+        RefreshImageCacheText();
         PhenomenonModes =
         [
             new(PhenomenonMode.Off, "Off"),
@@ -152,6 +154,40 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     private bool _hasDownloadProgress;
 
     public bool HasDownloadMessage => DownloadMessage is not null;
+
+    /// <summary>"Downloaded images: 17 MB" — what the Scryfall cache holds on disk; null without a downloader.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImageCache))]
+    private string? _imageCacheText;
+
+    public bool HasImageCache => ImageCacheText is not null;
+
+    private void RefreshImageCacheText()
+    {
+        if (_downloader is null) return;
+        var bytes = _downloader.Cache.SizeBytes();
+        var megabytes = bytes / (1024.0 * 1024.0);
+        var limit = ScryfallDiskCache.DefaultMaxBytes / (1024 * 1024);
+        var size = megabytes < 0.1 ? "less than 0.1 MB" : string.Create(CultureInfo.InvariantCulture, $"{megabytes:0.#} MB");
+        ImageCacheText = bytes == 0
+            ? "No downloaded images on this computer"
+            : $"Downloaded images: {size} (kept under {limit} MB; the oldest are removed first)";
+        ClearImageCacheCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsDownloadingChanged(bool value) => RefreshImageCacheText();
+
+    private bool CanClearImageCache() => _downloader is not null && !IsDownloading && _downloader.Cache.SizeBytes() > 0;
+
+    /// <summary>Deletes the downloaded Scryfall images; bundled images are untouched and anything needed is fetched again.</summary>
+    [RelayCommand(CanExecute = nameof(CanClearImageCache))]
+    private void ClearImageCache()
+    {
+        if (_downloader is null || IsDownloading) return;
+        var removed = _downloader.Cache.Clear();
+        DownloadMessage = removed == 1 ? "Removed 1 downloaded image" : $"Removed {removed} downloaded images";
+        RefreshImageCacheText();
+    }
 
     public string DownloadProgressText => $"{DownloadDone} / {DownloadTotal} · {DownloadFailed} failed{LastErrorSuffix(DownloadFailed)}";
 

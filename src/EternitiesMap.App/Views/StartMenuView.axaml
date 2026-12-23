@@ -89,6 +89,10 @@
                         IsVisible="{Binding IsDownloading}" />
               </WrapPanel>
               <TextBlock Text="{Binding DownloadMessage}" TextWrapping="Wrap" IsVisible="{Binding HasDownloadMessage}" />
+              <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasImageCache}">
+                <TextBlock Name="ImageCacheText" Text="{Binding ImageCacheText}" VerticalAlignment="Center" Margin="0,0,12,4" />
+                <Button Content="Clear downloaded images" Command="{Binding ClearImageCacheCommand}" Margin="0,0,0,4" />
+              </WrapPanel>
             </StackPanel>
             <Border Classes="banner" IsVisible="{Binding HasFailures}">
               <StackPanel Spacing="4">
