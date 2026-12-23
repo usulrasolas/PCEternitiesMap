@@ -193,7 +193,7 @@ How the Plan 1 engine realises the table above:
       "behaviours": [
         { "type": "counterOnUpkeep", "amount": 1 },
         { "type": "counterOnChaos", "amount": 1 },
-        { "type": "thresholdPlaneswalk", "setting": "aretopolisMax", "resetAfter": "setting:aretopolisReset" }
+        { "type": "thresholdPlaneswalk", "count": "setting:aretopolisMax", "resetAfter": "setting:aretopolisReset" }
       ]
     },
     { "id": "chaotic-aether", "name": "Chaotic Aether", "kind": "phenomenon",

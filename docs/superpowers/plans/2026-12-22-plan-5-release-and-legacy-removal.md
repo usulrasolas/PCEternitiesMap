@@ -53,13 +53,13 @@ How `.github/workflows/ci.yml` handles `v*` tags:
   git push origin v2.0.0-rc.1
   ```
   Verify the workflow completes the `release` job and creates a prerelease containing all 4 zips and `SHA256SUMS.txt`.
-- [ ] Once ready for the final release (after any fixes from the RC), tag and push `v2.0.0`:
+- [x] Once ready for the final release (after any fixes from the RC), tag and push `v2.0.0` (done 2026-12-22, tag at `6b562f5`; **do not tag again**):
   ```bash
   git tag -a v2.0.0 -m "Eternities Map 2.0.0"
   git push origin v2.0.0
   ```
-- [ ] Wait for the `CI` workflow on `v2.0.0` to turn green, including `release`.
-- [ ] Verify the GitHub release page lists exactly:
+- [x] Wait for the `CI` workflow on `v2.0.0` to turn green, including `release`.
+- [x] Verify the GitHub release page lists exactly:
   - `EternitiesMap-win-x64.zip`
   - `EternitiesMap-osx-arm64.zip`
   - `EternitiesMap-osx-x64.zip`

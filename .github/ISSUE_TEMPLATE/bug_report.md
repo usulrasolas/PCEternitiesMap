@@ -25,7 +25,7 @@ If applicable, add screenshots to help explain your problem.
 
 **Desktop (please complete the following information):**
 - OS: [e.g. Windows 11, macOS 15, Ubuntu 24.04]
-- App version/build: [output of `EternitiesMap --version`, e.g. 2.0.0-preview+abc1234; include the download/artifact name if you used a release build]
+- App version/build: [shown at the top of the start menu's **Credits** tab, or the output of `EternitiesMap --version`, e.g. 2.0.0+abc1234; include the download/artifact name if you used a release build]
 - Enabled card sets: [which built-in sets/options were on; mention any user packs/mods and any set-loading warnings]
 - Display resolution:
 - Display scaling or other accessibility features enabled:
