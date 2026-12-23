@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         AddHandler(GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
+        SizeChanged += (_, e) => Layout.UiScale.Apply(ErrorScaler, e.NewSize);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

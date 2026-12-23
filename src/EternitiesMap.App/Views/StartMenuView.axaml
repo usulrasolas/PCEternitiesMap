@@ -25,6 +25,8 @@
 
   <Panel>
   <controls:VoidBackdrop />
+  <!-- Scaled as a whole above 1920×1080 (Layout/UiScale), so the fixed sizes below stay readable on a 4K TV. -->
+  <LayoutTransformControl Name="Scaler">
   <Grid RowDefinitions="Auto,*,Auto">
     <Border Grid.Row="0" Classes="banner" Margin="16,16,16,0"
             IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -228,5 +230,6 @@
             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="16,8,16,16"
             MinHeight="64" FontSize="30" FontFamily="{DynamicResource TitleFont}" Classes="accent" />
   </Grid>
+  </LayoutTransformControl>
   </Panel>
 </UserControl>

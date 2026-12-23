@@ -2033,6 +2033,47 @@ public class BoardViewTests
     }
 
     [AvaloniaFact]
+    public void Board_Keyboard_PlusMinusZoom_ArrowsPanWhileZoomed_EscClosesTheLog()
+    {
+        var game = Started();
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        var viewport = Named<BoardViewport>(view, "BoardViewport");
+
+        var fit = viewport.Pan;
+        Key(window, Avalonia.Input.Key.Left); // not zoomed in: nothing to pan
+        Assert.Equal(fit, viewport.Pan);
+
+        Key(window, Avalonia.Input.Key.OemPlus);
+        Key(window, Avalonia.Input.Key.Add);
+        Assert.Equal(1.25 * 1.25, viewport.Zoom, 6);
+        var centred = viewport.Pan;
+        Key(window, Avalonia.Input.Key.Left);
+        Assert.True(viewport.Pan.X > centred.X, $"pan {viewport.Pan} should move right of {centred}");
+        Key(window, Avalonia.Input.Key.Down);
+        Assert.True(viewport.Pan.Y < centred.Y);
+
+        Key(window, Avalonia.Input.Key.OemMinus);
+        Key(window, Avalonia.Input.Key.Subtract);
+        Key(window, Avalonia.Input.Key.OemMinus); // clamped at fit-to-window
+        Assert.Equal(BoardViewport.MinZoom, viewport.Zoom);
+        Assert.Null(game.State.Pending); // none of this touched the game
+
+        Key(window, Avalonia.Input.Key.L);
+        Assert.True(vm.IsLogOpen);
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.False(vm.IsLogOpen);
+    }
+
+    [AvaloniaFact]
+    public void Board_SmallWindow_TouchTargetsKeepTheFloor()
+    {
+        var (_, view) = Show(Board(Started()), 1024, 600);
+        var planeswalk = Named<Button>(view, "PlaneswalkButton");
+        Assert.True(planeswalk.Bounds.Height >= BoardView.MinTouchTarget, $"height {planeswalk.Bounds.Height}");
+    }
+
+    [AvaloniaFact]
     public void Board_TrackerPlayerButtons_AreNamedAfterThePlayer()
     {
         var (_, view) = Show(Board(Started(players: ["Ann", "Bob"])));

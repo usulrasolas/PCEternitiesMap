@@ -4,7 +4,7 @@
              xmlns:p="using:EternitiesMap.App.Presentation"
              x:Class="EternitiesMap.App.Views.ToastHost"
              x:DataType="vm:ToastsViewModel"
-             HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16"
+             HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="{DynamicResource Margin.Page}"
              MaxWidth="{DynamicResource ToastMaxWidth}"
              IsHitTestVisible="False">
   <!-- Toasts stack in the bottom-right corner of the board area (never over the panels' buttons), newest at the bottom; they never take clicks. -->

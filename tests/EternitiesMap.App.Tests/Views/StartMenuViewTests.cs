@@ -62,6 +62,26 @@ public sealed class StartMenuViewTests : IDisposable
         Assert.Contains(view.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("panel")); // the tabs sit on glass
     }
 
+    [AvaloniaTheory]
+    [InlineData(1920, 1080, 1.0)]
+    [InlineData(3840, 2160, 2.0)]
+    public void StartMenuView_ScalesAsAWholeAbove1080p(double width, double height, double scale)
+    {
+        var view = new StartMenuView { DataContext = _f.Menu() };
+        var window = new Window { Width = width, Height = height, Content = view };
+        window.Show();
+        window.UpdateLayout();
+
+        var scaler = view.GetVisualDescendants().OfType<LayoutTransformControl>().Single(c => c.Name == "Scaler");
+        var applied = scaler.LayoutTransform is Avalonia.Media.ScaleTransform t ? t.ScaleX : 1.0;
+        Assert.Equal(scale, applied, 6);
+        var newGame = view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "New Game");
+        var onScreen = newGame.TranslatePoint(new Point(0, newGame.Bounds.Height), window)!.Value.Y
+                       - newGame.TranslatePoint(default, window)!.Value.Y;
+        Assert.True(onScreen >= 64 * scale - 0.5, $"New Game is {onScreen} px tall on screen");
+        Assert.True(newGame.TranslatePoint(new Point(0, newGame.Bounds.Height), window)!.Value.Y <= height + 0.5);
+    }
+
     [AvaloniaFact]
     public void StartMenuView_Buttons_ReadableAndCentred()
     {
