@@ -50,13 +50,16 @@ public static partial class PackLoader
                 failures.Add(new PackLoadFailure(source.Name, folder, "pack.json not found"));
                 continue;
             }
-            var read = ManifestReader.Read(json);
-            if (read.Manifest is null)
+            try
             {
-                failures.Add(new PackLoadFailure(source.Name, folder, read.Error ?? "pack.json could not be read"));
-                continue;
+                var read = ManifestReader.Read(json);
+                if (read.Manifest is null)
+                {
+                    failures.Add(new PackLoadFailure(source.Name, folder, read.Error ?? "pack.json could not be read"));
+                    continue;
+                }
+                packs.Add(Build(source, folder, read, registry));
             }
-            try { packs.Add(Build(source, folder, read, registry)); }
             catch (Exception ex)
             {
                 failures.Add(new PackLoadFailure(source.Name, folder, $"pack couldn't be loaded: {ex.Message}"));
@@ -124,14 +127,32 @@ public static partial class PackLoader
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var cardWarnings = new List<string>();
         var skippedFieldByIndex = new Dictionary<int, string>();
+        // One listing per pack instead of one directory walk per card (quadratic for large packs). ListFiles has the
+        // same exact-case, no-links rules as FileExists; if it cannot be read, fall back to per-card checks so the
+        // error handling stays as it was.
+        List<string>? files = null;
+        var filesFailed = false;
+        HashSet<string>? exactFiles = null;
         HashSet<string>? filesByCaseInsensitivePath = null;
+        List<string>? Files()
+        {
+            if (files is null && !filesFailed)
+            {
+                try { files = source.ListFiles(folder).ToList(); }
+                catch (IOException) { filesFailed = true; }
+            }
+            return files;
+        }
         IReadOnlySet<string> ListImageFiles() =>
-            filesByCaseInsensitivePath ??= source.ListFiles(folder).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            filesByCaseInsensitivePath ??= (Files() ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool ImageExists(string image) => Files() is { } list
+            ? (exactFiles ??= list.ToHashSet(StringComparer.Ordinal)).Contains(image)
+            : source.FileExists(folder, image);
         foreach (var entry in m.Cards)
         {
             var label = CardLabel(m.Id, cardIdsByIndex, entry.Index);
-            var (card, reason, silent, field, note) = BuildCard(source, folder, m.Id, entry, optionIds, settingsById,
-                seen, registry, ListImageFiles);
+            var (card, reason, silent, field, note) = BuildCard(folder, m.Id, entry, optionIds, settingsById,
+                seen, registry, ListImageFiles, ImageExists);
             if (note is not null && !silent) Warn(cardWarnings, $"{label}: {note}");
             if (card is not null)
             {
@@ -294,9 +315,10 @@ public static partial class PackLoader
 
     /// <returns><c>Field</c> names the card field a skip is about (null when the reason is not about one field);
     /// <c>Note</c> is a warning about a loaded (or skipped) card that is not the skip reason.</returns>
-    private static (CardDef? Card, string Reason, bool Silent, string? Field, string? Note) BuildCard(IPackSource source, string folder,
+    private static (CardDef? Card, string Reason, bool Silent, string? Field, string? Note) BuildCard(string folder,
         string packId, CardEntry e, HashSet<string> optionIds, IReadOnlyDictionary<string, PackSettingDecl> settingsById,
-        HashSet<string> seen, BehaviourRegistry registry, Func<IReadOnlySet<string>> listImageFiles)
+        HashSet<string> seen, BehaviourRegistry registry, Func<IReadOnlySet<string>> listImageFiles,
+        Func<string, bool> imageExists)
     {
         string? note = null;
         (CardDef?, string, bool, string?, string?) Skip(string reason, string? field = null) => (null, reason, false, field, note);
@@ -335,7 +357,7 @@ public static partial class PackLoader
         if (hasImage)
         {
             if (!StaysInsidePack(e.Image!)) return Skip("image path must stay inside the pack folder");
-            if (!source.FileExists(folder, e.Image!))
+            if (!imageExists(e.Image!))
             {
                 var hint = listImageFiles().Contains(e.Image!) ? " (check upper/lower case)" : "";
                 return Skip($"image \"{e.Image}\" not found{hint}");

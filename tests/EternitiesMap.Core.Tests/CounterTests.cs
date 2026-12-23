@@ -97,6 +97,20 @@ public class CounterTests
     }
 
     [Fact]
+    public void AdjustCounter_SaturatesInsteadOfWrapping()
+    {
+        var g = Started(10);
+        var id = g.State.Active.Single().Id;
+        Assert.True(g.AdjustCounter(id, int.MaxValue).Ok);
+        Assert.True(g.AdjustCounter(id, int.MaxValue).Ok);
+        Assert.Equal(int.MaxValue, g.State.GetCounters(g.State.Active.Single()));
+        Assert.True(g.AdjustCounter(id, int.MinValue).Ok);
+        Assert.True(g.AdjustCounter(id, int.MinValue).Ok);
+        Assert.True(g.AdjustCounter(id, int.MinValue).Ok);
+        Assert.Equal(int.MinValue, g.State.GetCounters(g.State.Active.Single()));
+    }
+
+    [Fact]
     public void AdjustCounter_RefusedOffMap()
     {
         var game = Started(10);

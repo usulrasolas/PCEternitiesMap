@@ -14,7 +14,7 @@ public static class EventText
         Planeswalked { To.Count: 2 } w => Info($"Planeswalked to {w.To[0].Name} and {w.To[1].Name}"),
         Planeswalked w => Info($"Planeswalked to {string.Join(" and ", w.To.Select(c => c.Name))}"),
         PhenomenonEncountered p => Info($"Phenomenon: {p.Card.Name}"),
-        CountersChanged c => Info($"{c.Card.Name}: {c.To} {c.Card.CounterName ?? "counters"}"),
+        CountersChanged c => Info($"{c.Card.Name}: {c.To} {(string.IsNullOrWhiteSpace(c.Card.CounterName) ? "counters" : c.Card.CounterName)}"),
         CountersReset c => Info($"{c.Card.Name}: counters reset ({c.Reason})"),
         CardsReturned { Distant: false } c => Info($"{c.Cards.Count} {(c.Cards.Count == 1 ? "card" : "cards")} returned to the deck"),
         CardsReturned c => Info($"{c.Cards.Count} distant {(c.Cards.Count == 1 ? "card" : "cards")} returned to the deck"),

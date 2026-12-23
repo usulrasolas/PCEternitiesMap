@@ -33,8 +33,10 @@ public static partial class ManifestReader
             });
             return ReadRoot(doc.RootElement);
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
+            // InvalidOperationException: GetString()/property names throw on an unpaired surrogate escape
+            // (e.g. "\ud800"), which Parse itself accepts.
             return Fail("pack.json is not valid JSON: " + ex.Message);
         }
     }

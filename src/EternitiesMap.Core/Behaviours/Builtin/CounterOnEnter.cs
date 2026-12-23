@@ -9,7 +9,7 @@ internal sealed class CounterOnEnter(BehaviourParams p) : IBehaviour
 
     public void OnEnterActive(IBehaviourContext ctx, CardDef self)
     {
-        ctx.SetCounters(self, ctx.GetCounters(self) + _amount);
+        ctx.AddCounters(self, _amount);
         if (_message is not null) ctx.Emit(new Events.Reminder(self, ctx.Format(_message, self), false));
     }
 }

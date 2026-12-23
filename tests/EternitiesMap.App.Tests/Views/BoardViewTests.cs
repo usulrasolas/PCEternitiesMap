@@ -1957,6 +1957,79 @@ public class BoardViewTests
     }
 
     [AvaloniaFact]
+    public void Board_HeldActionKey_DoesNotRepeatTheAction()
+    {
+        var game = Started(players: ["Ann", "Bob", "Cy"]);
+        var vm = Board(game);
+        var (window, _) = Show(vm);
+
+        // Press and hold N: the OS repeats key-downs without a key-up; only the first may advance the turn.
+        for (var i = 0; i < 4; i++) window.KeyPress(Avalonia.Input.Key.N, RawInputModifiers.None, PhysicalKey.None, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Bob", game.State.Turns!.Active);
+        window.KeyRelease(Avalonia.Input.Key.N, RawInputModifiers.None, PhysicalKey.None, null);
+
+        Key(window, Avalonia.Input.Key.N); // a fresh press works again
+        Assert.Equal("Cy", game.State.Turns!.Active);
+
+        for (var i = 0; i < 3; i++) window.KeyPress(Avalonia.Input.Key.L, RawInputModifiers.None, PhysicalKey.None, null);
+        Assert.True(vm.IsLogOpen);
+        window.KeyRelease(Avalonia.Input.Key.L, RawInputModifiers.None, PhysicalKey.None, null);
+    }
+
+    [AvaloniaFact]
+    public void Board_Keyboard_EnterOnTabFocusedWalkTarget_Walks()
+    {
+        var game = Started();
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+
+        Key(window, Avalonia.Input.Key.Space);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        Assert.Null(vm.KeyboardTarget); // no arrow key used
+        Assert.True(CardAt(view, East).Focus(NavigationMethod.Tab));
+        Key(window, Avalonia.Input.Key.Enter);
+        Assert.Null(game.State.Pending);
+        Assert.Equal("P3", game.State.Active.Single().Name);
+    }
+
+    [AvaloniaFact]
+    public void Board_Overlay_DisablesTheBoardBehindIt_AndClosingRestoresFocus()
+    {
+        var game = Started(players: ["Ann", "Bob"]);
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        var diamond = Named<DiamondPanel>(view, "Diamond");
+        Assert.True(diamond.IsEffectivelyEnabled);
+
+        Key(window, Avalonia.Input.Key.C); // P0 has no automated chaos: the zoom overlay opens
+        Assert.IsType<ZoomOverlay>(vm.Overlay);
+        window.UpdateLayout();
+        Assert.False(diamond.IsEffectivelyEnabled);
+        Assert.False(Named<Button>(view, "NextTurnButton").IsEffectivelyEnabled);
+        Assert.True(Named<Panel>(view, "BoardContent").IsEffectivelyEnabled); // the overlay itself stays usable
+
+        Key(window, Avalonia.Input.Key.Escape);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.Null(vm.Overlay);
+        Assert.True(diamond.IsEffectivelyEnabled);
+        Assert.NotNull(window.FocusManager?.GetFocusedElement());
+        Key(window, Avalonia.Input.Key.N);
+        Assert.Equal("Bob", game.State.Turns!.Active);
+    }
+
+    [AvaloniaFact]
+    public void Board_TrackerPlayerButtons_AreNamedAfterThePlayer()
+    {
+        var (_, view) = Show(Board(Started(players: ["Ann", "Bob"])));
+        var names = view.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.DataContext is TrackerPlayer)
+            .Select(b => AutomationProperties.GetName(b)).ToList();
+        Assert.Equal(["Ann", "Bob"], names);
+    }
+
+    [AvaloniaFact]
     public void Board_Modal_DismissalRestoresOverlayDefaultOrBoardFocus()
     {
         // Modal over the bare board: focus returns to the board itself.

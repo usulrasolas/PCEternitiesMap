@@ -445,4 +445,36 @@ public sealed class UserSettingsTests : IDisposable
         Assert.False(File.Exists(FilePath + ".bad"));
         Assert.True(new JsonUserSettingsStore(FilePath).Load().Settings.UseScryfallImages);
     }
+
+    // An unpaired surrogate escape parses but throws InvalidOperationException when read as a string.
+    [Theory]
+    [InlineData("{ \"packSettings\": { \"a/b\": \"\\ud800\" } }")]
+    [InlineData("{ \"options\": { \"\\ud800\": true } }")]
+    [InlineData("{ \"game\": { \"phenomenonMode\": \"\\ud800\" } }")]
+    public void Load_UnpairedSurrogateEscape_ResetsInsteadOfThrowing(string json)
+    {
+        var (settings, warning) = new JsonUserSettingsStore(Write(json)).Load();
+        Assert.Equal(Reset + SavedAsBad, warning);
+        Assert.Equal(new UserSettings().Game, settings.Game);
+    }
+
+    [Fact]
+    public void Load_PathIsADirectory_WarnsThatSettingsCannotBeSaved()
+    {
+        Directory.CreateDirectory(FilePath);
+        var (settings, warning) = new JsonUserSettingsStore(FilePath).Load();
+        Assert.Equal(new UserSettings().Game, settings.Game);
+        Assert.NotNull(warning);
+        Assert.Contains("is a folder", warning);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("3")]
+    public void Load_NumericPhenomenonMode_IsAFieldReset(string mode)
+    {
+        var (settings, warning) = new JsonUserSettingsStore(Write("{ \"game\": { \"phenomenonMode\": \"" + mode + "\" } }")).Load();
+        Assert.Equal(FieldReset, warning);
+        Assert.Equal(new UserSettings().Game.PhenomenonMode, settings.Game.PhenomenonMode);
+    }
 }

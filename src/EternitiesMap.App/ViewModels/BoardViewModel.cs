@@ -212,10 +212,18 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             ShowReason(blocked);
             return;
         }
-        var result = action();
-        if (!result.Ok) ShowReason(result.Reason ?? "That can't be done right now");
-        Show(result.Events);
-        Refresh();
+        try
+        {
+            var result = action();
+            if (!result.Ok) ShowReason(result.Reason ?? "That can't be done right now");
+            // The engine has already changed: whatever happens while announcing it, the board must show the new state.
+            try { Show(result.Events); }
+            finally { Refresh(); }
+        }
+        // Input-driven commands are not always dispatched through Dispatcher jobs, so the UI-thread handler the
+        // crash reporter relies on may never see them; hand the exception over here. Without a reporter (tests,
+        // other hosts) or once it gives up, the exception propagates as before.
+        catch (Exception ex) when (CrashReporter.Current?.HandleUiException(ex) == true) { }
     }
 
     /// <summary>Turns events into toasts and queued modals; zooms cards whose chaos the players must resolve.</summary>

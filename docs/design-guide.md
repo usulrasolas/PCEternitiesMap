@@ -201,7 +201,7 @@ already applied. On top of that the board scales to the *window*:
 > **Screenshot note:** the committed images in `docs/design/` are current captures (1280×720; portrait 720×1280)
 > generated from `tests/EternitiesMap.App.Tests/Screenshots/ScreenshotTests.cs`. Full-resolution captures (including
 > 1920×1080, 3840×2160, portrait 1080×1920, the Scryfall download view, and the error-card gallery) are written to
-> `artifacts/screenshots/` and uploaded by CI as the `screenshots` artifact.
+> `artifacts/screenshots/` and uploaded by CI as the `screenshots-<os>` artifacts (one per test runner).
 
 ## 8. Avalonia notes (why the XAML looks the way it does)
 
@@ -219,6 +219,6 @@ already applied. On top of that the board scales to the *window*:
       add the real rendered pair to the script when adding a new surface.
 - [ ] Looks right at 1280×720, 1920×1080, 3840×2160 and portrait 1080×1920. The screenshot tests in
       `tests/EternitiesMap.App.Tests/Screenshots/ScreenshotTests.cs` produce current captures of these sizes; CI
-      uploads them as the `screenshots` artifact.
+      uploads them as the `screenshots-<os>` artifacts.
 - [ ] Glow colours keep their one meaning (section 2).
 - [ ] Nothing touches the window edge; layering is as in section 3.

@@ -1,11 +1,16 @@
 namespace EternitiesMap.Packs.Images;
 
-/// <summary>Serialises callers so consecutive requests start at least <c>minInterval</c> apart.</summary>
+/// <summary>
+/// Serialises callers so consecutive requests start at least <c>minInterval</c> apart. Intervals are measured on the
+/// monotonic <see cref="TimeProvider.GetTimestamp"/> clock, so a wall-clock change (NTP correction, manual change,
+/// VM resume) can neither stall the queue nor void a pending pause.
+/// </summary>
 public sealed class RequestGate(TimeSpan minInterval, TimeProvider time)
 {
     private readonly SemaphoreSlim _turn = new(1, 1);
     private readonly object _lock = new();
-    private DateTimeOffset _nextAllowed = DateTimeOffset.MinValue;
+    /// <summary>Monotonic timestamp before which no request may start; null = no restriction yet.</summary>
+    private long? _nextAllowed;
 
     public async Task WaitAsync(CancellationToken ct)
     {
@@ -34,22 +39,30 @@ public sealed class RequestGate(TimeSpan minInterval, TimeProvider time)
         while (true)
         {
             TimeSpan wait;
-            lock (_lock) wait = _nextAllowed - time.GetUtcNow();
+            lock (_lock) wait = Remaining(time.GetTimestamp());
             if (wait <= TimeSpan.Zero) break;
             // Re-check after the delay: a Pause() may have moved _nextAllowed meanwhile.
             await Task.Delay(wait, time, ct).ConfigureAwait(false);
         }
-        lock (_lock) _nextAllowed = DateTimeOffset.Compare(_nextAllowed, time.GetUtcNow() + minInterval) > 0
-            ? _nextAllowed : time.GetUtcNow() + minInterval;
+        lock (_lock)
+        {
+            var now = time.GetTimestamp();
+            _nextAllowed = Later(now) + ToTimestampTicks(minInterval);
+        }
     }
 
     /// <summary>Delays the next request by an extra <paramref name="extra"/> (used after HTTP 429).</summary>
     public void Pause(TimeSpan extra)
     {
-        lock (_lock)
-        {
-            var now = time.GetUtcNow();
-            _nextAllowed = (_nextAllowed > now ? _nextAllowed : now) + extra;
-        }
+        lock (_lock) _nextAllowed = Later(time.GetTimestamp()) + ToTimestampTicks(extra);
     }
+
+    private TimeSpan Remaining(long now) =>
+        _nextAllowed is { } next && next > now ? time.GetElapsedTime(now, next) : TimeSpan.Zero;
+
+    /// <summary>The later of <paramref name="now"/> and the current restriction.</summary>
+    private long Later(long now) => _nextAllowed is { } next && next > now ? next : now;
+
+    private long ToTimestampTicks(TimeSpan span) =>
+        (long)Math.Ceiling(span.TotalSeconds * time.TimestampFrequency);
 }

@@ -19,6 +19,7 @@ public sealed class BoardViewport : Panel
     public const double MinZoom = 1.0;
     public const double MaxZoom = 4.0;
     private const double DragThreshold = 6; // px: below this a press is a click/tap, not a pan
+    private const double TouchDragThreshold = 12; // px: a finger slides further than a mouse during an intended tap
 
     private readonly MatrixTransform _transform = new();
     private ScreenLayout? _layout;
@@ -283,7 +284,11 @@ public sealed class BoardViewport : Panel
         if (!_dragging)
         {
             var delta = position - _pressPoint;
-            if (Math.Abs(delta.X) < DragThreshold && Math.Abs(delta.Y) < DragThreshold) return;
+            var threshold = e.Pointer.Type == PointerType.Touch ? TouchDragThreshold : DragThreshold;
+            if (Math.Abs(delta.X) < threshold && Math.Abs(delta.Y) < threshold) return;
+            // Nothing to pan (e.g. fit-to-window zoom): leave the pointer alone so the press can still end as a tap
+            // on the card instead of being captured by a drag that cannot move anything.
+            if (ClampPan(_dragStartPan + delta, Zoom) == Pan) return;
             _dragging = true;
             e.Pointer.Capture(this);
         }

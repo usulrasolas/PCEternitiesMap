@@ -366,6 +366,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         {
             started = TryStartGame();
         }
+        // See BoardViewModel.Run: a click-driven command may bypass the dispatcher's unhandled-exception event.
+        catch (Exception ex) when (CrashReporter.Current?.HandleUiException(ex) == true) { }
         finally
         {
             // After a successful start this menu is being replaced; it stays disabled so a second click can't start another game.
@@ -419,6 +421,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
             return false;
         }
         // Started: a refusal or startup summary is stale when the players come back; a failed save still matters.
+        _startupBanner = null;
         SetBanner(_saveError);
         _startGame(game, _services, start.Events);
         return true;
@@ -476,6 +479,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("EternitiesMap.App.credits.txt");
         if (stream is null) return "";
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        // The version is shown here because a GUI build has no console to print --version to on Windows.
+        return $"Eternities Map {CrashLog.AppVersion}\n\n{reader.ReadToEnd()}";
     }
 }

@@ -12,6 +12,10 @@ public interface IBehaviourContext
     /// <summary>Emits CountersReset (resetReason given and value 0) or CountersChanged, then notifies the card's behaviours.</summary>
     void SetCounters(CardDef card, int value, string? resetReason = null);
 
+    /// <summary>Adds <paramref name="delta"/> to the card's counters, saturating at the int range instead of wrapping.</summary>
+    void AddCounters(CardDef card, int delta) =>
+        SetCounters(card, (int)Math.Clamp((long)GetCounters(card) + delta, int.MinValue, int.MaxValue));
+
     void Emit(GameEvent e);
     void SetPending(Pending pending);
 
