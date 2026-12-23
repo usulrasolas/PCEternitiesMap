@@ -239,29 +239,32 @@ public sealed class ScryfallDiskCacheTests : IDisposable
     }
 
     [Fact]
-    public void Cache_Construction_SweepsStaleTempFiles()
+    public void Cache_Construction_SweepsStaleTempFiles_ButNotFreshOnes()
     {
         Directory.CreateDirectory(_dir);
         var stale = Path.Combine(_dir, "abc.def.tmp");
+        var fresh = Path.Combine(_dir, "in-flight.tmp"); // another running instance's download
         var unrelated = Path.Combine(_dir, "keep.txt");
         File.WriteAllBytes(stale, [1, 2, 3]);
+        File.SetLastWriteTimeUtc(stale, DateTime.UtcNow - ScryfallDiskCache.StaleTempAge - TimeSpan.FromMinutes(1));
+        File.WriteAllBytes(fresh, [1, 2, 3]);
         File.WriteAllBytes(unrelated, [1]);
         _ = new ScryfallDiskCache(_dir);
         Assert.False(File.Exists(stale));
+        Assert.True(File.Exists(fresh));
         Assert.True(File.Exists(unrelated));
     }
 
     [Fact]
-    public void Cache_Store_SweepsStaleTempFiles()
+    public void Cache_Store_LeavesOtherTempFilesAlone()
     {
         var cache = new ScryfallDiskCache(_dir);
         Directory.CreateDirectory(_dir);
-        var stale = Path.Combine(_dir, "stale.tmp");
-        File.WriteAllBytes(stale, [1, 2, 3]);
+        var other = Path.Combine(_dir, "other-instance.tmp");
+        File.WriteAllBytes(other, [1, 2, 3]);
         var path = cache.Store(Id, Jpeg);
         Assert.NotNull(path);
-        Assert.False(File.Exists(stale));
-        Assert.Single(Files());
+        Assert.True(File.Exists(other));
     }
 
     [Fact]

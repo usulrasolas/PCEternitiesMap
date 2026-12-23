@@ -81,7 +81,6 @@ public sealed class ScryfallDiskCache
             try
             {
                 Directory.CreateDirectory(_directory);
-                SweepTempFiles();
                 _writeTemp(temp, bytes);
                 File.Move(temp, final, overwrite: true);
                 // Keep one file per id: drop a stale copy with the other extension (best effort; never fails the store).
@@ -113,14 +112,22 @@ public sealed class ScryfallDiskCache
         }
     }
 
-    /// <summary>Deletes leftover temp files from crashed/failed stores (best effort, never throws).</summary>
+    /// <summary>A temp file older than this was left by a crash, not by a store still in progress.</summary>
+    internal static readonly TimeSpan StaleTempAge = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Deletes temp files left by crashed stores, once when the cache is opened (best effort, never throws).
+    /// A failed store removes its own temp file.
+    /// </summary>
     private void SweepTempFiles()
     {
         try
         {
             if (!Directory.Exists(_directory)) return;
+            // Only stale ones: a fresh temp file may be another running instance's download in flight.
+            var cutoff = DateTime.UtcNow - StaleTempAge;
             foreach (var temp in Directory.EnumerateFiles(_directory, "*.tmp", SearchOption.TopDirectoryOnly))
-                TryDelete(temp);
+                if (File.GetLastWriteTimeUtc(temp) < cutoff) TryDelete(temp);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }

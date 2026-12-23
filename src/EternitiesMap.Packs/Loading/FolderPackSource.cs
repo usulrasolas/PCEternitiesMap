@@ -116,7 +116,7 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
             var packAttributes = GetExistingAttributes(packDir);
             if (packAttributes is null) return null;
             if ((packAttributes.Value & FileAttributes.Directory) == 0
-                || (packAttributes.Value & FileAttributes.ReparsePoint) != 0)
+                || IsLink(packDir, packAttributes.Value))
                 return null;
 
             var exists = ExactPathWalker.FileExists(relativePath, rel =>
@@ -154,7 +154,7 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
             var packAttributes = GetExistingAttributes(packDir);
             if (packAttributes is null) return false;
             if ((packAttributes.Value & FileAttributes.Directory) == 0
-                || (packAttributes.Value & FileAttributes.ReparsePoint) != 0)
+                || IsLink(packDir, packAttributes.Value))
                 return false;
             return ExactPathWalker.FileExists(relativePath, rel =>
             {
@@ -181,7 +181,7 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
             var packAttributes = GetExistingAttributes(packDir);
             if (packAttributes is null) return [];
             if ((packAttributes.Value & FileAttributes.Directory) == 0
-                || (packAttributes.Value & FileAttributes.ReparsePoint) != 0)
+                || IsLink(packDir, packAttributes.Value))
                 return [];
             var files = new List<string>();
             void Walk(string physical, string relative)
@@ -230,7 +230,7 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
                 {
                     throw new IOException(ex.Message, ex);
                 }
-                if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if (IsLink(path, attributes)) continue;
                 entries.Add((Path.GetFileName(path), (attributes & FileAttributes.Directory) != 0));
             }
             return entries;
@@ -327,6 +327,27 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
         }
     }
 
+    /// <summary>
+    /// True for a symbolic link or junction, which packs may not use to reach outside their folder. On Windows the
+    /// reparse-point attribute alone is not enough: cloud-sync placeholders (OneDrive Files On-Demand and similar)
+    /// carry it too without being links, and treating them as links would hide every pack unzipped into a synced
+    /// folder. Only an entry that actually names a link target counts; a target that cannot be read fails closed.
+    /// </summary>
+    internal static bool IsLink(string path, FileAttributes attributes)
+    {
+        if ((attributes & FileAttributes.ReparsePoint) == 0) return false;
+        if (!OperatingSystem.IsWindows()) return true;
+        try
+        {
+            FileSystemInfo info = (attributes & FileAttributes.Directory) != 0 ? new DirectoryInfo(path) : new FileInfo(path);
+            return info.LinkTarget is not null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
     /// <summary>True when an existing component of the path (or its tail) is a link; attribute errors fail closed.</summary>
     private static bool PathContainsReparsePoint(string packDir, string fullPath)
     {
@@ -348,7 +369,7 @@ public sealed class FolderPackSource(string root, string name) : IPackSource
         try
         {
             var attributes = File.GetAttributes(path);
-            return (attributes & FileAttributes.ReparsePoint) != 0;
+            return IsLink(path, attributes);
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {

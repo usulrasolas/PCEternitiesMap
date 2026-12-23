@@ -27,6 +27,19 @@ public class PackCatalogTests
     }
 
     [Fact]
+    public void Catalog_UserPackThatLoadsNoCards_StillReplaces_ButWarns()
+    {
+        var builtIn = new InMemoryPackSource("built-in").Add("pca", Pack("pca", "a", "b", "c"), "a.jpg");
+        var user = new InMemoryPackSource("user").Add("mine", Pack("pca", "z")); // its image is missing
+        var cat = PackCatalog.Load(builtIn, user, Registry);
+        var entry = Assert.Single(cat.Packs);
+        Assert.True(entry.OverridesBuiltIn);
+        Assert.Empty(entry.Pack.Cards);
+        Assert.Contains(entry.Pack.Warnings, w => w.StartsWith("This user pack replaces the built-in", StringComparison.Ordinal)
+            && w.Contains("(3 cards)") && w.Contains("\"mine\""));
+    }
+
+    [Fact]
     public void Catalog_SourceFor_IsWinningPacksSource()
     {
         var builtIn = new InMemoryPackSource("built-in").Add("pca", Pack("pca", "a"), "a.jpg").Add("pcb", Pack("pcb", "a"), "a.jpg");
