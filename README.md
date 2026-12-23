@@ -17,7 +17,18 @@ Download **Eternities Map 2.0.0** from [GitHub Releases](https://github.com/usul
 
 Each archive is self-contained (no .NET install required), works offline with the bundled packs and images, and contains `packs/` plus the licence and notice files. Verify your download against `SHA256SUMS.txt` on the release page.
 
-**Verification and signing status:** 2.0.0 has been smoke-tested on real Windows and Linux machines; real-machine macOS verification is still in progress (CI tests and publishes both macOS architectures). Release binaries are not code-signed or notarized: Windows may show a SmartScreen prompt, and macOS Gatekeeper may warn on launch (macOS binaries are ad-hoc signed only).
+**Verification and signing status:** 2.0.0 has been smoke-tested on real Windows and Linux machines; real-machine macOS verification is still in progress (CI tests and publishes both macOS architectures). Release binaries are not code-signed or notarized (macOS binaries are ad-hoc signed only), so the operating system will ask before the first launch:
+
+- **Windows:** SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+- **macOS** (steps not yet confirmed on a real Mac): the download is a plain executable, not an `.app` bundle, and Gatekeeper blocks it on first launch. Either open **System Settings → Privacy & Security** and choose **Open Anyway** after the first attempt, or clear the download flag in Terminal from the unzipped folder and start it there:
+
+  ```bash
+  xattr -dr com.apple.quarantine .
+  ```
+
+  ```bash
+  ./EternitiesMap
+  ```
 
 ## Features
 
@@ -78,4 +89,4 @@ Data is stored in the platform's user application-data folder (`%APPDATA%\Eterni
 
 ## License and credits
 
-This project is licensed under the GNU GPL v3 — see [LICENSE](LICENSE). The embedded Planewalker and Planewalker Dings fonts remain separately licensed under the SIL Open Font License 1.1 ([`OFL.txt`](src/EternitiesMap.App/Assets/Fonts/OFL.txt)). It is an unofficial fan project, not endorsed by Wizards of the Coast; Magic: The Gathering, Planechase, and all card art and assets belong to their original owners. Third-party library/font notices are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt); card-set credits, font licences, and symbol provenance are listed in [`src/EternitiesMap.App/Assets/credits.txt`](src/EternitiesMap.App/Assets/credits.txt) and [`docs/design-guide.md`](docs/design-guide.md).
+This project's code is licensed under the GNU GPL v3 — see [LICENSE](LICENSE). The card images under `packs/` are not covered by that licence: official cards belong to Wizards of the Coast, and the fan-made sets belong to their creators and are included with their permission. The embedded Planewalker and Planewalker Dings fonts remain separately licensed under the SIL Open Font License 1.1 ([`OFL.txt`](src/EternitiesMap.App/Assets/Fonts/OFL.txt)). Eternities Map is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Third-party library/font notices are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt); card-set credits, font licences, and symbol provenance are listed in [`src/EternitiesMap.App/Assets/credits.txt`](src/EternitiesMap.App/Assets/credits.txt) and [`docs/design-guide.md`](docs/design-guide.md).

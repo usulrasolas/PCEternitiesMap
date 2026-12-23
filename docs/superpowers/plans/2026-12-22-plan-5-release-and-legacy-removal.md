@@ -44,7 +44,8 @@ How `.github/workflows/ci.yml` handles `v*` tags:
 - Verifies publish layout (`packs/` with 14 built-in packs, byte-identical `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `OFL.txt`, and zero `.pdb` files).
 - Ad-hoc signs macOS binaries (`codesign --force --sign -`).
 - Smoke-tests `EternitiesMap --version` (or `EternitiesMap.exe --version`) and requires the output to match `<version>` (optionally followed by `+<commit>`).
-- Verifies the exact four zip artifacts exist, writes deterministic `SHA256SUMS.txt`, and idempotently creates or updates the GitHub release (uploading with `--clobber` if the release already exists).
+- Starts the published app and requires it to stay up for 15 seconds without writing a crash report.
+- Verifies the exact four zip artifacts exist, writes `SHA256SUMS.txt`, and creates the GitHub release. An existing **draft** release is refilled; an already **published** release is never overwritten (builds are not reproducible), so a rebuild needs a new tag.
 - Tags containing `-` (for example `v2.0.0-rc.1`) are automatically published with `--prerelease`.
 
 - [ ] *(Optional dry-run)* Tag and push a prerelease candidate:
@@ -102,7 +103,7 @@ Create a dedicated branch and PR (e.g. `chore/remove-legacy-vb`) only after Task
   ```
 - [ ] Confirm `tools/PackConverter/data/` and `tools/PackConverter/reviewed-unsupported.json` remain intact (or explicitly update `ConverterTests` only if intentionally retiring converter checks).
 - [ ] Remove obsolete `EternitiesMap/obj/...` entries from `.gitignore`.
-- [ ] Update `Directory.Build.props` for post-2.0 development (remove `<VersionSuffix>preview</VersionSuffix>` or bump `<VersionPrefix>` to the next dev version, e.g. `2.1.0` with `preview`).
+- [x] Update `Directory.Build.props` for post-2.0 development (done early: `2.0.1` with `preview`, so development builds sort above the released 2.0.0).
 - [ ] Update docs to remove legacy-retained wording:
   - `README.md`: update the intro paragraph to reflect that 2.0 is the only app in the repository (legacy 1.x remains in git history / tags).
   - `docs/parity-checklist.md`: check off the final release-readiness item.
