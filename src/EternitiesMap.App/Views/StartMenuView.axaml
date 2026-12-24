@@ -35,7 +35,7 @@
     </Border>
 
     <Border Grid.Row="1" Classes="panel" Margin="16,16,16,4" Padding="{DynamicResource Pad.Panel}">
-    <TabControl>
+    <TabControl SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="{x:Static app:Strings.StartMenu_TabGameModes}" FontFamily="{DynamicResource TitleFont}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
           <StackPanel Classes="page">
@@ -47,6 +47,17 @@
       <TabItem Header="{x:Static app:Strings.StartMenu_TabSettings}" FontFamily="{DynamicResource TitleFont}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
           <StackPanel Classes="page">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{x:Static app:Strings.Language_Heading}" FontWeight="SemiBold" />
+              <ComboBox Name="LanguageBox" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}"
+                        IsEnabled="{Binding CanChangeLanguage}" MinWidth="320">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LanguageOption">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
             <CheckBox Content="{x:Static app:Strings.Settings_DistanceReset}" IsChecked="{Binding DistanceReset}" />
             <CheckBox Content="{x:Static app:Strings.Settings_PreTranslateReset}" IsChecked="{Binding PreTranslateReset}" />
             <CheckBox Content="{x:Static app:Strings.Settings_ResetOnReturn}" IsChecked="{Binding ResetOnReturn}" />

@@ -60,12 +60,29 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         ReleaseImages();
     }
 
+    /// <summary>The start menu in use (the one shown again when the players leave a game); null before the first.</summary>
+    public StartMenuViewModel? Menu => _menu;
+
     /// <summary>Shows the start menu; the same instance is shown again when the players leave a game.</summary>
-    public void ShowMenu(StartMenuViewModel menu)
+    /// <param name="recreate">Builds a new menu when the language changes; null: the menu is kept as it is.</param>
+    public void ShowMenu(StartMenuViewModel menu, Func<StartMenuViewModel>? recreate = null)
     {
         _menu = menu;
         menu.ShowError = (card, details) => ShowNotice(card, details);
+        menu.LanguageChanged = recreate is null ? null : () => Rebuild(menu, recreate);
         Current = menu;
+    }
+
+    private void Rebuild(StartMenuViewModel old, Func<StartMenuViewModel> recreate)
+    {
+        if (!ReferenceEquals(Current, old)) return;
+        // Card packs carry translated text too.
+        old.Services.Reload();
+        var menu = recreate();
+        menu.ContinueFrom(old);
+        // Through a different screen first: the view would otherwise be reused, keeping its x:Static text.
+        Current = new PlaceholderViewModel("");
+        ShowMenu(menu, recreate);
     }
 
     /// <summary>The error card shown over everything; null when there is none.</summary>

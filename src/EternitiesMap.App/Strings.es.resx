@@ -191,4 +191,6 @@
   <data name="CardSets_IncludePlanes" xml:space="preserve"><value>Incluir planos</value></data>
   <data name="CardSets_IncludePhenomena" xml:space="preserve"><value>Incluir fenómenos</value></data>
   <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
+  <data name="Language_Heading" xml:space="preserve"><value>Idioma</value></data>
+  <data name="Language_System" xml:space="preserve"><value>Predeterminado del sistema</value></data>
 </root>

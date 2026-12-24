@@ -60,7 +60,13 @@ public sealed class AppServices
     public ResolvedPackSettings Resolve() => new(Catalog, Settings);
 
     /// <summary>Re-scans the pack folders (e.g. after the user adds a mod).</summary>
-    public void Reload() => (Catalog, StartupWarnings) = Scan();
+    public void Reload()
+    {
+        // The language may have changed since the warning was written.
+        if (_settingsWarning is not null)
+            _settingsWarning = _store.WarningIn(CultureInfo.CurrentUICulture) ?? _settingsWarning;
+        (Catalog, StartupWarnings) = Scan();
+    }
 
     /// <summary>The catalog and the warnings to show; sets <see cref="LogWarnings"/> to the same list in English.</summary>
     private (PackCatalog, IReadOnlyList<string>) Scan()

@@ -17,6 +17,9 @@ namespace EternitiesMap.App.ViewModels;
 
 public sealed record PhenomenonModeOption(PhenomenonMode Mode, string Label);
 
+/// <summary>A choice in the language picker; an empty <paramref name="Code"/> follows the operating system.</summary>
+public sealed record LanguageOption(string Code, string Label);
+
 /// <summary>
 /// The start menu (spec §8.3). Every settings change is saved at once; a failed save shows a banner and the
 /// app keeps going with the in-memory settings. New Game builds the deck and the game and hands it to
@@ -79,6 +82,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
             new(PhenomenonMode.Official, Strings.Phenomena_Official),
             new(PhenomenonMode.OnMap, Strings.Phenomena_OnMap),
         ];
+
+        Languages = [new("", Strings.Language_System), .. UiLanguage.Supported.Select(c => new LanguageOption(c, UiLanguage.Label(c)))];
 
         _loading = true;
         var g = services.Settings.Game;
@@ -182,7 +187,11 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     internal static string Megabytes(double megabytes) =>
         string.Format(CultureInfo.CurrentUICulture, Strings.Cache_Megabytes, megabytes);
 
-    partial void OnIsDownloadingChanged(bool value) => RefreshImageCacheText();
+    partial void OnIsDownloadingChanged(bool value)
+    {
+        RefreshImageCacheText();
+        OnPropertyChanged(nameof(CanChangeLanguage));
+    }
 
     private bool CanClearImageCache() => _downloader is not null && !IsDownloading && _downloader.Cache.SizeBytes() > 0;
 
@@ -382,6 +391,44 @@ public sealed partial class StartMenuViewModel : ViewModelBase
 
     partial void OnHellrideChanceChanged(int value) =>
         UpdateGame(g => g with { PhenomenonHellrideChance = Math.Clamp(value, 0, 100) });
+
+    public IReadOnlyList<LanguageOption> Languages { get; }
+
+    /// <summary>
+    /// The saved language. A saved code this build doesn't have shows as "System default" and stays saved until
+    /// the players pick something else.
+    /// </summary>
+    public LanguageOption SelectedLanguage
+    {
+        get => Languages.FirstOrDefault(l => l.Code == _services.Settings.Language) ?? Languages[0];
+        set
+        {
+            if (value is null || value == SelectedLanguage || IsDownloading) return;
+            Update(s => s with { Language = value.Code });
+            UiLanguage.Apply(UiLanguage.Resolve(value.Code, UiLanguage.OperatingSystem));
+            // Posted: the rebuild replaces the very view whose combo box is still raising this change.
+            _dispatcher.Post(() => LanguageChanged?.Invoke());
+        }
+    }
+
+    /// <summary>The language was changed and every text this menu holds is stale (set by the main window).</summary>
+    public Action? LanguageChanged { get; set; }
+
+    /// <summary>A download reports into this menu, so the menu isn't replaced while one runs.</summary>
+    public bool CanChangeLanguage => !IsDownloading;
+
+    /// <summary>The open tab (<see cref="TabNames"/>), kept when the menu is rebuilt.</summary>
+    [ObservableProperty]
+    private int _selectedTab;
+
+    /// <summary>Carries over what isn't saved in the settings: the players, the open tab and a failed save.</summary>
+    internal void ContinueFrom(StartMenuViewModel previous)
+    {
+        foreach (var player in previous.Players.Names) Players.Names.Add(new PlayerNameViewModel(player.Name));
+        Players.NewName = previous.Players.NewName;
+        SelectedTab = previous.SelectedTab;
+        if (previous._saveError is { } error) SetBanner(_saveError = error);
+    }
 
     private void UpdateGame(Func<GameSettings, GameSettings> change) => Update(s => s with { Game = change(s.Game) });
 

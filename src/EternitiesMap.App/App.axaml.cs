@@ -46,6 +46,7 @@ public partial class App : Application
                     + $"{unclean.StartedUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"}, version {unclean.Version ?? "unknown"})");
             // The interface language, before any text is produced: the system's until the settings have been read.
             var system = System.Globalization.CultureInfo.CurrentUICulture;
+            UiLanguage.OperatingSystem = system;
             UiLanguage.Apply(UiLanguage.Resolve("", system));
             var services = AppServices.Load(AppPaths.BuiltInPacks(AppContext.BaseDirectory), AppPaths.UserPacks(),
                 new JsonUserSettingsStore(AppPaths.SettingsFile()),
@@ -69,16 +70,16 @@ public partial class App : Application
                         appLog.Write("Images: " + message);
                     }, scryfallCache, useScryfall),
                 downloader, ui);
-            var menu = new StartMenuViewModel(services, links, main.ShowGame, AppPaths.UserPacks(), new SystemRandom(), downloader, ui);
+            StartMenuViewModel NewMenu() => new(services, links, main.ShowGame, AppPaths.UserPacks(), new SystemRandom(), downloader, ui);
             window = new MainWindow { DataContext = main };
             window.Closed += (_, _) =>
             {
                 uiThreadWatch?.Dispose();
-                menu.CancelDownloadCommand.Execute(null);
+                main.Menu?.CancelDownloadCommand.Execute(null);
                 main.Dispose();
                 http.Dispose();
             };
-            main.ShowMenu(menu);
+            main.ShowMenu(NewMenu(), NewMenu);
             crashes.Context = main.DescribeState;
             crashes.PlayerNames = main.PlayerNames;
             main.CopyText = text => window.Clipboard is { } clipboard
