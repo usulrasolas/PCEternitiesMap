@@ -87,7 +87,7 @@ public sealed class AppLog
         // One entry, one line: the tail in a report and the size cap both count lines.
         var text = (message ?? "").ReplaceLineEndings(" ").Trim();
         if (text.Length > MaxLineLength) text = text[..MaxLineLength] + "…";
-        return $"{utc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture)} {_redactor.Redact(text)}";
+        return $"{utc.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture)} {_redactor.Redact(text).ReplaceLineEndings(" ")}";
     }
 
     private void Append(string line)

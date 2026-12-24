@@ -47,7 +47,7 @@ body:
     id: error-code
     attributes:
       label: Error code
-      description: The eight-character code under the error card ("Error code 1a2b3c4d"), also the "Fingerprint" line of the crash report. The same bug gives the same code for everyone.
+      description: The eight-character code under the error card ("Error code 1a2b3c4d"), also the "Fingerprint" line of the crash report. The same bug usually gives the same code, so it helps find earlier reports of it.
       placeholder: 1a2b3c4d
   - type: input
     id: card-sets

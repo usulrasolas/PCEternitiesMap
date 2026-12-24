@@ -108,6 +108,24 @@ public sealed class CrashReporter(CrashLog log)
         return path;
     }
 
+    /// <summary>
+    /// <paramref name="text"/> with the home folder, user name and players' names taken out, as in a report; when that
+    /// can't be done in full, a plain sentence instead of the text. Never throws.
+    /// </summary>
+    public string? Clean(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return text;
+        try
+        {
+            var cleaned = Log.Redactor.Redact(text, KnownPlayerNames());
+            return Redactor.IsIncomplete(cleaned) ? "The details are in the crash report." : cleaned;
+        }
+        catch (Exception)
+        {
+            return "The details are in the crash report.";
+        }
+    }
+
     /// <summary>The names from <see cref="PlayerNames"/> added to those seen before. Never throws.</summary>
     private IReadOnlyList<string> KnownPlayerNames()
     {
@@ -205,7 +223,9 @@ public sealed class CrashReporter(CrashLog log)
         // while showing the card (a subscriber, the view) is reported here and never leaves. The card is up as far
         // as the window's state goes, and it counts towards the loop guard: an error while showing the card is the
         // loop the guard exists for.
-        try { main.ShowNotice(card, details, path, card.Severity >= ErrorSeverity.Degraded ? _quit : null, ErrorFingerprint.Of(exception)); }
+        // What is shown is cleaned like the report: the details are an exception message (paths, names), they are
+        // screenshotted, and they become the title of a public GitHub issue.
+        try { main.ShowNotice(card, Clean(details), path, card.Severity >= ErrorSeverity.Degraded ? _quit : null, ErrorFingerprint.Of(exception)); }
         catch (Exception showing) { Report(showing, fatal: false, card); }
         _shown = main.Notice;
         return _shown is not null;

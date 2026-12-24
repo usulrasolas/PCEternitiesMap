@@ -42,11 +42,14 @@ public sealed class CrashLog
     /// Test seam: controls the timestamp used for report names and the report's Time line, and whose home folder and
     /// user name are taken out of the report (null: this machine's).
     /// </summary>
+    /// <summary>What reports are cleaned with; the same cleaning is applied to what is shown on screen (CrashReporter).</summary>
+    internal Redactor Redactor => _redactor;
+
     internal CrashLog(string folder, Func<DateTime> now, Redactor? redactor = null)
     {
         Folder = folder;
         _now = now;
-        _redactor = redactor ?? Redactor.ForThisMachine();
+        _redactor = redactor ?? Redactor.Machine;
     }
 
     /// <summary>The path written, or null when it couldn't be written (a crash report must never throw).</summary>
@@ -63,6 +66,10 @@ public sealed class CrashLog
             var state = _redactor.Redact(string.IsNullOrWhiteSpace(context) ? "(not available)" : context, playerNames);
             var recent = _redactor.Redact(recentLog is { Count: > 0 } ? string.Join(Environment.NewLine, recentLog) : "(nothing logged)", playerNames);
             var error = _redactor.Redact(Text(exception), playerNames);
+            // The header must not promise what did not happen.
+            var review = Redactor.IsIncomplete(state) || Redactor.IsIncomplete(recent) || Redactor.IsIncomplete(error)
+                ? $"READ THIS REPORT BEFORE SENDING IT. Part of it could not be cleaned ({Redactor.IncompleteMark} below): it can hold your home folder, your user name or the players' names."
+                : "Please review this report before sending it. Taken out automatically: your home folder (now ~), your user name (now <user>) and the players' names (now Player 1, Player 2, ...). What can remain: the names of your own card-set folders, a player name of one Latin letter, unusual spellings of a path (a Windows short name like ANNIKA~1), and your time zone (the UTC offset on the Time line).";
             var fingerprint = ErrorFingerprint.Of(exception);
             lock (_gate)
             {
@@ -83,7 +90,7 @@ public sealed class CrashLog
                     OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})
                     Runtime: {RuntimeInformation.FrameworkDescription}, culture {CultureInfo.CurrentCulture.Name}
 
-                    Please review this report before sending it. Taken out automatically: your home folder (now ~), your user name (now <user>) and the players' names (now Player 1, Player 2, ...). What can remain: the names of your own card-set folders, and your time zone (the UTC offset on the Time line).
+                    {review}
 
                     What were you doing just before this happened? (add it here)
 

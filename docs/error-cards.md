@@ -54,7 +54,7 @@ The header starts with three lines that format 1 did not have (`CrashLog`):
 
 The other header lines are as before, `Error card (shown, or only named): …` included. The body has three sections, in this order: `===== State =====`, `===== Recent log =====` (the newest 50 lines of the app log, oldest first), `===== Exception =====`.
 
-The fingerprint is the first 8 hex characters of the SHA-256 of: the full type name of the root-cause exception, then its top 5 stack frames as `Namespace.Type.Method`. An `AggregateException` with one inner exception, a `TargetInvocationException` and a `TypeInitializationException` are unwrapped to what they wrap. File paths, line numbers, parameter lists, the message and the numbers the compiler gives lambdas and async methods are left out, so the same bug gives the same fingerprint on every machine and, as long as those five methods keep their names, in every build. An exception that was never thrown has no frames and is fingerprinted by its type alone.
+The fingerprint is the first 8 hex characters of the SHA-256 of: the full type name of the root-cause exception, then its top 5 stack frames as `Namespace.Type.Method`. An `AggregateException` (its first inner exception), a `TargetInvocationException`, a `TypeInitializationException` and the engine's `BehaviourFailedException` are unwrapped to what they wrap. File paths, line numbers, parameter lists, the message and the numbers the compiler gives lambdas and async methods are left out, so the same bug usually gives the same fingerprint on every machine. Not always: the runtime can fold small methods into their callers as code warms up, which changes the frames, and the same fault reached by two routes has two stacks. Treat a matching code as strong evidence of the same bug, and a different code as no evidence either way. An exception that was never thrown has no frames and is fingerprinted by its type alone.
 
 The player sees it as "Error code 1a2b3c4d" under the error card, next to where the report was saved, and **Report on GitHub** puts it at the front of the issue title (`[1a2b3c4d] Card name: details`), so reports of one bug can be found by searching for the code.
 
@@ -64,15 +64,17 @@ Reports and the app log are redacted when they are written (`Redactor`), not whe
 
 | Taken out | Becomes | How |
 |---|---|---|
-| The home / profile folder | `~` | With either path separator, and with backslashes doubled as JSON writes them; case is ignored on Windows |
-| The OS user name | `<user>` | Where it is a path segment or a whole word, never inside a longer word. Skipped when it is shorter than 3 characters or a word like `user`, `admin`, `root`, `home`, which would mangle the text and hide nothing |
-| The players' names (reports only) | `Player 1`, `Player 2`, … | Whole words, any case, longest name first; names shorter than 2 characters are skipped. The number is the order the reporter first saw the name in, and stays with that player for the rest of the run |
+| The home / profile folder | `~` | With either path separator, with backslashes doubled as JSON writes them, and percent-encoded as a URL writes it; case is ignored on Windows |
+| The OS user name, and the profile folder's own name when it differs | `<user>` | Where it is a path segment or a whole word, never inside a longer word or a dotted name (a user called `core` must not turn `EternitiesMap.Core.Game` into nonsense). Also percent-encoded. Skipped when it is shorter than 3 characters or a word like `user`, `admin`, `root`, `home`, which would mangle the text and hide nothing |
+| The players' names (reports only) | `Player 1`, `Player 2`, … | Whole words, any case, longest name first, never inside a dotted name; a name of one Latin letter or digit is skipped. Everyone who played in this run and every name typed on the start menu counts, not only the game on screen. The number is the order the reporter first saw the name in, and stays with that player for the rest of the run |
 
 This covers the State section, the recent log and the exception text. The header is the app's own wording and is not touched.
 
-What can remain, and the report says so in its "Please review this report" line: the names of the player's own card-set folders (a folder called after a person is not known to be a name), and the time zone (the UTC offset on the `Time:` line). A player name that is also an ordinary word ("Map") is replaced wherever that word stands, which can make a report read oddly but loses nothing a reader needs.
+The same cleaning is applied to what the error notice shows: the details under the card (an exception message), which also become the title of the GitHub issue, and the path the report was saved to. The on-screen text is what gets screenshotted.
 
-If redaction itself fails, the text is written as it was, under a line `Redaction failed: <exception type>`: a report is worth more than no report.
+What can remain, and the report says so in its "Please review this report" line: the names of the player's own card-set folders (a folder called after a person is not known to be a name), a player name of one Latin letter, unusual spellings of a path (a Windows short name such as `ANNIKA~1`, a name joined to other text as in `annika_backup`), and the time zone (the UTC offset on the `Time:` line). A report left by a version before format 2 is not redacted at all. A player name that is also an ordinary word ("Map") is replaced wherever that word stands, which can make a report read oddly but loses nothing a reader needs.
+
+The three replacements are done one after another and independently. If one fails (in practice: a two-second limit on each, which only absurd input reaches), the others still apply, that section starts with a line `REDACTION INCOMPLETE: could not take out the …`, and the report's review line changes to say that part of it could not be cleaned. On screen, details that could not be cleaned are replaced by "The details are in the crash report."
 
 ### App log
 

@@ -157,8 +157,64 @@ public sealed class RedactorTests
         // A list that throws when read stands in for anything going wrong inside.
         var text = Linux.Redact("Ann at /home/annika", new ThrowingList());
         var lines = text.Split(Environment.NewLine);
-        Assert.Equal("Redaction failed: InvalidOperationException", lines[0]);
-        Assert.Equal("Ann at /home/annika", lines[1]);
+        // What could be done is kept: the home folder is gone even though the names could not be read.
+        Assert.Equal("REDACTION INCOMPLETE: could not take out the player names (InvalidOperationException). Read this part before sharing it.", lines[0]);
+        Assert.Equal("Ann at ~", lines[1]);
+        Assert.True(Redactor.IsIncomplete(text));
+        Assert.False(Redactor.IsIncomplete(Linux.Redact("Ann at /home/annika", ["Ann"])));
+        Assert.DoesNotContain("the names: Ann", text); // never the exception's own message
+    }
+
+    [Theory]
+    [InlineData("core", "at EternitiesMap.Core.Game.Roll()")]
+    [InlineData("system", "System.IO.FileNotFoundException: no file")]
+    [InlineData("game", "at EternitiesMap.Core.Game.Roll()")]
+    public void UserName_ThatIsALinkOfADottedName_LeavesTheStackTraceAlone(string user, string frame) =>
+        Assert.Equal(frame, new Redactor("/home/" + user, user, ignoreCase: true).Redact(frame));
+
+    [Theory]
+    [InlineData("System", "System.IO.FileNotFoundException: no file")]
+    [InlineData("Core", "at EternitiesMap.Core.Game.Roll()")]
+    public void PlayerName_ThatIsALinkOfADottedName_LeavesTheStackTraceAlone(string player, string frame) =>
+        Assert.Equal(frame, Linux.Redact(frame, [player]));
+
+    [Fact]
+    public void Names_BeforeAFileExtensionOrAtTheEndOfASentence_AreStillReplaced()
+    {
+        Assert.Equal("/run/user/<user>.lock and /tmp/<user>.png", Linux.Redact("/run/user/annika.lock and /tmp/annika.png"));
+        Assert.Equal("/mnt/.<user>/x", Linux.Redact("/mnt/.annika/x"));
+        Assert.Equal("It was Player 1. Player 1.png, then Player 1.", Linux.Redact("It was Ann. Ann.png, then Ann.", ["Ann"]));
+    }
+
+    [Fact]
+    public void ProfileFolderName_ThatDiffersFromTheUserName_IsTakenOutToo_AlsoOutsideTheHomeFolder()
+    {
+        var redactor = new Redactor(@"C:\Users\annik", "Annika Smith", ignoreCase: true);
+        Assert.Equal(@"D:\backup\<user>\x", redactor.Redact(@"D:\backup\annik\x"));
+        Assert.Equal("owner <user>", redactor.Redact("owner Annika Smith"));
+    }
+
+    [Fact]
+    public void PercentEncodedPaths_AreTakenOut()
+    {
+        var redactor = new Redactor(@"C:\Users\Annika Smith", "Annika Smith", ignoreCase: true);
+        Assert.Equal("file:///~/x.png", redactor.Redact("file:///C:/Users/Annika%20Smith/x.png"));
+        Assert.Equal("file:///D:/<user>/x.png", redactor.Redact("file:///D:/Annika%20Smith/x.png"));
+    }
+
+    [Fact]
+    public void PlayerName_OfOneCharacter_IsSkippedOnlyWhenItIsALatinLetterOrDigit()
+    {
+        Assert.Equal("Player 1 rolled; A did not; 7 neither", Linux.Redact("明 rolled; A did not; 7 neither", ["明", "A", "7"]));
+    }
+
+    [Fact]
+    public void PlayerName_LongerThanTheCap_IsMatchedByItsStart_AndDoesNotFail()
+    {
+        var name = new string('x', 500);
+        var text = Linux.Redact("it was " + name, [name]);
+        Assert.False(Redactor.IsIncomplete(text));
+        Assert.StartsWith("it was ", text);
     }
 
     [Fact]

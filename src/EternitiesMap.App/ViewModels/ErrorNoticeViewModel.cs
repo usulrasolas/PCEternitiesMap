@@ -48,7 +48,8 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
     /// <summary>The panel under the card has something to say: where the report is, the error's code, or both.</summary>
     public bool HasReportInfo => HasLog || HasFingerprint;
     public bool CanQuit { get; }
-    public string LogText => LogPath is null ? "" : $"Crash report saved to {LogPath}";
+    /// <summary>Shown on screen (and so in screenshots): the path with the home folder and user name taken out.</summary>
+    public string LogText => LogPath is null ? "" : $"Crash report saved to {Redactor.Machine.Redact(LogPath)}";
     public IRelayCommand DismissCommand { get; }
     public IRelayCommand QuitCommand { get; }
 

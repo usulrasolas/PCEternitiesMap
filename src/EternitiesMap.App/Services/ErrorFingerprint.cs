@@ -80,8 +80,14 @@ public static class ErrorFingerprint
             {
                 inner = current switch
                 {
-                    AggregateException { InnerExceptions.Count: 1 } aggregate => aggregate.InnerExceptions[0],
+                    // Of several, the first: an aggregate that was never thrown has no stack of its own, and every
+                    // such aggregate would otherwise share one code.
+                    AggregateException { InnerExceptions.Count: > 0 } aggregate => aggregate.InnerExceptions[0],
                     TargetInvocationException or TypeInitializationException => current.InnerException,
+                    // The engine's wrapper for "this card's behaviour threw": always thrown from the same guard, so
+                    // on its own every failing card would get one code. By name: the type lives in Core and this
+                    // file must not need it to compile.
+                    _ when current.GetType().Name == "BehaviourFailedException" => current.InnerException,
                     _ => null,
                 };
             }

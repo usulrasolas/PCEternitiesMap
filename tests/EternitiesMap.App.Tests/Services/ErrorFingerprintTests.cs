@@ -119,14 +119,35 @@ public sealed class ErrorFingerprintTests
     }
 
     [Fact]
-    public void Of_OtherWrappers_AndAggregatesOfSeveral_AreNotUnwrapped()
+    public void Of_AggregatesOfSeveral_UseTheFirst_AndOtherWrappersAreNotUnwrapped()
     {
         var cause = ThrownHere(() => new FormatException("cause"));
         Assert.Same(cause, ErrorFingerprint.RootCause(new AggregateException(cause)));
+        // An aggregate that was never thrown has no stack: by its type alone every one of them would share a code.
         var several = new AggregateException(cause, new FormatException("another"));
-        Assert.Same(several, ErrorFingerprint.RootCause(several));
+        Assert.Same(cause, ErrorFingerprint.RootCause(several));
+        Assert.NotEqual(ErrorFingerprint.Of(several),
+            ErrorFingerprint.Of(new AggregateException(ThrownHere(() => new InvalidOperationException("x")), cause)));
         var plain = new InvalidOperationException("outer", cause);
         Assert.Same(plain, ErrorFingerprint.RootCause(plain));
+    }
+
+    /// <summary>Stands in for the engine's wrapper of the same name (it lives in Core): matched by name.</summary>
+    private sealed class BehaviourFailedException(Exception inner) : Exception("card failed", inner);
+
+    [Fact]
+    public void Of_TheEnginesCardFailureWrapper_IsUnwrapped_SoDifferentBugsInCardsGetDifferentCodes()
+    {
+        static Exception Wrapped(Exception cause)
+        {
+            try { throw new BehaviourFailedException(cause); } // always thrown from the same place, like the engine's guard
+            catch (Exception ex) { return ex; }
+        }
+        var one = ThrownHere(() => new FormatException("one"));
+        var other = ThrownHere(() => new InvalidOperationException("other"));
+        Assert.Same(one, ErrorFingerprint.RootCause(Wrapped(one)));
+        Assert.NotEqual(ErrorFingerprint.Of(Wrapped(one)), ErrorFingerprint.Of(Wrapped(other)));
+        Assert.Equal(ErrorFingerprint.Of(one), ErrorFingerprint.Of(Wrapped(one)));
     }
 
     [Fact]

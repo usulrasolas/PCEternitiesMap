@@ -84,7 +84,7 @@ Data is stored in the platform's user application-data folder (`%APPDATA%\Eterni
 - `settings.json` — game settings, pack enable/option/setting choices, Scryfall image preference
 - `packs/` — user mods
 - `cache/scryfall/` — downloaded Scryfall images
-- `logs/` — local crash reports (`crash-*.txt`) and the app log (`logs/app.log`, at most about 256 KB, plus one older `app.log.1`); nothing is sent automatically. Your home folder, user name and the players' names are taken out as they are written
+- `logs/` — local crash reports (`crash-*.txt`) and the app log (`logs/app.log`, at most about 256 KB, plus one older `app.log.1`); nothing is sent automatically. Your home folder and user name are taken out of both as they are written, and the players' names out of crash reports
 
 If the app has to close because of an error it could not recover from, it says so in a message box and names the report it saved.
 

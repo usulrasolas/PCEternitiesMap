@@ -173,7 +173,7 @@ public sealed class ErrorNoticeTests : IDisposable
     }
 
     [Fact]
-    public void PlayerNames_AreThoseTheGameStartedWith_AndNoneOffTheBoard()
+    public void PlayerNames_AreEveryoneWhoPlayedInThisRun_AndThoseTypedOnTheMenu()
     {
         var main = Main();
         main.ShowMenu(_f.Menu());
@@ -189,8 +189,60 @@ public sealed class ErrorNoticeTests : IDisposable
         Assert.DoesNotContain(board.Tracker.Players, p => p.Name == "Bob");
         Assert.Equal(["Ann", "Bob", "Cy"], main.PlayerNames());
 
+        // A later game without turn tracking, and the menu again: a late error from the first game can still name them.
         main.ShowGame(TestGames.Create(TestCards.Planes(9), start: true), _f.Services(), []);
-        Assert.Empty(main.PlayerNames()); // no turn tracking: no names
+        Assert.Equal(["Ann", "Bob", "Cy"], main.PlayerNames());
+
+        // Names typed on the start menu count before any game is started with them.
+        var menu = _f.Menu();
+        main.ShowMenu(menu);
+        menu.Players.AddCommand.Execute(null);
+        menu.Players.Names[^1].Name = " Dee ";
+        Assert.Equal(["Ann", "Bob", "Cy", "Dee"], main.PlayerNames());
+    }
+
+    [Fact]
+    public void Raise_CleansTheDetails_SoTheScreenAndTheIssueTitleCarryNoPathOrPlayerName()
+    {
+        var logs = Path.Combine(Path.GetTempPath(), "emap-notice-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var main = Main();
+            var reporter = new CrashReporter(new CrashLog(logs, () => DateTime.UtcNow, new Redactor("/home/annika", "annika", ignoreCase: false)))
+            {
+                PlayerNames = () => ["Zoltan"],
+            };
+            using var watch = reporter.WatchUiThread(main, () => { });
+            Exception thrown;
+            try { throw new IOException("Access to '/home/annika/packs/x.png' denied for Zoltan (annika)"); }
+            catch (Exception ex) { thrown = ex; }
+
+            Assert.True(reporter.Raise(ErrorCards.Unhandled, thrown, thrown.Message));
+
+            Assert.Equal("Access to '~/packs/x.png' denied for Player 1 (<user>)", main.Notice!.Details);
+            var uri = Uri.UnescapeDataString(main.Notice.IssueUri().ToString());
+            Assert.Contains("Access to '~/packs/x.png' denied for Player 1", uri);
+            Assert.DoesNotContain("annika", uri);
+            Assert.DoesNotContain("Zoltan", uri);
+        }
+        finally
+        {
+            if (Directory.Exists(logs)) Directory.Delete(logs, true);
+        }
+    }
+
+    [Fact]
+    public void Clean_WhenNamesCannotBeRead_GivesAPlainSentence_NotTheRawText()
+    {
+        var logs = Path.Combine(Path.GetTempPath(), "emap-notice-" + Guid.NewGuid().ToString("N"));
+        var reporter = new CrashReporter(new CrashLog(logs, () => DateTime.UtcNow, Redactor.None));
+        Assert.Equal("x", reporter.Clean("x"));
+        Assert.Null(reporter.Clean(null));
+        // The provider failing is not a redaction failure: the names seen before still apply.
+        reporter.PlayerNames = () => ["Zoltan"];
+        Assert.Equal("Player 1 rolled", reporter.Clean("Zoltan rolled"));
+        reporter.PlayerNames = () => throw new InvalidOperationException();
+        Assert.Equal("Player 1 rolled", reporter.Clean("Zoltan rolled"));
     }
 
     [Fact]

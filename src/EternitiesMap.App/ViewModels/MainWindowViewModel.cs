@@ -85,19 +85,22 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     private AppServices? _services;
 
-    // The names the current game started with: the tracker only lists who is still playing, and the messages of a
-    // player removed since can still be in a crash report.
-    private IReadOnlyList<string> _startingPlayers = [];
+    // Every name a game was started with in this run. The tracker only lists who is still playing, and a report
+    // written after the players left the game (a late error from it, say) can still mention them.
+    private readonly List<string> _playedNames = [];
 
     /// <summary>
-    /// The names of the players in the game on screen, for crash reports to leave out (Services/Redactor): those it
-    /// started with and those playing now. Empty on the start menu and in a game without turn tracking.
+    /// The players' names for crash reports to leave out (Services/Redactor): everyone who played in this run, those
+    /// playing now, and the names typed on the start menu. Empty when turn tracking was never used.
     /// </summary>
     public IReadOnlyList<string> PlayerNames()
     {
-        if (Current is not BoardViewModel board) return [];
-        var now = board.Tracker?.Players.Select(p => p.Name) ?? [];
-        return _startingPlayers.Concat(now).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var now = (Current as BoardViewModel)?.Tracker?.Players.Select(p => p.Name) ?? [];
+        IEnumerable<string> typed = [];
+        try { typed = _menu?.Players.Names.Select(n => n.Name).ToList() ?? []; }
+        catch (InvalidOperationException) { /* read off the UI thread while the list changed: the rest still counts */ }
+        return _playedNames.Concat(now).Concat(typed).Where(n => !string.IsNullOrWhiteSpace(n))
+            .Select(n => n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>
@@ -164,7 +167,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _imagesCatalog = services.Catalog;
         _imagesUseScryfall = useScryfall;
         _services = services;
-        _startingPlayers = game.State.Turns?.Players ?? [];
+        foreach (var name in game.State.Turns?.Players ?? [])
+            if (!_playedNames.Contains(name, StringComparer.OrdinalIgnoreCase)) _playedNames.Add(name);
         Current = board;
         oldBoard?.Dispose();
         if (!ReferenceEquals(oldImages, images)) (oldImages as IDisposable)?.Dispose();

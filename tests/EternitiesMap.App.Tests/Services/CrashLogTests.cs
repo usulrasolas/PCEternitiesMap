@@ -130,9 +130,26 @@ public sealed class CrashLogTests : IDisposable
     {
         var path = new CrashLog(_dir).Write(Thrown(), fatal: false, "the state", null, null, new ThrowingNames());
         var text = File.ReadAllText(path!);
-        Assert.Contains("Redaction failed: InvalidOperationException", text);
+        Assert.Contains("REDACTION INCOMPLETE: could not take out the player names (InvalidOperationException)", text);
         Assert.Contains("the state", text);
         Assert.Contains("boom", text);
+        // The header no longer promises a clean report.
+        Assert.Contains("READ THIS REPORT BEFORE SENDING IT. Part of it could not be cleaned", text);
+        Assert.DoesNotContain("Taken out automatically", text);
+    }
+
+    /// <summary>The log the app really makes (no redactor handed in) cleans with this machine's home folder.</summary>
+    [Fact]
+    public void Write_DefaultLog_TakesOutThisMachinesHomeFolder()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify)
+            .TrimEnd('/', '\\');
+        if (home.Length < 4) return; // a container running as root in "/": nothing to take out
+        var inside = home + "/packs/secret-file.png";
+        var path = new CrashLog(_dir).Write(new IOException($"cannot read {inside}"), fatal: false, $"state mentions {inside}");
+        var text = File.ReadAllText(path!);
+        Assert.Contains("~/packs/secret-file.png", text);
+        Assert.DoesNotContain(inside, text);
     }
 
     [Fact]
