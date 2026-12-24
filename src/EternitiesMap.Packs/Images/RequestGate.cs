@@ -1,7 +1,8 @@
 namespace EternitiesMap.Packs.Images;
 
 /// <summary>
-/// Serialises callers so consecutive requests start at least <c>minInterval</c> apart. Intervals are measured on the
+/// Serialises callers so consecutive requests start at least <c>minInterval</c> apart, and a request run through
+/// <see cref="RunAsync{T}"/> is also followed by <c>minInterval</c> of quiet after it ends. Intervals are measured on the
 /// monotonic <see cref="TimeProvider.GetTimestamp"/> clock, so a wall-clock change (NTP correction, manual change,
 /// VM resume) can neither stall the queue nor void a pending pause.
 /// </summary>
@@ -31,7 +32,18 @@ public sealed class RequestGate(TimeSpan minInterval, TimeProvider time)
             await WaitUntilAllowedAsync(ct).ConfigureAwait(false);
             return await action(ct).ConfigureAwait(false);
         }
-        finally { _turn.Release(); }
+        finally
+        {
+            // Also count the interval from the end of the request: the next one then starts at least minInterval
+            // after this one finished, however long it took to get going or to run. (A longer pause set meanwhile
+            // by Pause() is kept.)
+            lock (_lock)
+            {
+                var earliest = time.GetTimestamp() + ToTimestampTicks(minInterval);
+                if (_nextAllowed is not { } next || next < earliest) _nextAllowed = earliest;
+            }
+            _turn.Release();
+        }
     }
 
     private async Task WaitUntilAllowedAsync(CancellationToken ct)
