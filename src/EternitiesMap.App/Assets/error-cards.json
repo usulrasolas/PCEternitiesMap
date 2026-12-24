@@ -1,8 +1,9 @@
 {
-  "_comment": "Error cards designed by usulrasolas (github.com/usulrasolas/PCEternitiesErrorCards, GPL-3.0). Text from errorset.mse-set, copy-edited (see docs/error-cards.md); artwork not bundled yet (licences unverified). Symbols in text: {chaos}, {planeswalk}, {N} (generic mana).",
+  "_comment": "Error cards designed by usulrasolas (github.com/usulrasolas/PCEternitiesErrorCards, GPL-3.0). Text from errorset.mse-set, copy-edited (see docs/error-cards.md); artwork not bundled yet (licences unverified). severity: notice (expected, nothing to report), recovered (a bug the app absorbed; play on), degraded (the game may be affected), fatal (end the game or restart). Symbols in text: {chaos}, {planeswalk}, {N} (generic mana).",
   "cards": [
     {
       "id": "unknown-plane",
+      "severity": "recovered",
       "meaning": "Unknown plane",
       "name": "An Unknown Place",
       "typeLine": "Plane — Error",
@@ -11,6 +12,7 @@
     },
     {
       "id": "invalid-plane",
+      "severity": "degraded",
       "meaning": "Invalid plane",
       "name": "Betwixt The Aether Itself",
       "typeLine": "Plane — Error",
@@ -19,6 +21,7 @@
     },
     {
       "id": "critical-planar",
+      "severity": "fatal",
       "meaning": "Critical planar error",
       "name": "The Place That Should Have Never Been",
       "typeLine": "Legendary Plane — Error",
@@ -27,6 +30,7 @@
     },
     {
       "id": "unknown-phenomenon",
+      "severity": "recovered",
       "meaning": "Unknown phenomenon",
       "name": "Somewhere, Something Happened",
       "typeLine": "Phenomenon — Error",
@@ -35,6 +39,7 @@
     },
     {
       "id": "invalid-phenomenon",
+      "severity": "recovered",
       "meaning": "Invalid phenomenon",
       "name": "A Tree Falls, and Leaves No Trace",
       "typeLine": "Phenomenon — Error",
@@ -43,6 +48,7 @@
     },
     {
       "id": "minor-logic",
+      "severity": "recovered",
       "meaning": "Minor logic error",
       "name": "Minor Universal Correction",
       "typeLine": "Basic Emblem — Error",
@@ -51,6 +57,7 @@
     },
     {
       "id": "major-logic",
+      "severity": "degraded",
       "meaning": "Major logic error",
       "name": "Multiverse Degradation Detected",
       "typeLine": "Basic Emblem — Error",
@@ -59,6 +66,7 @@
     },
     {
       "id": "critical-logic",
+      "severity": "fatal",
       "meaning": "Critical logic error",
       "name": "The End of Everything",
       "typeLine": "Legendary Emblem — Error",
@@ -67,6 +75,7 @@
     },
     {
       "id": "unhandled-exception",
+      "severity": "degraded",
       "meaning": "Unhandled exception",
       "name": "Something Has Gone Wrong",
       "typeLine": "Legendary Emblem — Error",
@@ -75,6 +84,7 @@
     },
     {
       "id": "expected-exception",
+      "severity": "notice",
       "meaning": "Expected exception",
       "name": "Hang On, This Could Get Rough",
       "typeLine": "Basic Emblem — Error",
@@ -83,6 +93,7 @@
     },
     {
       "id": "no-planes",
+      "severity": "notice",
       "meaning": "Started game with no planes",
       "name": "An Empty World",
       "typeLine": "World Emblem — Error",
@@ -91,6 +102,7 @@
     },
     {
       "id": "critical-phenomenon",
+      "severity": "fatal",
       "meaning": "Critical phenomenon error",
       "name": "A ‘Minor’ Hole in Space-Time",
       "typeLine": "World Phenomenon — Error",

@@ -215,7 +215,15 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         }
         try
         {
-            var result = action();
+            ActionResult result;
+            try { result = action(); }
+            // The engine puts its state back when an action throws, so the game is intact: say so, with the report.
+            catch (Exception ex) when (CrashReporter.Current?.Raise(ErrorCards.MajorLogic, ex,
+                $"The last action failed and was undone, so the game is as it was before it. You can keep playing; if the same action fails again, try another or use Undo. ({ex.Message})") == true)
+            {
+                Refresh();
+                return;
+            }
             if (!result.Ok) ShowReason(result.Reason ?? "That can't be done right now");
             // The engine has already changed: whatever happens while announcing it, the board must show the new state.
             try { Show(result.Events); }
@@ -257,10 +265,30 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             var name = e.GetType().Name;
-            var saved = _undescribed.Add(name) && CrashReporter.Current?.Report(ex, fatal: false) is not null;
-            return new PlayerMessage($"Something happened that couldn't be described ({name}) — check the board"
-                + (saved ? ". A crash report was saved; please consider reporting it" : ""), MessageKind.Warning);
+            var card = ErrorCards.Get(ErrorCards.MinorLogic);
+            var report = _undescribed.Add(name) ? CrashReporter.Current?.Report(ex, fatal: false, card) : null;
+            if (report is not null) ReportFolder = Path.GetDirectoryName(report);
+            return new PlayerMessage($"{card.Name}: something happened that couldn't be described ({name}) — check the board"
+                + (report is null ? "" : ". A crash report was saved; you can open it from the Log"), MessageKind.Warning);
         }
+    }
+
+    /// <summary>Where this game's saved crash reports are; null until one is saved for an error that showed no card.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReports))]
+    private string? _reportFolder;
+
+    public bool HasReports => ReportFolder is not null;
+
+    /// <summary>Opens the crash report folder from the Log; says so when the file manager couldn't be launched.</summary>
+    [RelayCommand]
+    private async Task OpenReports()
+    {
+        if (ReportFolder is not { } folder) return;
+        bool opened;
+        try { opened = await _links.OpenFolderAsync(folder); }
+        catch (Exception) { opened = false; }
+        if (!opened) ShowReason("Couldn't open the crash report folder");
     }
 
     private void Planeswalk() =>

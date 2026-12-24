@@ -109,6 +109,76 @@ public sealed class CrashReporterTests : IDisposable
         Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt")); // the last one is recorded as fatal once
     }
 
+    [AvaloniaFact]
+    public void Raise_ShowsTheNamedCard_ItsDetailsAndReport_AndTheReportNamesTheCard()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("engine boom"), "what happened"));
+
+        Assert.Equal(ErrorCards.MajorLogic, main.Notice?.Card.Id);
+        Assert.Equal("what happened", main.Notice!.Details);
+        Assert.True(main.Notice.CanQuit); // degraded: the players may want out
+        var text = File.ReadAllText(main.Notice.LogPath!);
+        Assert.Contains("Error card: major-logic — Multiverse Degradation Detected (degraded)", text);
+        Assert.Contains("engine boom", text);
+    }
+
+    [AvaloniaFact]
+    public void Raise_BelowDegraded_OffersNoQuit()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        Assert.True(reporter.Raise(ErrorCards.MinorLogic, Thrown(), null));
+
+        Assert.Equal(ErrorCards.MinorLogic, main.Notice?.Card.Id);
+        Assert.False(main.Notice!.CanQuit);
+        Assert.NotNull(main.Notice.LogPath);
+    }
+
+    [AvaloniaFact]
+    public void Raise_NoWindowWatched_StillWritesTheReport_AndIsNotHandled()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        Assert.False(reporter.Raise(ErrorCards.MajorLogic, Thrown(), "x"));
+        Assert.Contains("Error card: major-logic", File.ReadAllText(Assert.Single(Directory.GetFiles(_dir, "crash-*.txt"))));
+    }
+
+    [AvaloniaFact]
+    public void Raise_LoopGuard_CountsAnyCardRaisedHere_AndStartsAgainOnceTheCardIsDismissedOrReplaced()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        // Different cards in a row while one is up still count as a loop.
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("1"), null));
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("2"), null));
+        main.Notice!.DismissCommand.Execute(null);
+        // Dismissed: the count starts again.
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("3"), null));
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("4"), null));
+        // A card someone else put up in between is not ours: the count starts again.
+        main.ShowNotice(ErrorCards.Get(ErrorCards.NoPlanes), "not from the reporter");
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("5"), null));
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("6"), null));
+        Assert.False(reporter.Raise(ErrorCards.MajorLogic, Thrown("7"), null));
+
+        Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
+        Assert.Contains("Error card: major-logic", File.ReadAllText(Directory.GetFiles(_dir, "crash-*-fatal.txt")[0]));
+    }
+
+    [Fact]
+    public void Report_WithoutACard_SaysNoneWasShown()
+    {
+        var path = new CrashReporter(new CrashLog(_dir)).Report(Thrown(), fatal: false)!;
+        Assert.Contains("Error card: (none shown)", File.ReadAllText(path));
+    }
+
     [Fact]
     public void EnsureInstalled_SetsCurrentAndInstallsProcessHandlersExactlyOnce()
     {

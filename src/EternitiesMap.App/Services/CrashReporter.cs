@@ -58,9 +58,13 @@ public sealed class CrashReporter(CrashLog log)
     private MainWindowViewModel? _main;
     private Action? _quit;
     private int _repeats;
+    private ErrorNoticeViewModel? _shown;
 
-    /// <summary>Writes a report; null when it couldn't be written. A fatal exception already reported is not written again.</summary>
-    public string? Report(Exception exception, bool fatal)
+    /// <summary>
+    /// Writes a report; null when it couldn't be written. A fatal exception already reported is not written again.
+    /// <paramref name="card"/> is the error card shown for it, when one is.
+    /// </summary>
+    public string? Report(Exception exception, bool fatal, ErrorCard? card = null)
     {
         if (fatal)
         {
@@ -73,8 +77,11 @@ public sealed class CrashReporter(CrashLog log)
         string context;
         try { context = Context?.Invoke() ?? ""; }
         catch (Exception ex) { context = $"(state unavailable: {ex.GetType().Name}: {ex.Message})"; }
-        return Log.Write(exception, fatal, context);
+        return Log.Write(exception, fatal, context, card is null ? null : Describe(card));
     }
+
+    /// <summary>"major-logic — Multiverse Degradation Detected (degraded)": how a report names the card that was shown.</summary>
+    internal static string Describe(ErrorCard card) => $"{card.Id} — {card.Name} ({card.Severity.ToString().ToLowerInvariant()})";
 
     /// <summary>Exceptions no thread caught (the process ends) and task exceptions nobody observed (logged only).</summary>
     public void InstallProcessHandlers()
@@ -105,33 +112,43 @@ public sealed class CrashReporter(CrashLog log)
         _main = main;
         _quit = quit;
         _repeats = 0;
+        _shown = null;
         Dispatcher.UIThread.UnhandledException += OnUiException;
         return new Unsubscribe(() => Dispatcher.UIThread.UnhandledException -= OnUiException);
     }
 
     private void OnUiException(object? sender, DispatcherUnhandledExceptionEventArgs e) => e.Handled = HandleUiException(e.Exception);
 
+    /// <summary>An exception nobody expected on the UI thread: "Something Has Gone Wrong". See <see cref="Raise"/>.</summary>
+    internal bool HandleUiException(Exception exception) => Raise(ErrorCards.Unhandled, exception, exception.Message);
+
     /// <summary>
-    /// Logs the exception and shows the error card; false (leave it unhandled: the process ends, reported as fatal) when
-    /// errors keep coming while the card is already up — e.g. one thrown while drawing it — so the app can't loop.
+    /// The one way an exception becomes an error card: writes the report, then shows the card
+    /// <paramref name="cardId"/> with <paramref name="details"/>, the report and what to do next (Quit is offered
+    /// from <see cref="ErrorSeverity.Degraded"/> up). True when the exception is dealt with.
+    /// False (leave it unhandled: the process ends, reported as fatal) when no window is being watched, or when
+    /// errors keep coming while a card raised here is already up — e.g. one thrown while drawing it — so the app
+    /// can't loop.
     /// </summary>
-    internal bool HandleUiException(Exception exception)
+    public bool Raise(string cardId, Exception exception, string? details)
     {
+        var card = ErrorCards.Get(cardId);
         if (_main is not { } main)
         {
-            Report(exception, fatal: false);
+            Report(exception, fatal: false, card);
             return false;
         }
-        _repeats = main.Notice?.Card.Id == ErrorCards.Unhandled ? _repeats + 1 : 0;
+        _repeats = _shown is not null && ReferenceEquals(main.Notice, _shown) ? _repeats + 1 : 0;
         if (_repeats >= 2)
         {
             // Leave it unhandled (the process ends): record it as fatal now so the process handler's
             // duplicate for the same exception is suppressed.
-            Report(exception, fatal: true);
+            Report(exception, fatal: true, card);
             return false;
         }
-        var path = Report(exception, fatal: false);
-        main.ShowNotice(ErrorCards.Get(ErrorCards.Unhandled), exception.Message, path, _quit);
+        var path = Report(exception, fatal: false, card);
+        main.ShowNotice(card, details, path, card.Severity >= ErrorSeverity.Degraded ? _quit : null);
+        _shown = main.Notice;
         return true;
     }
 

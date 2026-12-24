@@ -3,6 +3,10 @@ using EternitiesMap.App.Services;
 using EternitiesMap.App.Tests.TestSupport;
 using EternitiesMap.App.ViewModels;
 using EternitiesMap.Core;
+using EternitiesMap.Core.Behaviours;
+using EternitiesMap.Core.Cards;
+using EternitiesMap.Core.Randomness;
+using EternitiesMap.Core.Settings;
 using EternitiesMap.Core.Events;
 using static EternitiesMap.App.Tests.TestSupport.TestCards;
 
@@ -85,6 +89,78 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.True(vm.NewGameCommand.CanExecute(null));
     }
 
+    /// <summary>A card whose chaos ability has a bug.</summary>
+    private sealed class BrokenChaos : IBehaviour
+    {
+        public void OnChaos(IBehaviourContext ctx, CardDef self) => throw new InvalidOperationException("behaviour bug");
+    }
+
+    private static Game GameWithABrokenChaosCard()
+    {
+        var registry = BehaviourRegistry.CreateDefault();
+        registry.Register("brokenChaos", _ => new BrokenChaos());
+        var game = new Game([Plane("P0", "charge", B("brokenChaos")), .. Planes(8, from: 1)],
+            new GameSettings { PhenomenonMode = PhenomenonMode.Off }, new StableRandom(), registry, new NoPackSettings());
+        Assert.True(game.Start().Ok);
+        return game;
+    }
+
+    [Fact]
+    public void Board_EngineActionThrows_ShowsMajorLogic_TheGameIsAsBefore_AndPlayGoesOn()
+    {
+        var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        var game = GameWithABrokenChaosCard();
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        using var watch = reporter.WatchUiThread(main, () => { });
+        using var board = new BoardViewModel(game, new FakeImages(), new FakeClock(), _f.Links, () => { });
+        var before = board.Describe(); // map, deck, pending step, undo
+
+        board.ChaosCommand.Execute(null);
+
+        Assert.Equal(ErrorCards.MajorLogic, main.Notice?.Card.Id);
+        Assert.Contains("was undone", main.Notice!.Details);
+        Assert.Contains("behaviour bug", main.Notice.Details);
+        var text = File.ReadAllText(Assert.Single(Reports()));
+        Assert.Contains("Error card: major-logic", text);
+        Assert.Contains("behaviour bug", text);
+        // Rolled back: same state, and the failed action left nothing to undo.
+        Assert.Equal(before, board.Describe());
+
+        // The board still works once the card is dismissed.
+        main.Notice.DismissCommand.Execute(null);
+        board.PlaneswalkCommand.Execute(null);
+        Assert.IsType<EternitiesMap.Core.State.ChoosingWalkTarget>(game.State.Pending);
+    }
+
+    [Fact]
+    public void Board_EngineActionThrows_WithoutAReporter_Propagates()
+    {
+        CrashReporter.Current = null;
+        using var board = new BoardViewModel(GameWithABrokenChaosCard(), new FakeImages(), new FakeClock(), _f.Links, () => { });
+        Assert.Throws<InvalidOperationException>(() => board.ChaosCommand.Execute(null));
+    }
+
+    [Fact]
+    public async Task Board_SavedReportForAToastError_CanBeOpenedFromTheLog()
+    {
+        CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        using var board = new BoardViewModel(TestGames.Create(Planes(9), start: true), new FakeImages(), new FakeClock(),
+            _f.Links, () => { });
+        Assert.False(board.HasReports);
+        await board.OpenReportsCommand.ExecuteAsync(null);
+        Assert.Empty(_f.Links.OpenedFolders);
+
+        using var withError = new BoardViewModel(TestGames.Create(Planes(9), start: true), new FakeImages(), new FakeClock(),
+            _f.Links, () => { }, [new UnmappedEvent()]);
+        Assert.True(withError.HasReports);
+        await withError.OpenReportsCommand.ExecuteAsync(null);
+        Assert.Equal([_logs], _f.Links.OpenedFolders);
+
+        _f.Links.Succeeds = false;
+        await withError.OpenReportsCommand.ExecuteAsync(null);
+        Assert.Equal("Couldn't open the crash report folder", withError.Toasts.Log[0].Text);
+    }
+
     private sealed record UnmappedEvent : GameEvent;
     private sealed record OtherUnmappedEvent : GameEvent;
 
@@ -108,6 +184,8 @@ public sealed class ErrorRoutingTests : IDisposable
         var texts = board.Toasts.Log.Select(m => m.Text).Reverse().ToList(); // oldest first
         Assert.Equal(4, texts.Count);
         Assert.Contains("report was saved", texts[0]);
+        Assert.StartsWith("Minor Universal Correction: ", texts[0]);
+        Assert.All(reports, r => Assert.Contains("Error card: minor-logic", File.ReadAllText(r)));
         Assert.DoesNotContain("report was saved", texts[1]); // same type again: no second report
         Assert.Contains("report was saved", texts[2]);
         Assert.Equal("Must be seen", texts[3]);

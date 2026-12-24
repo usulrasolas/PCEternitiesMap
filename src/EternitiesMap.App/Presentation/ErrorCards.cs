@@ -8,7 +8,21 @@ namespace EternitiesMap.App.Presentation;
 /// One of the error cards (designed by the project owner in PCEternitiesErrorCards): shown in place of a plain error
 /// message. <see cref="Text"/> may contain the symbols {chaos}, {planeswalk} and {N} (generic mana).
 /// </summary>
-public sealed record ErrorCard(string Id, string Meaning, string Name, string TypeLine, string Text, string? Flavor);
+public sealed record ErrorCard(string Id, string Meaning, string Name, string TypeLine, string Text, string? Flavor,
+    ErrorSeverity Severity = ErrorSeverity.Degraded);
+
+/// <summary>How bad the situation a card stands for is, least to worst. A card that doesn't say is <see cref="Degraded"/>.</summary>
+public enum ErrorSeverity
+{
+    /// <summary>Expected and not a bug (nothing enabled, a file in use): nothing to report.</summary>
+    Notice,
+    /// <summary>A bug the app absorbed: play goes on, and a report is saved.</summary>
+    Recovered,
+    /// <summary>A bug that may affect this game: the players decide whether to go on.</summary>
+    Degraded,
+    /// <summary>The game or the app can't be trusted any more: end the game or restart.</summary>
+    Fatal,
+}
 
 /// <summary>
 /// The error cards, read once from the embedded Assets/error-cards.json. Nothing here throws: these are used while
@@ -20,6 +34,8 @@ public static class ErrorCards
     public const string Unhandled = "unhandled-exception";
     public const string CriticalLogic = "critical-logic";
     public const string ExpectedException = "expected-exception";
+    public const string MinorLogic = "minor-logic";
+    public const string MajorLogic = "major-logic";
 
     private const string Resource = "EternitiesMap.App.error-cards.json";
 
@@ -63,7 +79,11 @@ public static class ErrorCards
         List<ErrorCard?>? read;
         try
         {
-            read = JsonSerializer.Deserialize<File>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.Cards;
+            read = JsonSerializer.Deserialize<File>(stream, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+                Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+            })?.Cards;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or NotSupportedException or IOException)
         {

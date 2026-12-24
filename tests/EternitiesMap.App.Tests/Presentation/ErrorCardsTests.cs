@@ -78,6 +78,57 @@ public class ErrorCardsTests
             ErrorCards.All.Where(c => c.Flavor is not null).Select(c => c.Id));
     }
 
+    [Theory]
+    [InlineData("no-planes", ErrorSeverity.Notice)]
+    [InlineData("expected-exception", ErrorSeverity.Notice)]
+    [InlineData("unknown-plane", ErrorSeverity.Recovered)]
+    [InlineData("unknown-phenomenon", ErrorSeverity.Recovered)]
+    [InlineData("invalid-phenomenon", ErrorSeverity.Recovered)]
+    [InlineData("minor-logic", ErrorSeverity.Recovered)]
+    [InlineData("invalid-plane", ErrorSeverity.Degraded)]
+    [InlineData("major-logic", ErrorSeverity.Degraded)]
+    [InlineData("unhandled-exception", ErrorSeverity.Degraded)]
+    [InlineData("critical-planar", ErrorSeverity.Fatal)]
+    [InlineData("critical-phenomenon", ErrorSeverity.Fatal)]
+    [InlineData("critical-logic", ErrorSeverity.Fatal)]
+    public void Severity_ByBundledId(string id, ErrorSeverity severity) => Assert.Equal(severity, ErrorCards.Get(id).Severity);
+
+    [Fact]
+    public void Severity_OrderedLeastToWorst() =>
+        Assert.True(ErrorSeverity.Notice < ErrorSeverity.Recovered && ErrorSeverity.Recovered < ErrorSeverity.Degraded
+            && ErrorSeverity.Degraded < ErrorSeverity.Fatal);
+
+    [Fact]
+    public void Severity_NotStated_IsDegraded_AndTheFallbackCardIsToo()
+    {
+        var (cards, error) = ErrorCards.Read(Json(
+            "{\"cards\":[{\"id\":\"a\",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\"x\"}]}"));
+        Assert.Null(error);
+        Assert.Equal(ErrorSeverity.Degraded, Assert.Single(cards).Severity);
+        Assert.Equal(ErrorSeverity.Degraded, ErrorCards.Fallback("x").Severity);
+    }
+
+    [Theory]
+    [InlineData("\"Fatal\"", ErrorSeverity.Fatal)]
+    [InlineData("\"recovered\"", ErrorSeverity.Recovered)]
+    public void Severity_ReadByName_AnyCase(string json, ErrorSeverity severity)
+    {
+        var (cards, _) = ErrorCards.Read(Json(
+            "{\"cards\":[{\"id\":\"a\",\"severity\":" + json + ",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\"x\"}]}"));
+        Assert.Equal(severity, Assert.Single(cards).Severity);
+    }
+
+    [Theory]
+    [InlineData("\"dire\"")]
+    [InlineData("3")]
+    public void Severity_Unknown_IsADamagedFile_NeverThrows(string json)
+    {
+        var (cards, error) = ErrorCards.Read(Json(
+            "{\"cards\":[{\"id\":\"a\",\"severity\":" + json + ",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\"x\"}]}"));
+        Assert.Empty(cards);
+        Assert.False(string.IsNullOrWhiteSpace(error));
+    }
+
     [Fact]
     public void Bundled_File_LoadsWithoutError() => Assert.Null(ErrorCards.LoadError);
 

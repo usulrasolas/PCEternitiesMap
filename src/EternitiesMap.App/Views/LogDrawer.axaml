@@ -10,6 +10,9 @@
     <DockPanel>
       <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Margin.DrawerHeader}">
         <Button Name="CloseLogButton" DockPanel.Dock="Right" Content="Close" Command="{Binding ToggleLogCommand}" />
+        <!-- Only once an error that showed no card saved a report: the way from its toast to the file. -->
+        <Button Name="OpenReportsButton" DockPanel.Dock="Right" Margin="{DynamicResource Margin.SideItem}" Content="Crash reports"
+                Command="{Binding OpenReportsCommand}" IsVisible="{Binding HasReports}" />
         <TextBlock Text="Log" Classes="title" FontSize="{DynamicResource StatusFontSize}" VerticalAlignment="Center" />
       </DockPanel>
       <ScrollViewer>
