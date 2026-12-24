@@ -62,9 +62,16 @@ The publish output contains the app, the `packs/` folder, and the licence/notice
 
 ## Card packs and mods
 
-Built-in packs live in `packs/<packId>/`; user packs/mods live in the app-data `EternitiesMap/packs/` folder (opened by **Open mods folder** in the start menu). A user pack with the same `id` as a built-in pack replaces it whole.
+Built-in packs live in `packs/<packId>/`; user packs/mods live in the app-data `EternitiesMap/packs/` folder (opened by **Open mods folder** in the start menu). A user pack with the same `id` as a built-in pack replaces it whole (the Card sets tab warns if such a pack loads no cards).
 
 A pack is a folder with `pack.json` and its images. Every pack automatically gets the standard `includePlanes` and `includePhenomena` options (both default on); packs can declare options, nested `parent` options, settings, and cards with behaviours. See the [pack format in the design spec](docs/superpowers/specs/2026-12-19-avalonia-rework-design.md#82-packjson) and the built-in packs for examples.
+
+Things that trip up new packs, all reported on the Card sets tab rather than silently ignored:
+
+- `pack.json` must sit directly inside the pack's folder and be named in lower case. A pack one level too deep (an unzipped archive with a wrapper folder) or a `Pack.json` is skipped with a message saying so.
+- Image paths are case-sensitive on every operating system.
+- Symbolic links and junctions are not followed.
+- **Image orientation:** plane cards are landscape. A portrait image (taller than wide) is turned 90° clockwise when shown, for a pack's own images and for Scryfall's alike, because Scryfall stores Planechase cards on their side. Supply portrait images rotated the way Scryfall does, or simply supply them landscape.
 
 ## Images
 
@@ -78,6 +85,8 @@ Data is stored in the platform's user application-data folder (`%APPDATA%\Eterni
 - `packs/` — user mods
 - `cache/scryfall/` — downloaded Scryfall images
 - `logs/` — local crash reports (`crash-*.txt`); nothing is sent automatically
+
+If the app has to close because of an error it could not recover from, it says so in a message box and names the report it saved.
 
 ## Documentation
 

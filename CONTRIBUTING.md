@@ -26,6 +26,7 @@ dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Netwo
 python3 tools/contrast.py
 ```
 
+* **CI:** pull requests run the tests and contrast check on Linux, Windows and macOS, then publish all four targets and start each published app for 15 seconds. A branch without a pull request is not built.
 * **UI changes:** Follow [docs/design-guide.md](docs/design-guide.md). Do not add new hex colour literals outside `src/EternitiesMap.App/Styles/Theme.axaml` (and the Fluent palette line in `src/EternitiesMap.App/App.axaml`), and verify contrast with `python3 tools/contrast.py`.
 * **No card names or IDs in code:** Card data belongs in `packs/<packId>/pack.json`, not in `src/` or `tools/`. `NoCardNamesInSourceTests` enforces this automatically.
 * **Card packs:** See the [pack format](docs/superpowers/specs/2026-12-19-avalonia-rework-design.md#82-packjson) in the design spec for adding or updating packs.

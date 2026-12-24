@@ -1,5 +1,7 @@
 # Plan 4 of 5 — Scryfall Images (download, cache, use)
 
+> **Status:** implemented. The download rules were tightened after the 2.0 review (stop on the first 429 and honour `Retry-After` across runs, stop on a failed save, remember refused ids, 512 MB cache cap); spec §9 has the current rules. The error contract and test names below describe the original plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Cards that carry a `scryfallId` can show Scryfall's high-resolution image: downloaded once, cached on disk, used when the player turns on "Use Scryfall images when available" (default off), with progress and failure counts in the start menu — and the game never waits for, or breaks because of, the network.
