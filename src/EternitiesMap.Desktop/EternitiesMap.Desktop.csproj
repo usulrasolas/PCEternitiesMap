@@ -19,6 +19,8 @@
   </ItemGroup>
 
   <Target Name="RemovePdbFromPublish" AfterTargets="Publish">
+    <!-- A publish profile can override Directory.Build.props for this project only, which no unit test would see. -->
+    <Error Condition="'$(DebugType)' != 'embedded'" Text="DebugType is '$(DebugType)', not 'embedded': crash reports would have no line numbers." />
     <ItemGroup>
       <PdbFilesToDelete Include="$(PublishDir)**\*.pdb" />
     </ItemGroup>

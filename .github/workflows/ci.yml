@@ -173,6 +173,21 @@ jobs:
           if [ "$failed" -ne 0 ]; then cat launch.log || true; exit 1; fi
           echo "the app stayed up for 15 s without a crash report"
 
+      # Without a display the Linux build fails at start-up by design, which gives a real crash report from the real
+      # single-file app. EmbeddedSymbolsTests covers the assemblies behind it.
+      - name: Crash report has file and line numbers
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          home=$(mktemp -d)
+          env -u DISPLAY -u XDG_DATA_HOME -u XDG_CONFIG_HOME HOME="$home" \
+            timeout 60 "src/EternitiesMap.Desktop/bin/publish/${{ matrix.rid }}/EternitiesMap" >/dev/null 2>&1 || true
+          reports=$(find "$home" -name 'crash-*.txt')
+          test -n "$reports" || { echo "the app wrote no crash report"; exit 1; }
+          cat $reports
+          grep -qE 'Program\.Main\(.*\) in /_/src/.*Program\.cs:line [0-9]+' $reports \
+            || { echo "the stack trace has no file name and line number"; exit 1; }
+
       - name: Zip
         shell: bash
         run: |
