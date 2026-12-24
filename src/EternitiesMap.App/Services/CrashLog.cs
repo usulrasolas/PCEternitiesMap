@@ -37,7 +37,8 @@ public sealed class CrashLog
     }
 
     /// <summary>The path written, or null when it couldn't be written (a crash report must never throw).</summary>
-    public string? Write(Exception exception, bool fatal, string context = "")
+    /// <param name="card">The error card the error stands under ("major-logic — Multiverse Degradation Detected (degraded)"), when it has one.</param>
+    public string? Write(Exception exception, bool fatal, string context = "", string? card = null)
     {
         try
         {
@@ -53,6 +54,7 @@ public sealed class CrashLog
                     Version: {AppVersion}
                     Time: {utc:O} (UTC; local {utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}), {(DateTime.UtcNow - Started).TotalMinutes:0} min after start
                     Fatal: {(fatal ? "yes, the app closed" : "no, the app kept running")}
+                    Error card (shown, or only named): {(string.IsNullOrWhiteSpace(card) ? "(none)" : card)}
                     OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})
                     Runtime: {RuntimeInformation.FrameworkDescription}, culture {CultureInfo.CurrentCulture.Name}
 

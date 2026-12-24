@@ -128,8 +128,9 @@ public sealed class Game
     {
         if (UndoBlockedReason is { } blocked) return ActionResult.Refused(blocked);
         var (snapshot, description) = _undo[^1];
-        _undo.RemoveAt(_undo.Count - 1);
+        // Restore first: if it throws, the snapshot is still there to try again.
         State.RestoreFrom(snapshot);
+        _undo.RemoveAt(_undo.Count - 1);
         return new ActionResult(true, null, [new UndoPerformed(description)]);
     }
 

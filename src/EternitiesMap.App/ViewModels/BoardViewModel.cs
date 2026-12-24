@@ -213,9 +213,14 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             ShowReason(blocked);
             return;
         }
+        // Until the engine returns, a throw means the action never happened (the engine puts its state back): that is
+        // "Multiverse Degradation Detected", and the game is intact. After that the engine has already changed, so a
+        // throw while announcing or drawing it is "Something Has Gone Wrong".
+        var acted = false;
         try
         {
             var result = action();
+            acted = true;
             if (!result.Ok) ShowReason(result.Reason ?? "That can't be done right now");
             // The engine has already changed: whatever happens while announcing it, the board must show the new state.
             try { Show(result.Events); }
@@ -223,8 +228,20 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         }
         // Input-driven commands are not always dispatched through Dispatcher jobs, so the UI-thread handler the
         // crash reporter relies on may never see them; hand the exception over here. Without a reporter (tests,
-        // other hosts) or once it gives up, the exception propagates as before.
-        catch (Exception ex) when (CrashReporter.Current?.HandleUiException(ex) == true) { }
+        // other hosts) or once it gives up, the exception propagates as before. One filter, so one exception is
+        // reported once.
+        // Nothing to redraw when the engine never acted: its state, and so the board, is as it was.
+        catch (Exception ex) when (Raise(ex, acted)) { }
+    }
+
+    private static bool Raise(Exception ex, bool acted)
+    {
+        if (CrashReporter.Current is not { } reporter) return false;
+        return acted
+            ? reporter.HandleUiException(ex)
+            // The error first: it becomes the title of a bug report.
+            : reporter.Raise(ErrorCards.MajorLogic, ex,
+                $"{ex.Message} — the action was cancelled and the game was put back as it was before it. You can keep playing; if the same action fails again, please report it.");
     }
 
     /// <summary>Turns events into toasts and queued modals; zooms cards whose chaos the players must resolve.</summary>
@@ -257,10 +274,31 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             var name = e.GetType().Name;
-            var saved = _undescribed.Add(name) && CrashReporter.Current?.Report(ex, fatal: false) is not null;
-            return new PlayerMessage($"Something happened that couldn't be described ({name}) — check the board"
-                + (saved ? ". A crash report was saved; please consider reporting it" : ""), MessageKind.Warning);
+            var card = ErrorCards.Get(ErrorCards.MinorLogic);
+            var report = _undescribed.Add(name) ? CrashReporter.Current?.Report(ex, fatal: false, card) : null;
+            if (report is not null && Path.GetDirectoryName(report) is { Length: > 0 } folder) ReportFolder = folder;
+            return new PlayerMessage($"{card.Name}: something happened that couldn't be described ({name}) — check the board"
+                + (report is null ? "" : HasReports ? ". A crash report was saved; the Log has a button for the folder" : ". A crash report was saved"),
+                MessageKind.Warning);
         }
+    }
+
+    /// <summary>Where this game's saved crash reports are; null until one is saved for an error that showed no card.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReports))]
+    private string? _reportFolder;
+
+    public bool HasReports => ReportFolder is not null;
+
+    /// <summary>Opens the crash report folder from the Log; says so when the file manager couldn't be launched.</summary>
+    [RelayCommand]
+    private async Task OpenReports()
+    {
+        if (ReportFolder is not { } folder) return;
+        bool opened;
+        try { opened = await _links.OpenFolderAsync(folder); }
+        catch (Exception) { opened = false; } // a link opener that throws must not fault the command silently
+        if (!opened) ShowReason("Couldn't open the crash report folder");
     }
 
     private void Planeswalk() =>

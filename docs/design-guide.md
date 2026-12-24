@@ -211,7 +211,7 @@ Rules that keep this safe on a TV with a remote or a keyboard resting on a key:
 | `CardView` | board cell: `Frame` (shadow and glow, unclipped) wrapping `Glow` (clips to the rounded corners); classes `filled`, `active`, `target`, `hellride`, `dimmed` |
 | `TextBlock.title` / `.gold` / `.secondary` | title font in gold / gold ink / secondary text |
 | `Path.symbol` | a planeswalker or chaos symbol on a button |
-| `ErrorCardView` | an error card drawn by the app (`Presentation/ErrorCards`, `Assets/error-cards.json`): crimson `Error.*` frame and glow, name plate, art box, type line with the error's meaning, rules text with `{chaos}`/`{planeswalk}`/`{N}` symbols; shown over the window by `MainWindow`'s `ErrorLayer`. 12 cards are bundled; only 3 are wired at runtime (`NoPlanes`, `Unhandled`, `CriticalLogic`), 9 are data/gallery-only (see [error-cards.md](error-cards.md)) |
+| `ErrorCardView` | an error card drawn by the app (`Presentation/ErrorCards`, `Assets/error-cards.json`): crimson `Error.*` frame and glow, name plate, art box, type line with the error's meaning, rules text with `{chaos}`/`{planeswalk}`/`{N}` symbols; shown over the window by `MainWindow`'s `ErrorLayer`. 12 cards are bundled; 5 are wired at runtime (`NoPlanes`, `Unhandled`, `CriticalLogic`, `MajorLogic`, `MinorLogic`), 7 are data/gallery-only (see [error-cards.md](error-cards.md)) |
 | `VoidBackdrop` | the starfield backdrop: first child of the board and start menu, not hit-testable |
 
 ### Board, choosing where to planeswalk (1280×720)
