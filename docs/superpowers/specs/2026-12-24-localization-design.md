@@ -92,4 +92,7 @@ Neither has any effect while English is the only language.
 - **Crash reports and the app log would carry translated text**, against the table above: the report's recent messages and undo state (`ViewModels/BoardViewModel.cs`, `Describe`) and the start-up and reload warnings. Keep an English rendering for reports.
 - **Player-name redaction would miss names in Japanese sentences** (`Services/Redactor.cs` requires a non-letter next to the name). The English rendering above also fixes this; add a test.
 
+- The title font maps accented letters to blank shapes, so it cannot be used for them (found in PR 2; it affected English player names too).
+- The layout and leftover-text tests replace the pseudo-language file.
+
 Also: the resource files sit at each project root (`Strings.resx`, `CoreStrings.resx`, `PackStrings.resx`), not in a `Strings/` folder, because the embedded names did not match there.

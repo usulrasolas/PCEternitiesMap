@@ -32,6 +32,7 @@ Each archive is self-contained (no .NET install required), works offline with th
 
 ## Features
 
+- English, Spanish and German interface (Spanish and German are not checked by a native speaker; see [translations](docs/translations.md)).
 - Scalable 25-cell Eternities Map board that fits any window (720p to 4K, ultrawide, portrait), with mouse-wheel/pinch zoom, drag pan, keyboard zoom (`+` / `-`) and pan (arrow keys while zoomed in), and a Reset view control/shortcut (`R`). The start menu scales up on screens larger than 1080p.
 - Card packs loaded at runtime from `packs/` and the user mods folder; no card names or images are baked into code.
 - Per-pack **Include planes** / **Include phenomena** toggles, nested pack options, and pack-declared (pack-scoped) settings.
