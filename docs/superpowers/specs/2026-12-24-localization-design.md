@@ -86,3 +86,10 @@ Implementation plan for PR 1: [`../plans/2026-12-24-localization-1-extraction.md
 ## Added after approval (found while writing the PR 1 plan)
 - Two more places depend on English text and are fixed in PR 1: the planeswalk button hides its symbol by comparing its label to `"Cancel"` (`Views/BoardView.axaml`), and the Scryfall downloader detects server errors with `StartsWith("Scryfall returned 5")` (`Images/ScryfallDownloader.cs`).
 - The pseudo-language test needs a second resource file, so it arrives with PR 2. PR 1 guards leftovers with the XAML scan.
+
+## Must be settled first in PR 2 (from the PR 1 review)
+Neither has any effect while English is the only language.
+- **Crash reports and the app log would carry translated text**, against the table above: the report's recent messages and undo state (`ViewModels/BoardViewModel.cs`, `Describe`) and the start-up and reload warnings. Keep an English rendering for reports.
+- **Player-name redaction would miss names in Japanese sentences** (`Services/Redactor.cs` requires a non-letter next to the name). The English rendering above also fixes this; add a test.
+
+Also: the resource files sit at each project root (`Strings.resx`, `CoreStrings.resx`, `PackStrings.resx`), not in a `Strings/` folder, because the embedded names did not match there.
