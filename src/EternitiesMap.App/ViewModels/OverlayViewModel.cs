@@ -1,3 +1,4 @@
+using EternitiesMap.App.Presentation;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using EternitiesMap.Core.Cards;
@@ -15,6 +16,16 @@ public sealed record OverlayCard(CardDef Card, object Image, ICommand? Command =
 
     /// <summary>True when <see cref="Image"/> is the placeholder; the view draws the name over it.</summary>
     public bool IsPlaceholder { get; init; }
+
+    /// <summary>The error card drawn in place of the image when the engine switched this card off; null otherwise.</summary>
+    public ErrorCard? StandIn { get; init; }
+
+    public bool IsStandIn => StandIn is not null;
+    public bool ShowsImage => StandIn is null;
+    public bool ShowsName => IsPlaceholder && StandIn is null;
+
+    /// <summary>Screen-reader name: a switched-off card is announced as its stand-in, with the card it replaces.</summary>
+    public string SpokenName => StandIn is { } standIn ? $"{standIn.Name}, error card replacing {Card.Name}" : Card.Name;
 }
 
 /// <summary>Full-screen layer over the board: a pending choice, a zoomed card or a confirmation.</summary>
@@ -58,6 +69,13 @@ public sealed record ZoomCard(CardDef Card, object Image, CounterPanelItem? Coun
 
     /// <summary>True when <see cref="Image"/> is the placeholder; the view draws the name over it.</summary>
     public bool IsPlaceholder { get; init; }
+
+    /// <summary>The error card drawn in place of the image when the engine switched this card off; null otherwise.</summary>
+    public ErrorCard? StandIn { get; init; }
+
+    public bool IsStandIn => StandIn is not null;
+    public bool ShowsImage => StandIn is null;
+    public bool ShowsName => IsPlaceholder && StandIn is null;
 }
 
 /// <summary>The card(s) of a tapped cell shown large; merged cells show both.</summary>

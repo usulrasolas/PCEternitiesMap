@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using EternitiesMap.App.Presentation;
 using EternitiesMap.App.Services;
 using EternitiesMap.Core;
+using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Events;
 using EternitiesMap.Core.Geometry;
@@ -98,7 +99,8 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     {
         var images = cell.Cards.Select(_images.Get).ToList();
         cell.Images = images;
-        cell.Tiles = cell.Cards.Select((c, i) => new CardTile(c, images[i], _images.IsPlaceholder(images[i]))).ToList();
+        cell.Tiles = cell.Cards.Select((c, i) =>
+            new CardTile(c, images[i], _images.IsPlaceholder(images[i])) { StandIn = StandIns.For(_game, c) }).ToList();
     }
 
     /// <summary>The 25 visible cells in <see cref="Coord.Visible"/> order; updated in place after each action.</summary>
@@ -132,6 +134,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             $"Deck: {state.Deck.Count} cards; phenomenon pool: {state.PhenomenonPool.Count}; persistent phenomena: {Names(state.PersistentPhenomena)}",
             $"Pending: {state.Pending?.GetType().Name ?? "none"}; overlay: {Overlay?.GetType().Name ?? "none"}; undo: {_game.UndoBlockedReason ?? "available"}",
         };
+        if (_game.Quarantined.Count > 0) lines.Add($"Switched off after failing: {Names(_game.Quarantined)}");
         if (state.Turns is { } turns) lines.Add($"Players: {string.Join(", ", turns.Players)}; active: {turns.Active}");
         lines.Add("Recent messages (newest first):");
         lines.AddRange(Toasts.Log.Take(30).Select(m => $"  {(m.IsWarning ? "! " : "")}{m.Text}"));
@@ -230,13 +233,27 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         // crash reporter relies on may never see them; hand the exception over here. Without a reporter (tests,
         // other hosts) or once it gives up, the exception propagates as before. One filter, so one exception is
         // reported once.
-        // Nothing to redraw when the engine never acted: its state, and so the board, is as it was.
-        catch (Exception ex) when (Raise(ex, acted)) { }
+        catch (Exception ex) when (Raise(ex, acted))
+        {
+            // When the engine never acted its state, and so the board, is as it was — except that a card whose
+            // behaviour failed is now switched off and has to be drawn as its stand-in.
+            if (ex is BehaviourFailedException) RefreshAfterFailure();
+        }
     }
 
-    private static bool Raise(Exception ex, bool acted)
+    /// <summary>Redraws after an error that is already on screen: a failure here is reported and must not replace it.</summary>
+    private void RefreshAfterFailure()
+    {
+        try { Refresh(); }
+        catch (Exception ex) { CrashReporter.Current?.Report(ex, fatal: false); }
+    }
+
+    private bool Raise(Exception ex, bool acted)
     {
         if (CrashReporter.Current is not { } reporter) return false;
+        // A card's own behaviour threw: the engine switched the card off, and its stand-in error card says so.
+        if (!acted && ex is BehaviourFailedException failure && StandIns.For(_game, failure.Card) is { } standIn)
+            return reporter.Raise(standIn.Id, ex, StandIns.Details(failure, standIn));
         return acted
             ? reporter.HandleUiException(ex)
             // The error first: it becomes the title of a bug report.
@@ -270,6 +287,9 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     /// </summary>
     private PlayerMessage? Describe(GameEvent e)
     {
+        // Chaos on a card the engine switched off: there is no ability of the card's own left to resolve.
+        if (e is ChaosRolled { Automated: false } chaos && StandIns.For(_game, chaos.Card) is { } standIn)
+            return new PlayerMessage($"Chaos on {standIn.Name} (in place of {chaos.Card.Name}) — it has no chaos ability of its own; read the card", MessageKind.Info);
         try { return EventText.For(e); }
         catch (Exception ex)
         {
@@ -474,7 +494,12 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         {
             null => ZoomOverlay(state),
             ChoosingWalkTarget => null,
-            AcknowledgePhenomenon a => new AcknowledgeOverlay(Status, Shown([a.Phenomenon, .. a.Revealed]), [Choice("Continue", "continue"), UndoButton]),
+            // A phenomenon the engine switched off does nothing: the players read its stand-in and go on.
+            AcknowledgePhenomenon a => new AcknowledgeOverlay(
+                StandIns.For(_game, a.Phenomenon) is { } standIn
+                    ? $"{standIn.Name} (in place of {a.Phenomenon.Name}) — read it, then tap Continue"
+                    : Status,
+                Shown([a.Phenomenon, .. a.Revealed]), [Choice("Continue", "continue"), UndoButton]),
             PickOne p => new PickOverlay(Status, p.Options.Select(c => Shown(c) with { Command = ChooseCommand, Parameter = c.Id }).ToList(), [UndoButton]),
             RevealResolve r => new RevealOverlay(Status, Shown(r.Cards), [Choice("Done", "done"), UndoButton]),
             ScryTop s => new ScryOverlay(Status, Shown([s.Card]), [Choice("Keep on top", "top"), Choice("Put on bottom", "bottom"), UndoButton]),
@@ -487,7 +512,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private OverlayCard Shown(CardDef card)
     {
         var image = _images.Get(card);
-        return new OverlayCard(card, image) { IsPlaceholder = _images.IsPlaceholder(image) };
+        return new OverlayCard(card, image) { IsPlaceholder = _images.IsPlaceholder(image), StandIn = StandIns.For(_game, card) };
     }
 
     private OverlayButton Choice(string label, string id) => new(label, ChooseCommand, id);
@@ -510,9 +535,10 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             var image = _images.Get(c);
             var details = c.ScryfallId is null ? null : new RelayCommand(() => { if (NoModal()) _ = OpenDetailsAsync(c); }, NoModal);
             var counter = ShowsCounters(state, c) ? CounterItem(state, c) : null;
-            return new ZoomCard(c, image, counter, details) { IsPlaceholder = _images.IsPlaceholder(image) };
+            return new ZoomCard(c, image, counter, details) { IsPlaceholder = _images.IsPlaceholder(image), StandIn = StandIns.For(_game, c) };
         }).ToList();
-        return new ZoomOverlay(string.Join(" and ", cards.Select(c => c.Name)), items, [new("Close", _closeZoomCommand)]);
+        var title = string.Join(" and ", items.Select(i => i.StandIn is { } s ? $"{s.Name} (in place of {i.Card.Name})" : i.Card.Name));
+        return new ZoomOverlay(title, items, [new("Close", _closeZoomCommand)]);
     }
 
     /// <summary>Opens the card on Scryfall; says so when the browser couldn't be launched.</summary>

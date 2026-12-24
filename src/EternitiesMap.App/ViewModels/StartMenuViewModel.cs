@@ -451,11 +451,12 @@ public sealed partial class StartMenuViewModel : ViewModelBase
 
         Game game;
         ActionResult start;
+        BehaviourFailedException? failedCard = null;
         try
         {
             game = CreateGame(() => new Game(deck.Cards, _services.Settings.Game, new SystemRandom(),
                 BehaviourRegistry.CreateDefault(), resolved, Players.ForGame()));
-            start = game.Start();
+            start = StartSwitchingOffFailingCards(game, out failedCard);
         }
         // Only what the engine itself calls a setup problem; any other exception is a bug and goes to the crash reporter.
         catch (GameSetupException ex)
@@ -471,8 +472,45 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         // Started: a refusal or startup summary is stale when the players come back; a failed save still matters.
         _startupBanner = null;
         SetBanner(_saveError);
-        _startGame(game, _services, start.Events);
+        try { _startGame(game, _services, start.Events); }
+        catch when (failedCard is not null)
+        {
+            // Showing the board failed too: that error is reported by whoever catches it, so the card's must be here.
+            CrashReporter.Current?.Report(failedCard, fatal: false);
+            throw;
+        }
+        // The game is on the board, the failed card switched off wherever the shuffle put it: say so over the board.
+        if (failedCard is not null && StandIns.For(game, failedCard.Card) is { } standIn)
+            CrashReporter.Current?.Raise(standIn.Id, failedCard,
+                StandIns.Details(failedCard, standIn, starting: true, alsoFailed: game.Quarantined.Where(c => c.Id != failedCard.Card.Id).ToList()));
         return true;
+    }
+
+    /// <summary>How many cards may fail while starting before the start is given up as a bug of its own.</summary>
+    internal const int MaxFailedCardsAtStart = 3;
+
+    /// <summary>
+    /// Starts the game. A card whose behaviour throws while starting is switched off by the engine (the start is put
+    /// back), so starting again gets past it; otherwise every New Game would hit the same card. After
+    /// <see cref="MaxFailedCardsAtStart"/> such cards the failure propagates. <paramref name="lastFailure"/> is the
+    /// last card that was switched off, to tell the players about.
+    /// </summary>
+    private static ActionResult StartSwitchingOffFailingCards(Game game, out BehaviourFailedException? lastFailure)
+    {
+        lastFailure = null;
+        // Bounded by its own count, not only by the engine's list of switched-off cards: this runs on the UI thread.
+        for (var attempt = 0; ; attempt++)
+        {
+            try { return game.Start(); }
+            catch (BehaviourFailedException failure)
+            {
+                // Every failure gets a report: earlier ones here, the last one with the card that is shown for it
+                // (its stand-in, see TryStartGame; or, when giving up, by whoever catches it).
+                if (lastFailure is not null) CrashReporter.Current?.Report(lastFailure, fatal: false);
+                lastFailure = failure;
+                if (attempt >= MaxFailedCardsAtStart || game.Quarantined.Count > MaxFailedCardsAtStart) throw;
+            }
+        }
     }
 
     /// <summary>Creates the mods folder if needed and opens it in the file manager; a failure shows in <see cref="Banner"/>.</summary>

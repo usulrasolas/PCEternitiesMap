@@ -2,7 +2,7 @@
 
 The 12 error cards were designed by usulrasolas in [PCEternitiesErrorCards](https://github.com/usulrasolas/PCEternitiesErrorCards) (GPL-3.0).
 The app bundles all 12 texts in `src/EternitiesMap.App/Assets/error-cards.json` and draws them itself (`Controls/ErrorCardView`); artwork is not bundled yet.
-**5 of the 12 are wired to runtime situations** (below); the other 7 are data/gallery-only: they load into `ErrorCards.All` and appear in the error-card gallery test/screenshot, but nothing in the app triggers them yet.
+**9 of the 12 are wired to runtime situations** (below); the other 3 are data/gallery-only: they load into `ErrorCards.All` and appear in the error-card gallery test/screenshot, but nothing in the app triggers them yet.
 
 ## Where they appear
 
@@ -11,11 +11,28 @@ The app bundles all 12 texts in `src/EternitiesMap.App/Assets/error-cards.json` 
 | An Empty World (`no-planes`) | `ErrorCards.NoPlanes` in `StartMenuViewModel` | New Game with no usable cards enabled |
 | Something Has Gone Wrong (`unhandled-exception`) | `ErrorCards.Unhandled` in `CrashReporter` | An error on the UI thread: the app keeps running; OK, Copy report, Report on GitHub, Open log folder, Quit |
 | The End of Everything (`critical-logic`) | `ErrorCards.CriticalLogic` in `App` startup | On the next start after a crash that closed the app |
-| Multiverse Degradation Detected (`major-logic`) | `ErrorCards.MajorLogic` in `BoardViewModel.Run` and `StartMenuViewModel.NewGame` | New Game failed with a bug (nothing was started), or a game action threw inside the engine. The engine put its state back, so the details say the action was cancelled and play can go on; same buttons as above. A failure after the engine acted (announcing or drawing the result) is still "Something Has Gone Wrong" |
+| Multiverse Degradation Detected (`major-logic`) | `ErrorCards.MajorLogic` in `BoardViewModel.Run` and `StartMenuViewModel.NewGame` | New Game failed with a bug (nothing was started), or a game action threw inside the engine with no card to blame. The engine put its state back, so the details say the action was cancelled and play can go on; same buttons as above. A failure after the engine acted (announcing or drawing the result) is still "Something Has Gone Wrong" |
 | Minor Universal Correction (`minor-logic`) | `ErrorCards.MinorLogic` in `BoardViewModel` | A game event the app has no text for. No card over the window: a warning toast carrying the card's name, and a "Crash reports" button in the Log |
-| The other 7 (`unknown-plane`, `invalid-plane`, `critical-planar`, `unknown-phenomenon`, `invalid-phenomenon`, `expected-exception`, `critical-phenomenon`) | — | Data/gallery-only: bundled and testable (`ErrorCards.Get`, `ErrorCards.All`) but not triggered by the app yet. `ErrorCards.ExpectedException` is a named constant for `expected-exception` but is not wired either. |
+| Betwixt The Aether Itself (`invalid-plane`), A Tree Falls, and Leaves No Trace (`invalid-phenomenon`) | `StandIns` from `BoardViewModel.Run` and `StartMenuViewModel` | The first card in a game whose own behaviour threw. See *Stand-in cards* below |
+| The Place That Should Have Never Been (`critical-planar`), A ‘Minor’ Hole in Space-Time (`critical-phenomenon`) | `StandIns`, as above | Any later card in the same game whose behaviour threw: the details say to end the game |
+| The other 3 (`unknown-plane`, `unknown-phenomenon`, `expected-exception`) | — | Data/gallery-only: bundled and testable (`ErrorCards.Get`, `ErrorCards.All`) but not triggered by the app yet. `ErrorCards.ExpectedException` is a named constant for `expected-exception` but is not wired either. |
 
 `ErrorCards.Get` never throws. An id that is not bundled, or a card file that cannot be read, gives a plain built-in fallback card that keeps the id asked for; the reason is in `ErrorCards.LoadError` and in crash reports.
+
+### Stand-in cards
+
+When a card's own behaviour throws (`BehaviourFailedException`, which names the card and the hook), the engine:
+
+1. puts the game back as it was before the action, as for any failed action;
+2. switches that card off for the rest of the game (`Game.Quarantined`): it stays where it is, in the deck or on the map, but none of its behaviours run. Undo does not bring it back, because the bug would come back with it.
+
+The app then draws the card as an error card, in its cell and when zoomed, and shows the same error card as the notice, with the report. The first card to fail in a game gets `invalid-plane` or `invalid-phenomenon` (by the card's kind) and the game can go on: the same action now works. Any later card gets `critical-planar` or `critical-phenomenon`, and the notice says to end the game. A card keeps the stand-in it was given.
+
+The stand-in's rules text is shown for the players to read; the app does not carry it out. A switched-off card is drawn as its stand-in everywhere a card is drawn: its map cell, the zoom, and the overlays for a phenomenon, a reveal, a pick or a scry. Rolling chaos on one says it has no chaos ability of its own.
+
+A card that fails while a game is starting is switched off and the start is tried again, up to 3 such cards; the game then opens with the notice over it, naming every card that was switched off (the shuffle decides whether any of them is on the map yet). After that New Game gives up with "Multiverse Degradation Detected".
+
+A failure with no card to blame (the engine itself) is still `major-logic`, and switches nothing off.
 
 ### Severity
 

@@ -20,7 +20,7 @@ public sealed partial class CellViewModel(Coord coord) : ObservableObject
     {
         get
         {
-            var parts = new List<string> { Cards.Count == 0 ? "Empty slot" : string.Join(" and ", Cards.Select(c => c.Name)) };
+            var parts = new List<string> { Cards.Count == 0 ? "Empty slot" : string.Join(" and ", Cards.Select(SpokenName)) };
             if (IsPhenomenon) parts.Add("phenomenon");
             if (IsActive) parts.Add("current plane");
             if (IsTarget) parts.Add("walk target");
@@ -30,6 +30,12 @@ public sealed partial class CellViewModel(Coord coord) : ObservableObject
         }
     }
 
+    /// <summary>A card the engine switched off is announced as its stand-in, with the card it replaces.</summary>
+    private string SpokenName(CardDef card) =>
+        Tiles.FirstOrDefault(t => t.Card.Id == card.Id)?.StandIn is { } standIn
+            ? $"{standIn.Name}, error card replacing {card.Name}"
+            : card.Name;
+
     [ObservableProperty] private IReadOnlyList<object> _images = [];
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(AccessibleName))] private bool _isActive;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(AccessibleName))] private bool _isTarget;
@@ -38,7 +44,7 @@ public sealed partial class CellViewModel(Coord coord) : ObservableObject
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(AccessibleName))] private string? _badge;
 
     /// <summary>The cards with their images, for the view (two side by side when merged).</summary>
-    [ObservableProperty] private IReadOnlyList<CardTile> _tiles = [];
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(AccessibleName))] private IReadOnlyList<CardTile> _tiles = [];
 
     /// <summary>True for every non-target cell while a planeswalk target is being chosen.</summary>
     [ObservableProperty] private bool _isDimmed;
