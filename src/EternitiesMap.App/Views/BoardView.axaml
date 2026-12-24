@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:app="using:EternitiesMap.App"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
              xmlns:views="using:EternitiesMap.App.Views"
@@ -29,7 +30,7 @@
           <views:TrackerStrip DataContext="{Binding Tracker}" />
         </Panel>
         <DockPanel Grid.Row="1" Margin="{DynamicResource Pad.Bar}">
-          <Button Name="StatusCancelButton" DockPanel.Dock="Right" Content="Cancel" Focusable="False" Command="{Binding PlaneswalkCommand}"
+          <Button Name="StatusCancelButton" DockPanel.Dock="Right" Content="{x:Static app:Strings.Common_Cancel}" Focusable="False" Command="{Binding PlaneswalkCommand}"
                   IsVisible="{Binding IsChoosingWalkTarget}" VerticalAlignment="Center" />
           <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="{DynamicResource StatusFontSize}"
                      VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
@@ -41,7 +42,7 @@
             IsVisible="{Binding PersistentPhenomena.Count, Converter={x:Static controls:Converters.IsPositive}}">
       <ScrollViewer>
         <StackPanel Spacing="{DynamicResource Space.S}">
-          <TextBlock Text="Persistent phenomena" Classes="title" TextWrapping="Wrap" />
+          <TextBlock Text="{x:Static app:Strings.Board_PersistentPhenomena}" Classes="title" TextWrapping="Wrap" />
           <ItemsControl ItemsSource="{Binding PersistentPhenomena}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="cards:CardDef">
@@ -72,7 +73,7 @@
             </Button>
           </Border>
           <Border Classes="explain">
-            <Button Name="ChaosButton" Content="Chaos" Focusable="False" Command="{Binding ChaosCommand}"
+            <Button Name="ChaosButton" Content="{x:Static app:Strings.Board_Chaos}" Focusable="False" Command="{Binding ChaosCommand}"
                     ToolTip.Tip="{Binding ChaosDisabledReason}" ToolTip.ShowOnDisabled="True">
               <Button.ContentTemplate>
                 <DataTemplate x:DataType="x:String">
@@ -85,14 +86,14 @@
             </Button>
           </Border>
           <Border Classes="explain">
-            <Button Name="UndoButton" Content="Undo" Focusable="False" Command="{Binding UndoCommand}"
+            <Button Name="UndoButton" Content="{x:Static app:Strings.Common_Undo}" Focusable="False" Command="{Binding UndoCommand}"
                     ToolTip.Tip="{Binding UndoDisabledReason}" ToolTip.ShowOnDisabled="True" />
           </Border>
-          <Button Name="LogButton" Content="Log" Focusable="False" Command="{Binding ToggleLogCommand}" />
-          <Button Name="MenuButton" Content="Menu" Focusable="False" Command="{Binding MenuCommand}" />
-          <Button Name="ResetViewButton" Content="Reset view" Focusable="False" Click="OnResetViewClick"
-                  ToolTip.Tip="Fit the board to the window (R)" />
-          <Border Classes="pill" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Cards left in the planar deck">
+          <Button Name="LogButton" Content="{x:Static app:Strings.Board_Log}" Focusable="False" Command="{Binding ToggleLogCommand}" />
+          <Button Name="MenuButton" Content="{x:Static app:Strings.Board_Menu}" Focusable="False" Command="{Binding MenuCommand}" />
+          <Button Name="ResetViewButton" Content="{x:Static app:Strings.Board_ResetView}" Focusable="False" Click="OnResetViewClick"
+                  ToolTip.Tip="{x:Static app:Strings.Board_ResetViewTip}" />
+          <Border Classes="pill" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{x:Static app:Strings.Board_CardsLeftTip}">
             <TextBlock Name="CardsLeftText" Text="{Binding CardsLeft}" TextWrapping="NoWrap" />
           </Border>
           <ItemsControl ItemsSource="{Binding ActiveCounters}">
@@ -143,7 +144,7 @@
               HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="{DynamicResource DrawerWidth}">
         <StackPanel Spacing="{DynamicResource Space.XL}">
           <TextBlock Name="ModalText" Classes="gold" FontWeight="SemiBold" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}" />
-          <Button Name="ModalOkButton" Content="OK" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
+          <Button Name="ModalOkButton" Content="{x:Static app:Strings.Common_Ok}" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
         </StackPanel>
       </Border>
     </Border>

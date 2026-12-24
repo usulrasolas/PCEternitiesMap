@@ -30,9 +30,9 @@
 ## File Structure
 | File | Responsibility |
 |---|---|
-| `src/EternitiesMap.App/Strings/Strings.resx` | UI text |
-| `src/EternitiesMap.Core/Strings/CoreStrings.resx` | refusal reasons, prompts, reminders built by the engine |
-| `src/EternitiesMap.Packs/Strings/PackStrings.resx` | deck, settings and download messages |
+| `src/EternitiesMap.App/Strings.resx` | UI text |
+| `src/EternitiesMap.Core/CoreStrings.resx` | refusal reasons, prompts, reminders built by the engine |
+| `src/EternitiesMap.Packs/PackStrings.resx` | deck, settings and download messages |
 | `src/EternitiesMap.App/Presentation/Plural.cs` | plural choice |
 | `src/EternitiesMap.App/Services/UiLanguage.cs` | resolve and apply the UI culture |
 | `tests/EternitiesMap.App.Tests/Localization/` | resource and XAML guard tests |
@@ -48,12 +48,12 @@
 - `Plural.Format(int n, string one, string other, params object[] args) : string` — picks `one` when `n == 1`, or `n <= 1` if the UI language is `fr`; `{0}` is `n`, extra args start at `{1}`.
 
 - [ ] **Step 1:** Write `PluralTests` with `CurrentUICulture` set and restored: `(1,"en")→one`, `(0,"en")→other`, `(0,"fr")→one`, `(2,"fr")→other`.
-- [ ] **Step 2:** Write `ResourceFilesTests.EveryTranslationMatchesEnglish`: for every `*.resx` family under `src/*/Strings/`, each sibling `*.<lang>.resx` has the same key set and, per key, the same set of `{n}` placeholders; values are non-empty; every English value passes `CompositeFormat.Parse`. Put the comparison in a helper and test it against an inline bad pair (missing key, missing `{1}`) so it is proven before any translation exists.
+- [ ] **Step 2:** Write `ResourceFilesTests.EveryTranslationMatchesEnglish`: for every `*.resx` family under `src/`, each sibling `*.<lang>.resx` has the same key set and, per key, the same set of `{n}` placeholders; values are non-empty; every English value passes `CompositeFormat.Parse`. Put the comparison in a helper and test it against an inline bad pair (missing key, missing `{1}`) so it is proven before any translation exists.
 - [ ] **Step 3:** Run `dotnet test tests/EternitiesMap.App.Tests --filter FullyQualifiedName~Localization`. Expected: build failure (no `Plural`).
 - [ ] **Step 4:** Add the resources. Each csproj entry (adjust namespace and class name):
 
 ```xml
-<EmbeddedResource Update="Strings\Strings.resx">
+<EmbeddedResource Update="Strings.resx">
   <Generator>MSBuild:Compile</Generator>
   <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
   <StronglyTypedNamespace>EternitiesMap.App</StronglyTypedNamespace>
@@ -84,7 +84,7 @@
 
 ### Task 3: Extract XAML text
 
-**Files:** Modify `Views/{StartMenuView,BoardView,OverlayView,MainWindow,LogDrawer,TrackerStrip}.axaml`, `Views/TrackerStrip.axaml.cs`, `ViewModels/StartMenuViewModel.cs` (`TabNames`), `App/Strings/Strings.resx`. Test `Localization/XamlLiteralTests.cs`.
+**Files:** Modify `Views/{StartMenuView,BoardView,OverlayView,MainWindow,LogDrawer,TrackerStrip}.axaml`, `Views/TrackerStrip.axaml.cs`, `ViewModels/StartMenuViewModel.cs` (`TabNames`), `App/Strings.resx`. Test `Localization/XamlLiteralTests.cs`.
 
 **Interfaces — Consumes:** `Strings` (Task 1). **Produces:** `StartMenuViewModel.TabNames` as an expression-bodied property over `Strings`.
 

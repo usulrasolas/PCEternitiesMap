@@ -30,7 +30,7 @@
 
   <!-- Player-facing text (docs/superpowers/specs/2026-12-24-localization-design.md); MSBuild generates Strings. -->
   <ItemGroup>
-    <EmbeddedResource Update="Strings\Strings.resx">
+    <EmbeddedResource Update="Strings.resx">
       <Generator>MSBuild:Compile</Generator>
       <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
       <StronglyTypedNamespace>EternitiesMap.App</StronglyTypedNamespace>

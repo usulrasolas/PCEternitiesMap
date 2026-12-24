@@ -24,8 +24,11 @@ public sealed record PhenomenonModeOption(PhenomenonMode Mode, string Label);
 /// </summary>
 public sealed partial class StartMenuViewModel : ViewModelBase
 {
-    public static IReadOnlyList<string> TabNames { get; } =
-        ["Game modes", "Settings", "Phenomena", "Card sets", "Players", "Credits"];
+    public static IReadOnlyList<string> TabNames =>
+    [
+        Strings.StartMenu_TabGameModes, Strings.StartMenu_TabSettings, Strings.StartMenu_TabPhenomena,
+        Strings.StartMenu_TabCardSets, Strings.StartMenu_TabPlayers, Strings.StartMenu_TabCredits,
+    ];
 
     private readonly AppServices _services;
     private readonly ILinkOpener _links;

@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:app="using:EternitiesMap.App"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
              x:Class="EternitiesMap.App.Views.TrackerStrip"
@@ -7,11 +8,11 @@
   <DockPanel Margin="{DynamicResource Pad.Strip}">
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
       <Border Classes="explain">
-        <Button Name="NextTurnButton" Content="Next turn" Command="{Binding NextTurnCommand}"
+        <Button Name="NextTurnButton" Content="{x:Static app:Strings.Tracker_NextTurn}" Command="{Binding NextTurnCommand}"
                 ToolTip.Tip="{Binding TurnDisabledReason}" ToolTip.ShowOnDisabled="True" />
       </Border>
       <Border Classes="explain">
-        <Button Name="ExtraTurnButton" Content="Extra turn" Command="{Binding ExtraTurnCommand}"
+        <Button Name="ExtraTurnButton" Content="{x:Static app:Strings.Tracker_ExtraTurn}" Command="{Binding ExtraTurnCommand}"
                 ToolTip.Tip="{Binding TurnDisabledReason}" ToolTip.ShowOnDisabled="True" />
       </Border>
     </StackPanel>
@@ -34,7 +35,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
                   <TextBlock Text="▶" IsVisible="{Binding IsActive}" />
                   <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource TitleFont}" />
-                  <TextBlock Text="(next)" IsVisible="{Binding TakesNextTurn}" />
+                  <TextBlock Text="{x:Static app:Strings.Tracker_Next}" IsVisible="{Binding TakesNextTurn}" />
                 </StackPanel>
               </Button>
             </Border>

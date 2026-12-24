@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:app="using:EternitiesMap.App"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
              xmlns:controls="using:EternitiesMap.App.Controls"
@@ -35,28 +36,28 @@
 
     <Border Grid.Row="1" Classes="panel" Margin="16,16,16,4" Padding="{DynamicResource Pad.Panel}">
     <TabControl>
-      <TabItem Header="Game modes" FontFamily="{DynamicResource TitleFont}">
+      <TabItem Header="{x:Static app:Strings.StartMenu_TabGameModes}" FontFamily="{DynamicResource TitleFont}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
           <StackPanel Classes="page">
-            <CheckBox Content="Persistent map (keep planes beyond view)" IsChecked="{Binding KeepDistantPlanes}" />
+            <CheckBox Content="{x:Static app:Strings.Settings_PersistentMap}" IsChecked="{Binding KeepDistantPlanes}" />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Settings" FontFamily="{DynamicResource TitleFont}">
+      <TabItem Header="{x:Static app:Strings.StartMenu_TabSettings}" FontFamily="{DynamicResource TitleFont}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
           <StackPanel Classes="page">
-            <CheckBox Content="Do Counters reset when no longer visible?" IsChecked="{Binding DistanceReset}" />
-            <CheckBox Content="Do Counters reset on the Active Plane when leaving?" IsChecked="{Binding PreTranslateReset}" />
-            <CheckBox Content="Do Counters reset when they are returned to the deck?" IsChecked="{Binding ResetOnReturn}" />
+            <CheckBox Content="{x:Static app:Strings.Settings_DistanceReset}" IsChecked="{Binding DistanceReset}" />
+            <CheckBox Content="{x:Static app:Strings.Settings_PreTranslateReset}" IsChecked="{Binding PreTranslateReset}" />
+            <CheckBox Content="{x:Static app:Strings.Settings_ResetOnReturn}" IsChecked="{Binding ResetOnReturn}" />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Phenomena" FontFamily="{DynamicResource TitleFont}">
+      <TabItem Header="{x:Static app:Strings.StartMenu_TabPhenomena}" FontFamily="{DynamicResource TitleFont}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
           <StackPanel Classes="page">
-            <TextBlock Text="Phenomena" FontWeight="SemiBold" />
+            <TextBlock Text="{x:Static app:Strings.Phenomena_Heading}" FontWeight="SemiBold" />
             <ComboBox ItemsSource="{Binding PhenomenonModes}" SelectedItem="{Binding SelectedPhenomenonMode}" MinWidth="320">
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:PhenomenonModeOption">
@@ -74,31 +75,31 @@
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Card sets" FontFamily="{DynamicResource TitleFont}">
+      <TabItem Header="{x:Static app:Strings.StartMenu_TabCardSets}" FontFamily="{DynamicResource TitleFont}">
         <ScrollViewer>
           <StackPanel Classes="page">
             <StackPanel Spacing="8">
-              <CheckBox Content="Use Scryfall images when available (downloads high-resolution images; needs internet once)"
+              <CheckBox Content="{x:Static app:Strings.CardSets_UseScryfall}"
                         IsChecked="{Binding UseScryfallImages}" />
               <WrapPanel Orientation="Horizontal">
-                <Button Content="Download images now" Command="{Binding DownloadImagesCommand}" Margin="0,0,12,4"
+                <Button Content="{x:Static app:Strings.CardSets_DownloadNow}" Command="{Binding DownloadImagesCommand}" Margin="0,0,12,4"
                         IsVisible="{Binding UseScryfallImages}" />
                 <ProgressBar Minimum="0" Maximum="{Binding DownloadTotal}" Value="{Binding DownloadDone}" Width="320"
                              VerticalAlignment="Center" Margin="0,0,12,4" IsVisible="{Binding HasDownloadProgress}" />
                 <TextBlock Text="{Binding DownloadProgressText}" VerticalAlignment="Center" Margin="0,0,12,4"
                            IsVisible="{Binding HasDownloadProgress}" />
-                <Button Content="Cancel" Command="{Binding CancelDownloadCommand}" Margin="0,0,0,4"
+                <Button Content="{x:Static app:Strings.Common_Cancel}" Command="{Binding CancelDownloadCommand}" Margin="0,0,0,4"
                         IsVisible="{Binding IsDownloading}" />
               </WrapPanel>
               <TextBlock Text="{Binding DownloadMessage}" TextWrapping="Wrap" IsVisible="{Binding HasDownloadMessage}" />
               <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasImageCache}">
                 <TextBlock Name="ImageCacheText" Text="{Binding ImageCacheText}" VerticalAlignment="Center" Margin="0,0,12,4" />
-                <Button Content="Clear downloaded images" Command="{Binding ClearImageCacheCommand}" Margin="0,0,0,4" />
+                <Button Content="{x:Static app:Strings.CardSets_ClearImages}" Command="{Binding ClearImageCacheCommand}" Margin="0,0,0,4" />
               </WrapPanel>
             </StackPanel>
             <Border Classes="banner" IsVisible="{Binding HasFailures}">
               <StackPanel Spacing="4">
-                <TextBlock Text="Some card sets couldn't be loaded:" FontWeight="SemiBold" />
+                <TextBlock Text="{x:Static app:Strings.CardSets_LoadFailures}" FontWeight="SemiBold" />
                 <ItemsControl ItemsSource="{Binding Failures}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
@@ -110,8 +111,8 @@
             </Border>
             <TextBlock Name="DeckSummaryText" Classes="gold" Text="{Binding DeckSummary}" TextWrapping="Wrap" FontWeight="SemiBold" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="Open mods folder" Command="{Binding OpenModsFolderCommand}" />
-              <Button Content="Reload card sets" Command="{Binding ReloadPacksCommand}" />
+              <Button Content="{x:Static app:Strings.CardSets_OpenMods}" Command="{Binding OpenModsFolderCommand}" />
+              <Button Content="{x:Static app:Strings.CardSets_Reload}" Command="{Binding ReloadPacksCommand}" />
             </StackPanel>
             <ItemsControl ItemsSource="{Binding Packs}">
               <ItemsControl.ItemsPanel>
@@ -127,10 +128,10 @@
                       <CheckBox Content="{Binding Name}" IsChecked="{Binding Enabled}" FontWeight="SemiBold" />
                       <Border Classes="tag" VerticalAlignment="Center"
                               IsVisible="{Binding Overridden}">
-                        <TextBlock Text="Overridden by your mods folder" FontSize="14" />
+                        <TextBlock Text="{x:Static app:Strings.CardSets_Overridden}" FontSize="14" />
                       </Border>
                     </StackPanel>
-                    <TextBlock Text="Turn on to use your version" Classes="gold" Margin="32,0,0,0"
+                    <TextBlock Text="{x:Static app:Strings.CardSets_OverrideHint}" Classes="gold" Margin="32,0,0,0"
                                IsVisible="{Binding ShowOverrideHint}" />
                     <TextBlock Text="{Binding Description}" Classes="secondary" TextWrapping="Wrap" Margin="32,0,0,0"
                                IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -184,28 +185,28 @@
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Players" FontFamily="{DynamicResource TitleFont}">
+      <TabItem Header="{x:Static app:Strings.StartMenu_TabPlayers}" FontFamily="{DynamicResource TitleFont}">
         <ScrollViewer>
           <StackPanel Classes="page" DataContext="{Binding Players}" x:DataType="vm:PlayerSetupViewModel">
-            <TextBlock Text="Add 2–12 players to track turns, or leave the list empty to play without turn tracking."
+            <TextBlock Text="{x:Static app:Strings.Players_Intro}"
                        TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBox Text="{Binding NewName}" PlaceholderText="Player name" MinWidth="240" />
-              <Button Content="Add player" Command="{Binding AddCommand}" />
-              <Button Content="Random first player" Command="{Binding RandomFirstCommand}" />
+              <TextBox Text="{Binding NewName}" PlaceholderText="{x:Static app:Strings.Players_NamePlaceholder}" MinWidth="240" />
+              <Button Content="{x:Static app:Strings.Players_Add}" Command="{Binding AddCommand}" />
+              <Button Content="{x:Static app:Strings.Players_RandomFirst}" Command="{Binding RandomFirstCommand}" />
             </StackPanel>
             <ItemsControl x:Name="PlayerList" ItemsSource="{Binding Names}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:PlayerNameViewModel">
                   <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
                     <TextBox Text="{Binding Name}" MinWidth="240" />
-                    <Button Content="Up" ToolTip.Tip="Move up"
+                    <Button Content="{x:Static app:Strings.Players_Up}" ToolTip.Tip="{x:Static app:Strings.Players_MoveUp}"
                             Command="{Binding #PlayerList.((vm:PlayerSetupViewModel)DataContext).MoveUpCommand}"
                             CommandParameter="{Binding}" />
-                    <Button Content="Down" ToolTip.Tip="Move down"
+                    <Button Content="{x:Static app:Strings.Players_Down}" ToolTip.Tip="{x:Static app:Strings.Players_MoveDown}"
                             Command="{Binding #PlayerList.((vm:PlayerSetupViewModel)DataContext).MoveDownCommand}"
                             CommandParameter="{Binding}" />
-                    <Button Content="Remove"
+                    <Button Content="{x:Static app:Strings.Players_Remove}"
                             Command="{Binding #PlayerList.((vm:PlayerSetupViewModel)DataContext).RemoveCommand}"
                             CommandParameter="{Binding}" />
                   </StackPanel>
@@ -219,14 +220,14 @@
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Credits" FontFamily="{DynamicResource TitleFont}">
+      <TabItem Header="{x:Static app:Strings.StartMenu_TabCredits}" FontFamily="{DynamicResource TitleFont}">
         <TextBox Text="{Binding Credits, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Margin="16"
                  ScrollViewer.VerticalScrollBarVisibility="Auto" />
       </TabItem>
     </TabControl>
     </Border>
 
-    <Button Grid.Row="2" Content="New Game" Command="{Binding NewGameCommand}"
+    <Button Grid.Row="2" Content="{x:Static app:Strings.StartMenu_NewGame}" Command="{Binding NewGameCommand}"
             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="16,8,16,16"
             MinHeight="64" FontSize="30" FontFamily="{DynamicResource TitleFont}" Classes="accent" />
   </Grid>

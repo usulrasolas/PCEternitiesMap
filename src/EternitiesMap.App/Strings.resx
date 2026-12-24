@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Common_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Log_CrashReports" xml:space="preserve"><value>Crash reports</value></data>
+  <data name="Log_Title" xml:space="preserve"><value>Log</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Board_PersistentPhenomena" xml:space="preserve"><value>Persistent phenomena</value></data>
+  <data name="Board_Chaos" xml:space="preserve"><value>Chaos</value></data>
+  <data name="Common_Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="Board_Log" xml:space="preserve"><value>Log</value></data>
+  <data name="Board_Menu" xml:space="preserve"><value>Menu</value></data>
+  <data name="Board_ResetView" xml:space="preserve"><value>Reset view</value></data>
+  <data name="Board_ResetViewTip" xml:space="preserve"><value>Fit the board to the window (R)</value></data>
+  <data name="Board_CardsLeftTip" xml:space="preserve"><value>Cards left in the planar deck</value></data>
+  <data name="Common_Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Error_CopyReport" xml:space="preserve"><value>Copy report</value></data>
+  <data name="Error_ReportOnGitHub" xml:space="preserve"><value>Report on GitHub</value></data>
+  <data name="Error_OpenLogFolder" xml:space="preserve"><value>Open log folder</value></data>
+  <data name="Error_Quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="Tracker_NextTurn" xml:space="preserve"><value>Next turn</value></data>
+  <data name="Tracker_ExtraTurn" xml:space="preserve"><value>Extra turn</value></data>
+  <data name="Tracker_Next" xml:space="preserve"><value>(next)</value></data>
+  <data name="Overlay_CardDetails" xml:space="preserve"><value>Card details</value></data>
+  <data name="StartMenu_TabGameModes" xml:space="preserve"><value>Game modes</value></data>
+  <data name="StartMenu_TabSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="StartMenu_TabPhenomena" xml:space="preserve"><value>Phenomena</value></data>
+  <data name="StartMenu_TabCardSets" xml:space="preserve"><value>Card sets</value></data>
+  <data name="StartMenu_TabPlayers" xml:space="preserve"><value>Players</value></data>
+  <data name="StartMenu_TabCredits" xml:space="preserve"><value>Credits</value></data>
+  <data name="Settings_PersistentMap" xml:space="preserve"><value>Persistent map (keep planes beyond view)</value></data>
+  <data name="Settings_DistanceReset" xml:space="preserve"><value>Do Counters reset when no longer visible?</value></data>
+  <data name="Settings_PreTranslateReset" xml:space="preserve"><value>Do Counters reset on the Active Plane when leaving?</value></data>
+  <data name="Settings_ResetOnReturn" xml:space="preserve"><value>Do Counters reset when they are returned to the deck?</value></data>
+  <data name="Phenomena_Heading" xml:space="preserve"><value>Phenomena</value></data>
+  <data name="CardSets_UseScryfall" xml:space="preserve"><value>Use Scryfall images when available (downloads high-resolution images; needs internet once)</value></data>
+  <data name="CardSets_DownloadNow" xml:space="preserve"><value>Download images now</value></data>
+  <data name="CardSets_ClearImages" xml:space="preserve"><value>Clear downloaded images</value></data>
+  <data name="CardSets_LoadFailures" xml:space="preserve"><value>Some card sets couldn't be loaded:</value></data>
+  <data name="CardSets_OpenMods" xml:space="preserve"><value>Open mods folder</value></data>
+  <data name="CardSets_Reload" xml:space="preserve"><value>Reload card sets</value></data>
+  <data name="CardSets_Overridden" xml:space="preserve"><value>Overridden by your mods folder</value></data>
+  <data name="CardSets_OverrideHint" xml:space="preserve"><value>Turn on to use your version</value></data>
+  <data name="Players_Intro" xml:space="preserve"><value>Add 2–12 players to track turns, or leave the list empty to play without turn tracking.</value></data>
+  <data name="Players_NamePlaceholder" xml:space="preserve"><value>Player name</value></data>
+  <data name="Players_Add" xml:space="preserve"><value>Add player</value></data>
+  <data name="Players_RandomFirst" xml:space="preserve"><value>Random first player</value></data>
+  <data name="Players_Up" xml:space="preserve"><value>Up</value></data>
+  <data name="Players_MoveUp" xml:space="preserve"><value>Move up</value></data>
+  <data name="Players_Down" xml:space="preserve"><value>Down</value></data>
+  <data name="Players_MoveDown" xml:space="preserve"><value>Move down</value></data>
+  <data name="Players_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="StartMenu_NewGame" xml:space="preserve"><value>New Game</value></data>
+  <data name="Tracker_TakesNextTurn" xml:space="preserve"><value>Takes the next turn</value></data>
+  <data name="Tracker_Remove" xml:space="preserve"><value>Remove from the game</value></data>
+</root>

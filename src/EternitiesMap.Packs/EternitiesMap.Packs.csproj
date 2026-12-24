@@ -10,7 +10,7 @@
 
   <!-- Player-facing text (docs/superpowers/specs/2026-12-24-localization-design.md); MSBuild generates PackStrings. -->
   <ItemGroup>
-    <EmbeddedResource Update="Strings\PackStrings.resx">
+    <EmbeddedResource Update="PackStrings.resx">
       <Generator>MSBuild:Compile</Generator>
       <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
       <StronglyTypedNamespace>EternitiesMap.Packs</StronglyTypedNamespace>
