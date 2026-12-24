@@ -32,6 +32,27 @@ public class BoardViewModelTests
     private static BehaviourDef Reveal(int n) => B("chaosRevealResolve", ("count", n.ToString()));
     private static readonly BehaviourDef Scry = B("chaosScryTop", ("count", "1"));
 
+    /// <summary>An event type the app has no text for (a new engine event someone forgot to map).</summary>
+    private sealed record UnmappedEvent : EternitiesMap.Core.Events.GameEvent;
+
+    [Fact]
+    public void Events_UnmappedEvent_GetsAWarning_AndTheEventsAfterItAreStillShown()
+    {
+        var source = Plane("P0");
+        var board = new BoardViewModel(Started(source), new FakeImages(), _clock, _links, () => _backToMenu++,
+        [
+            new UnmappedEvent(),
+            new EternitiesMap.Core.Events.Reminder(source, "Must be seen", MustAcknowledge: true),
+            new UnmappedEvent(),
+        ]);
+
+        // The reminder after the bad event still blocks the board until acknowledged.
+        Assert.Equal(new PlayerMessage("Must be seen", MessageKind.MustAcknowledge), board.Modal);
+        var warnings = board.Toasts.Log.Where(m => m.IsWarning).ToList();
+        Assert.Equal(2, warnings.Count);
+        Assert.All(warnings, w => Assert.Contains(nameof(UnmappedEvent), w.Text));
+    }
+
     [Fact]
     public void BoardVm_Start_ShowsActiveAndNeighbours()
     {

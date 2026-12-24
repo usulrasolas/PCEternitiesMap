@@ -451,7 +451,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
                 resolved, Players.ForGame());
             start = game.Start();
         }
-        catch (ArgumentException ex)
+        // Only what the engine itself calls a setup problem; any other exception is a bug and goes to the crash reporter.
+        catch (GameSetupException ex)
         {
             SetBanner($"Couldn't start the game: {ex.Message}");
             return false;

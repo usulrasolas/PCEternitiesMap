@@ -101,8 +101,16 @@ public class GameStartTests
     public void Constructor_RejectsChancesOutOfRange(int walk, int hellride)
     {
         var s = new GameSettings { PhenomenonWalkChance = walk, PhenomenonHellrideChance = hellride };
-        Assert.Throws<ArgumentException>(() => GameFactory.Create(SixPlanes(), s));
+        Assert.Throws<GameSetupException>(() => GameFactory.Create(SixPlanes(), s));
     }
+
+    /// <summary>
+    /// Callers show a setup problem as a plain message and treat every other exception as a bug. That only works while
+    /// a bug's ArgumentOutOfRangeException / ArgumentNullException can't be caught as a setup problem.
+    /// </summary>
+    [Fact]
+    public void GameSetupException_IsNotAnArgumentException() =>
+        Assert.False(typeof(ArgumentException).IsAssignableFrom(typeof(GameSetupException)));
 
     [Fact]
     public void Constructor_AcceptsBoundaryChances()

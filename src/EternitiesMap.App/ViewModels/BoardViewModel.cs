@@ -43,6 +43,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private readonly List<string> _deferredZoom = [];
     private bool _confirmingLeave;
     private bool _disposed;
+    private readonly HashSet<string> _undescribed = [];
 
     /// <param name="initialEvents">The events of <c>Game.Start()</c>, shown like an action's events.</param>
     public BoardViewModel(Game game, IImageSource images, IClock clock, ILinkOpener links, Action backToMenu,
@@ -239,9 +240,25 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             // A chaos ability the engine can't automate: zoom the card so the players can read it. While a Pending
             // is open the zoom waits in the queue until it resolves with nothing pending.
             if (e is ChaosRolled { Automated: false } chaos) _deferredZoom.Add(chaos.Card.Id);
-            if (EventText.For(e) is not { } message) continue;
+            if (Describe(e) is not { } message) continue;
             Toasts.Add(message);
             if (message.Kind == MessageKind.MustAcknowledge) _modals.Enqueue(message);
+        }
+    }
+
+    /// <summary>
+    /// The message for one event. An event that can't be put into words (an unmapped type, or its text throwing) is
+    /// a bug, but the action it belongs to has already happened: it gets a plain warning and a crash report (one per
+    /// event type per game) and the events after it — must-acknowledge reminders included — are still announced.
+    /// </summary>
+    private PlayerMessage? Describe(GameEvent e)
+    {
+        try { return EventText.For(e); }
+        catch (Exception ex)
+        {
+            var name = e.GetType().Name;
+            if (_undescribed.Add(name)) CrashReporter.Current?.Report(ex, fatal: false);
+            return new PlayerMessage($"Something happened that couldn't be described ({name}) — check the board", MessageKind.Warning);
         }
     }
 

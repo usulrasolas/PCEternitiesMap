@@ -1,3 +1,4 @@
+using System.Globalization;
 using EternitiesMap.App.Services;
 
 namespace EternitiesMap.App.Tests.Services;
@@ -135,7 +136,11 @@ public sealed class CrashLogTests : IDisposable
         var timestamp = line["Time: ".Length..].Split(' ')[0];
 
         Assert.EndsWith("Z", timestamp, StringComparison.Ordinal);
-        Assert.Contains($"(UTC {timestamp})", line, StringComparison.Ordinal);
+        var utc = DateTime.Parse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+        Assert.Equal(DateTimeKind.Utc, utc.Kind);
+        // The player's own clock time follows, with its offset, so "around 8 pm" in a bug report can be matched.
+        var local = utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture);
+        Assert.Contains($"(UTC; local {local})", line, StringComparison.Ordinal);
     }
 
     [Fact]
