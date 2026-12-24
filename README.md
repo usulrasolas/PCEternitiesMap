@@ -6,7 +6,7 @@ The current release is **Eternities Map 2.0**, a cross-platform .NET 10 / C# / A
 
 ## Download
 
-Download **Eternities Map 2.0.0** from [GitHub Releases](https://github.com/usulrasolas/PCEternitiesMap/releases/latest):
+Download the latest **Eternities Map 2.0** release from [GitHub Releases](https://github.com/usulrasolas/PCEternitiesMap/releases/latest) (release notes are also kept in [`docs/release-notes/`](docs/release-notes/)):
 
 | Platform | Architecture | Archive |
 |---|---|---|

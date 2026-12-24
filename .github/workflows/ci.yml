@@ -191,6 +191,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Only the curated release notes are needed from the repository.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: repo
+          sparse-checkout: docs/release-notes
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           path: dist
@@ -242,7 +249,18 @@ jobs:
             fi
             gh release upload "$TAG" dist/*.zip dist/SHA256SUMS.txt --clobber
           else
-            args=(release create "$TAG" dist/*.zip dist/SHA256SUMS.txt --generate-notes --title "Eternities Map ${TAG}" --verify-tag)
+            args=(release create "$TAG" dist/*.zip dist/SHA256SUMS.txt --title "Eternities Map ${TAG}" --verify-tag)
+            # Curated notes: docs/release-notes/<tag>.md, where a pre-release such as v2.0.1-rc.1 uses the notes of
+            # the version it is a candidate for (v2.0.1.md). The file's own top heading is dropped, because the
+            # release already has a title. Without a notes file, GitHub generates them from the merged PRs.
+            notes="repo/docs/release-notes/${TAG%%-*}.md"
+            if [ -f "$notes" ]; then
+              sed -e '1{/^# /d;}' "$notes" | sed -e '1{/^$/d;}' > release-notes.md
+              args+=(--notes-file release-notes.md)
+            else
+              echo "no $notes; generating notes from merged pull requests"
+              args+=(--generate-notes)
+            fi
             if [[ "$TAG" == *-* ]]; then args+=(--prerelease); fi
             gh "${args[@]}"
           fi

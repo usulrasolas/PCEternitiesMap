@@ -33,7 +33,7 @@
   dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Network"
   python3 tools/contrast.py
   ```
-- [ ] Draft highlights for the release notes (GitHub Actions uses `--generate-notes`; review and enrich the published release body afterward if desired, noting manual macOS Gatekeeper / Windows SmartScreen expectations if unsigned).
+- [ ] Write the release notes as `docs/release-notes/v<version>.md` before tagging: CI publishes that file as the release description (a pre-release tag such as `v2.0.1-rc.1` uses `v2.0.1.md`), and only falls back to `--generate-notes` when it is missing.
 
 ---
 
