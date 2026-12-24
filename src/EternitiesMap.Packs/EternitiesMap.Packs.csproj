@@ -8,4 +8,16 @@
     <InternalsVisibleTo Include="EternitiesMap.Packs.Tests" />
   </ItemGroup>
 
+  <!-- Player-facing text (docs/superpowers/specs/2026-12-24-localization-design.md); MSBuild generates PackStrings. -->
+  <ItemGroup>
+    <EmbeddedResource Update="Strings\PackStrings.resx">
+      <Generator>MSBuild:Compile</Generator>
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>EternitiesMap.Packs</StronglyTypedNamespace>
+      <StronglyTypedClassName>PackStrings</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)PackStrings.g.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+    </EmbeddedResource>
+  </ItemGroup>
+
 </Project>
