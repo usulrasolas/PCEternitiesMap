@@ -25,4 +25,5 @@
   <data name="Scryfall_CouldNotSave" xml:space="preserve"><value>couldn't save image</value></data>
   <data name="Scryfall_CouldNotSaveFallback" xml:space="preserve"><value>Downloaded images couldn't be saved — using bundled images</value></data>
   <data name="Scryfall_RefusedFallback" xml:space="preserve"><value>Scryfall refused these images — using bundled images</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>Source</value></data>
 </root>

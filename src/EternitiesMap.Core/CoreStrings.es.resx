@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Undo_BeginWalk" xml:space="preserve"><value>Empezar a caminar por los planos</value></data>
+  <data name="Undo_CancelWalk" xml:space="preserve"><value>Cancelar la caminata por los planos</value></data>
+  <data name="Undo_Walk" xml:space="preserve"><value>Caminata por los planos</value></data>
+  <data name="Undo_Counter" xml:space="preserve"><value>Cambio de contadores</value></data>
+  <data name="Undo_Chaos" xml:space="preserve"><value>Caos</value></data>
+  <data name="Undo_Choice" xml:space="preserve"><value>Elección</value></data>
+  <data name="Undo_NextTurn" xml:space="preserve"><value>Siguiente turno</value></data>
+  <data name="Undo_ExtraTurn" xml:space="preserve"><value>Turno extra</value></data>
+  <data name="Undo_SetActive" xml:space="preserve"><value>Fijar jugador activo</value></data>
+  <data name="Undo_RemovePlayer" xml:space="preserve"><value>Quitar jugador</value></data>
+  <data name="Game_FinishStep" xml:space="preserve"><value>Termina primero el paso actual</value></data>
+  <data name="Game_CardNotOnMap" xml:space="preserve"><value>Esa carta no está en el mapa</value></data>
+  <data name="Game_DeckTooSmallForChaos" xml:space="preserve"><value>El mazo planar tiene muy pocas cartas para esta habilidad de caos</value></data>
+  <data name="Undo_Nothing" xml:space="preserve"><value>No hay nada que deshacer</value></data>
+  <data name="Game_InvalidChoice" xml:space="preserve"><value>Esa no es una de las opciones</value></data>
+  <data name="Game_NothingToChoose" xml:space="preserve"><value>Ahora no hay nada que elegir</value></data>
+  <data name="Turns_Off" xml:space="preserve"><value>El seguimiento de turnos está desactivado</value></data>
+  <data name="Turns_NoPlayer" xml:space="preserve"><value>No hay ningún jugador llamado {0}</value></data>
+  <data name="Turns_ExtraAlreadySet" xml:space="preserve"><value>Ya hay un turno extra para {0}</value></data>
+  <data name="Turns_LastPlayer" xml:space="preserve"><value>No se puede quitar al último jugador</value></data>
+  <data name="Turns_BlankName" xml:space="preserve"><value>Los nombres de los jugadores no pueden estar en blanco.</value></data>
+  <data name="Turns_DuplicateName" xml:space="preserve"><value>Los nombres de los jugadores deben ser distintos.</value></data>
+  <data name="Turns_PlayerCount" xml:space="preserve"><value>Una partida necesita de 2 a 12 jugadores.</value></data>
+  <data name="Walk_NotStarted" xml:space="preserve"><value>La partida no ha empezado</value></data>
+  <data name="Walk_AlreadyStarted" xml:space="preserve"><value>La partida ya ha empezado</value></data>
+  <data name="Walk_NoPlanesInDeck" xml:space="preserve"><value>No se pudo colocar ningún plano: el mazo no tiene planos</value></data>
+  <data name="Walk_Unreachable" xml:space="preserve"><value>No se puede llegar a ningún plano</value></data>
+  <data name="Walk_NothingToCancel" xml:space="preserve"><value>No hay ninguna caminata por los planos que cancelar</value></data>
+  <data name="Walk_StartFirst" xml:space="preserve"><value>Primero empieza a caminar por los planos</value></data>
+  <data name="Walk_NotFromHere" xml:space="preserve"><value>No se puede llegar a ese plano desde aquí</value></data>
+  <data name="Reset_Walk" xml:space="preserve"><value>Caminata por los planos</value></data>
+  <data name="Reset_TooFar" xml:space="preserve"><value>Demasiado lejos</value></data>
+  <data name="Reset_Returned" xml:space="preserve"><value>Devuelta al mazo</value></data>
+  <data name="Walk_NoPlaneDrawn" xml:space="preserve"><value>No se pudo robar ningún plano: la caminata por los planos se cancela</value></data>
+  <data name="Reset_WalkedAway" xml:space="preserve"><value>Abandonado al caminar por los planos</value></data>
+  <data name="Pick_ToTop" xml:space="preserve"><value>Elige el plano que pondrás en la parte superior del mazo planar</value></data>
+  <data name="Forced_Unnamed" xml:space="preserve"><value>{0} tiene {1} contadores: camina por los planos ahora</value></data>
+  <data name="Forced_Named" xml:space="preserve"><value>{0} tiene {1} contadores de {2}: camina por los planos ahora</value></data>
+  <data name="Text_Counters" xml:space="preserve"><value>contadores</value></data>
+  <data name="Text_ActivePlayer" xml:space="preserve"><value>el jugador activo</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
+</root>

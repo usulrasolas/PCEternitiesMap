@@ -4,6 +4,14 @@
   "name": "Ixalan",
   "description": "Fan set (mostly phenomena)",
   "defaultEnabled": false,
+  "strings": {
+    "es": {
+      "description": "Colección de fans (sobre todo fenómenos)"
+    },
+    "de": {
+      "description": "Fan-Set (vor allem Phänomene)"
+    }
+  },
   "cards": [
     {
       "id": "blessing-of-the-shapers",

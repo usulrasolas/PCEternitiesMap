@@ -44,4 +44,5 @@
   <data name="Forced_Named" xml:space="preserve"><value>{0} has {1} {2} counters — planeswalk now</value><comment>{0} card name, {1} number, {2} counter name</comment></data>
   <data name="Text_Counters" xml:space="preserve"><value>counters</value></data>
   <data name="Text_ActivePlayer" xml:space="preserve"><value>the active player</value><comment>Fills {player} in card-pack messages when turns are not tracked</comment></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>Source</value></data>
 </root>

@@ -4,6 +4,14 @@
   "name": "Multiverse Expansion: Ixalan",
   "description": "Multiverse Expansion fan set",
   "defaultEnabled": false,
+  "strings": {
+    "es": {
+      "description": "Colección de fans Multiverse Expansion"
+    },
+    "de": {
+      "description": "Fan-Set „Multiverse Expansion“"
+    }
+  },
   "cards": [
     {
       "id": "the-great-river",

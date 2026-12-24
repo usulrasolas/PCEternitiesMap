@@ -4,6 +4,14 @@
   "name": "Multiverse Expansion: Phenomena",
   "description": "Multiverse Expansion fan set (phenomena only)",
   "defaultEnabled": false,
+  "strings": {
+    "es": {
+      "description": "Colección de fans Multiverse Expansion (solo fenómenos)"
+    },
+    "de": {
+      "description": "Fan-Set „Multiverse Expansion“ (nur Phänomene)"
+    }
+  },
   "cards": [
     {
       "id": "accelerated-potentiality",

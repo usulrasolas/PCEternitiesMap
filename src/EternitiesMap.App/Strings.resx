@@ -190,4 +190,5 @@
   <data name="StartMenu_SettingsNotSaved" xml:space="preserve"><value>Settings couldn't be saved: {0}</value></data>
   <data name="CardSets_IncludePlanes" xml:space="preserve"><value>Include planes</value></data>
   <data name="CardSets_IncludePhenomena" xml:space="preserve"><value>Include phenomena</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>Source</value></data>
 </root>

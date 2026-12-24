@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Undo_BeginWalk" xml:space="preserve"><value>Weltenwanderung beginnen</value></data>
+  <data name="Undo_CancelWalk" xml:space="preserve"><value>Weltenwanderung abbrechen</value></data>
+  <data name="Undo_Walk" xml:space="preserve"><value>Weltenwanderung</value></data>
+  <data name="Undo_Counter" xml:space="preserve"><value>Markenänderung</value></data>
+  <data name="Undo_Chaos" xml:space="preserve"><value>Chaos</value></data>
+  <data name="Undo_Choice" xml:space="preserve"><value>Auswahl</value></data>
+  <data name="Undo_NextTurn" xml:space="preserve"><value>Nächster Zug</value></data>
+  <data name="Undo_ExtraTurn" xml:space="preserve"><value>Extrazug</value></data>
+  <data name="Undo_SetActive" xml:space="preserve"><value>Aktiven Spieler festlegen</value></data>
+  <data name="Undo_RemovePlayer" xml:space="preserve"><value>Spieler entfernen</value></data>
+  <data name="Game_FinishStep" xml:space="preserve"><value>Schließe zuerst den aktuellen Schritt ab</value></data>
+  <data name="Game_CardNotOnMap" xml:space="preserve"><value>Diese Karte liegt nicht auf der Karte</value></data>
+  <data name="Game_DeckTooSmallForChaos" xml:space="preserve"><value>Das Weltendeck hat zu wenige Karten für diese Chaos-Fähigkeit</value></data>
+  <data name="Undo_Nothing" xml:space="preserve"><value>Nichts rückgängig zu machen</value></data>
+  <data name="Game_InvalidChoice" xml:space="preserve"><value>Das ist keine der Auswahlmöglichkeiten</value></data>
+  <data name="Game_NothingToChoose" xml:space="preserve"><value>Gerade gibt es nichts auszuwählen</value></data>
+  <data name="Turns_Off" xml:space="preserve"><value>Die Zugverfolgung ist aus</value></data>
+  <data name="Turns_NoPlayer" xml:space="preserve"><value>Es gibt keinen Spieler namens {0}</value></data>
+  <data name="Turns_ExtraAlreadySet" xml:space="preserve"><value>Für {0} ist schon ein Extrazug vorgemerkt</value></data>
+  <data name="Turns_LastPlayer" xml:space="preserve"><value>Der letzte Spieler kann nicht entfernt werden</value></data>
+  <data name="Turns_BlankName" xml:space="preserve"><value>Spielernamen dürfen nicht leer sein.</value></data>
+  <data name="Turns_DuplicateName" xml:space="preserve"><value>Spielernamen müssen verschieden sein.</value></data>
+  <data name="Turns_PlayerCount" xml:space="preserve"><value>Ein Spiel braucht 2 bis 12 Spieler.</value></data>
+  <data name="Walk_NotStarted" xml:space="preserve"><value>Das Spiel hat noch nicht begonnen</value></data>
+  <data name="Walk_AlreadyStarted" xml:space="preserve"><value>Das Spiel hat bereits begonnen</value></data>
+  <data name="Walk_NoPlanesInDeck" xml:space="preserve"><value>Keine Welt konnte gelegt werden – das Deck enthält keine Welten</value></data>
+  <data name="Walk_Unreachable" xml:space="preserve"><value>Keine Welt ist erreichbar</value></data>
+  <data name="Walk_NothingToCancel" xml:space="preserve"><value>Keine Weltenwanderung zum Abbrechen</value></data>
+  <data name="Walk_StartFirst" xml:space="preserve"><value>Beginne zuerst eine Weltenwanderung</value></data>
+  <data name="Walk_NotFromHere" xml:space="preserve"><value>Diese Welt ist von hier aus nicht erreichbar</value></data>
+  <data name="Reset_Walk" xml:space="preserve"><value>Weltenwanderung</value></data>
+  <data name="Reset_TooFar" xml:space="preserve"><value>Zu weit entfernt</value></data>
+  <data name="Reset_Returned" xml:space="preserve"><value>Ins Deck zurückgelegt</value></data>
+  <data name="Walk_NoPlaneDrawn" xml:space="preserve"><value>Keine Welt konnte gezogen werden – die Weltenwanderung wird abgebrochen</value></data>
+  <data name="Reset_WalkedAway" xml:space="preserve"><value>Beim Weltenwandern verlassen</value></data>
+  <data name="Pick_ToTop" xml:space="preserve"><value>Wähle die Welt, die oben auf das Weltendeck kommt</value></data>
+  <data name="Forced_Unnamed" xml:space="preserve"><value>Auf {0} liegen {1} Marken – jetzt weltenwandern</value></data>
+  <data name="Forced_Named" xml:space="preserve"><value>Auf {0} liegen {1} {2}-Marken – jetzt weltenwandern</value></data>
+  <data name="Text_Counters" xml:space="preserve"><value>Marken</value></data>
+  <data name="Text_ActivePlayer" xml:space="preserve"><value>der aktive Spieler</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
+</root>

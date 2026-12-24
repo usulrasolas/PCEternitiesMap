@@ -4,6 +4,14 @@
   "name": "Multiverse Expansion: Fiora",
   "description": "Multiverse Expansion fan set (monarch centric)",
   "defaultEnabled": false,
+  "strings": {
+    "es": {
+      "description": "Colección de fans Multiverse Expansion (centrada en el monarca)"
+    },
+    "de": {
+      "description": "Fan-Set „Multiverse Expansion“ (rund um den Monarchen)"
+    }
+  },
   "cards": [
     {
       "id": "the-academy-of-paliano",
