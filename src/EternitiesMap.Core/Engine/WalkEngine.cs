@@ -127,8 +127,9 @@ internal sealed class WalkEngine(
             foreach (var card in CardsBeyondVisible())
                 ctx.SetCounters(card, 0, "Too far away");
 
-        // 6. cull
-        if (settings.CullDistantPlanes) Cull(ctx, events);
+        // 6. cull, then fill again: with a small deck the first fill can run dry, and the cards the cull just
+        // returned would otherwise leave a neighbour empty (and unwalkable) while the deck holds cards for it.
+        if (settings.CullDistantPlanes && Cull(ctx, events)) Fill(events);
 
         // 7. persistent phenomena end
         foreach (var p in state.PersistentPhenomena.ToList()) state.RemovePersistent(p);
@@ -193,16 +194,18 @@ internal sealed class WalkEngine(
 
     private List<CardDef> CardsBeyondVisible() => FarCells().SelectMany(f => f.Cards).ToList();
 
-    private void Cull(BehaviourContext ctx, List<GameEvent> events)
+    /// <summary>Returns distant cards to the deck and shuffles; false when there was nothing to return.</summary>
+    private bool Cull(BehaviourContext ctx, List<GameEvent> events)
     {
         var far = FarCells();
-        if (far.Count == 0) return;
+        if (far.Count == 0) return false;
 
         var returned = new List<CardDef>();
         foreach (var (at, _) in far) ReturnCellToBottom(state, ctx, at, settings.ResetOnReturn, returned);
         events.Add(new CardsReturned(returned));
         state.Deck.Shuffle(random);
         events.Add(new DeckShuffled());
+        return true;
     }
 
     internal const string ReturnedToDeck = "Returned to the deck";
