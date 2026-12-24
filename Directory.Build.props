@@ -8,5 +8,10 @@
     <!-- Shown in crash reports; the SDK appends +<git commit> to the informational version. -->
     <VersionPrefix>2.0.1</VersionPrefix>
     <VersionSuffix>preview</VersionSuffix>
+    <!-- Symbols go inside each assembly, so crash reports name files and lines without loose .pdb files. Set here and
+         not in the publish profiles: a profile only reaches EternitiesMap.Desktop, not the projects it references. -->
+    <DebugType>embedded</DebugType>
+    <!-- CI builds record source paths as /_/src/..., the same on every OS, instead of the build machine's folders. -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 </Project>
