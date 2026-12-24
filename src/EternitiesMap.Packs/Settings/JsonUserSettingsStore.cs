@@ -76,6 +76,7 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
             var settings = new UserSettings
             {
                 Game = ReadGame(root, ref bad),
+                Language = ReadString(root, "language", ref bad),
                 UseScryfallImages = ReadBool(root, "useScryfallImages", false, ref bad),
                 PackEnabled = ReadBoolMap(root, "packEnabled", AsBool, ref bad),
                 Options = ReadBoolMap(root, "options", AsBool, ref bad),
@@ -188,6 +189,15 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
             PhenomenonWalkChance = ReadPercent(g, "phenomenonWalkChance", d.PhenomenonWalkChance, ref bad),
             PhenomenonHellrideChance = ReadPercent(g, "phenomenonHellrideChance", d.PhenomenonHellrideChance, ref bad),
         };
+    }
+
+    /// <summary>The text value of <paramref name="name"/>; "" when absent, or (marked bad) when it isn't text.</summary>
+    private static string ReadString(JsonElement parent, string name, ref bool bad)
+    {
+        if (!parent.TryGetProperty(name, out var e)) return "";
+        if (e.ValueKind == JsonValueKind.String) return e.GetString() ?? "";
+        bad = true;
+        return "";
     }
 
     private static bool ReadBool(JsonElement parent, string name, bool fallback, ref bool bad)

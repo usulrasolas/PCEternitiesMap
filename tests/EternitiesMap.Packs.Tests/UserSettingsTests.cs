@@ -40,6 +40,24 @@ public sealed class UserSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Language_RoundTrips()
+    {
+        var store = new JsonUserSettingsStore(FilePath);
+        Assert.Equal("", store.Load().Settings.Language);
+        store.Save(new UserSettings { Language = "es" });
+        Assert.Equal("es", store.Load().Settings.Language);
+    }
+
+    [Fact]
+    public void Language_ThatIsNotText_IsResetWithAWarning()
+    {
+        var (s, warning) = new JsonUserSettingsStore(Write("""{ "language": 5, "useScryfallImages": true }""")).Load();
+        Assert.Equal("", s.Language);
+        Assert.True(s.UseScryfallImages);
+        Assert.Equal("Some settings were reset to defaults", warning);
+    }
+
+    [Fact]
     public void Store_Missing_Defaults_NoWarning()
     {
         var (s, warning) = new JsonUserSettingsStore(FilePath).Load();
