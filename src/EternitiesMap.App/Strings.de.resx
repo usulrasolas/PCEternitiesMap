@@ -13,7 +13,7 @@
   <data name="Common_Undo" xml:space="preserve"><value>Rückgängig</value></data>
   <data name="Board_Log" xml:space="preserve"><value>Protokoll</value></data>
   <data name="Board_Menu" xml:space="preserve"><value>Menü</value></data>
-  <data name="Board_ResetView" xml:space="preserve"><value>Ansicht zurücksetzen</value></data>
+  <data name="Board_ResetView" xml:space="preserve"><value>Ganzes Feld</value></data>
   <data name="Board_ResetViewTip" xml:space="preserve"><value>Spielfeld ans Fenster anpassen (R)</value></data>
   <data name="Board_CardsLeftTip" xml:space="preserve"><value>Verbleibende Karten im Weltendeck</value></data>
   <data name="Common_Ok" xml:space="preserve"><value>OK</value></data>
@@ -82,7 +82,7 @@
   <data name="Event_PutOnBottom" xml:space="preserve"><value>{0} unter das Weltendeck gelegt</value></data>
   <data name="Event_WalkCancelled" xml:space="preserve"><value>Weltenwanderung abgebrochen</value></data>
   <data name="Event_Undid" xml:space="preserve"><value>Rückgängig gemacht: {0}</value></data>
-  <data name="Status_TurnIdle" xml:space="preserve"><value>{0} ist am Zug – weltenwandern, Chaos würfeln oder nächster Zug (Karte antippen zum Vergrößern)</value></data>
+  <data name="Status_TurnIdle" xml:space="preserve"><value>{0} ist am Zug: weltenwandern, Chaos oder nächster Zug (Karte antippen: größer)</value></data>
   <data name="Status_Idle" xml:space="preserve"><value>Weltenwandern oder Chaos würfeln (Karte antippen zum Vergrößern)</value></data>
   <data name="Status_WalkTarget" xml:space="preserve"><value>Weltenwandern: tippe auf eine leuchtende Welt</value></data>
   <data name="Status_WalkTargetHellride" xml:space="preserve"><value>Weltenwandern: tippe auf eine leuchtende Welt (diagonal = Hellride)</value></data>
@@ -90,7 +90,7 @@
   <data name="Status_Phenomenon" xml:space="preserve"><value>Phänomen: {0} – handle es ab und tippe auf Weiter</value></data>
   <data name="Status_Pick" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Status_RevealOne" xml:space="preserve"><value>{0}: handle die Chaos-Fähigkeit der aufgedeckten Karte ab und tippe auf Fertig</value></data>
-  <data name="Status_RevealAll" xml:space="preserve"><value>{0}: handle alle {1} Chaos-Fähigkeiten in beliebiger Reihenfolge ab und tippe auf Fertig</value></data>
+  <data name="Status_RevealAll" xml:space="preserve"><value>{0}: alle {1} Chaos-Fähigkeiten abhandeln (Reihenfolge frei), dann Fertig</value></data>
   <data name="Status_Scry" xml:space="preserve"><value>{0}: {1} oben lassen oder nach unten legen?</value></data>
   <data name="Deck_NoCards" xml:space="preserve"><value>Weltendeck: keine Karten – aktiviere mindestens ein Kartenset</value></data>
   <data name="Deck_NoPlanes" xml:space="preserve"><value>Weltendeck: keine Welten – aktiviere mindestens ein Kartenset mit Welten</value></data>

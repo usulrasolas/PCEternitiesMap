@@ -82,7 +82,7 @@
   <data name="Event_PutOnBottom" xml:space="preserve"><value>{0} puesta en el fondo del mazo planar</value></data>
   <data name="Event_WalkCancelled" xml:space="preserve"><value>Caminata por los planos cancelada</value></data>
   <data name="Event_Undid" xml:space="preserve"><value>Deshecho: {0}</value></data>
-  <data name="Status_TurnIdle" xml:space="preserve"><value>Turno de {0}: camina por los planos, lanza Caos o pasa al siguiente turno (toca una carta para ampliarla)</value></data>
+  <data name="Status_TurnIdle" xml:space="preserve"><value>Turno de {0}: camina, lanza Caos o pasa de turno (toca una carta para ampliarla)</value></data>
   <data name="Status_Idle" xml:space="preserve"><value>Camina por los planos o lanza Caos (toca una carta para ampliarla)</value></data>
   <data name="Status_WalkTarget" xml:space="preserve"><value>Caminar por los planos: toca un plano iluminado</value></data>
   <data name="Status_WalkTargetHellride" xml:space="preserve"><value>Caminar por los planos: toca un plano iluminado (diagonales = hellride)</value></data>

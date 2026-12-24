@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:app="using:EternitiesMap.App"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:EternitiesMap.App.Controls"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
              x:Class="EternitiesMap.App.Views.TrackerStrip"
              x:DataType="vm:TrackerViewModel">
@@ -34,7 +35,7 @@
                      pressed) so it stays >= 7:1 on every button fill; only the active border is gold. -->
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
                   <TextBlock Text="▶" IsVisible="{Binding IsActive}" />
-                  <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource TitleFont}" />
+                  <TextBlock Text="{Binding Name}" FontFamily="{Binding Name, Converter={x:Static controls:TitleFonts.For}}" />
                   <TextBlock Text="{x:Static app:Strings.Tracker_Next}" IsVisible="{Binding TakesNextTurn}" />
                 </StackPanel>
               </Button>
