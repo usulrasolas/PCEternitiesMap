@@ -1014,6 +1014,51 @@ public class BoardViewTests
         }
     }
 
+    private sealed class ThrowsOnChaos : EternitiesMap.Core.Behaviours.IBehaviour
+    {
+        public void OnChaos(EternitiesMap.Core.Behaviours.IBehaviourContext ctx, CardDef self) => throw new InvalidOperationException("bug");
+    }
+
+    /// <summary>A started game whose starting plane P0 has already failed and been switched off by the engine.</summary>
+    private static Game WithASwitchedOffCard()
+    {
+        var registry = EternitiesMap.Core.Behaviours.BehaviourRegistry.CreateDefault();
+        registry.Register("throwsOnChaos", _ => new ThrowsOnChaos());
+        var game = new Game([Plane("P0", null, B("throwsOnChaos")), .. Planes(12, from: 1)],
+            new GameSettings { PhenomenonMode = PhenomenonMode.Off }, new StableRandom(), registry, new NoPackSettings());
+        Assert.True(game.Start().Ok);
+        Assert.Throws<EternitiesMap.Core.Behaviours.BehaviourFailedException>(() => game.RollChaos());
+        return game;
+    }
+
+    [AvaloniaFact]
+    public void Board_SwitchedOffCard_IsDrawnAsItsStandInErrorCard_InItsCell_AndWhenZoomed()
+    {
+        var vm = Board(WithASwitchedOffCard());
+        var (window, view) = Show(vm);
+
+        var cell = view.GetVisualDescendants().OfType<CardView>().Single(c => ((CellViewModel)c.DataContext!).Coord == Coord.Origin);
+        var standIn = cell.GetVisualDescendants().OfType<ErrorCardView>().Single();
+        Assert.True(standIn.IsEffectivelyVisible);
+        Assert.Equal("Betwixt The Aether Itself", ((EternitiesMap.App.Presentation.ErrorCard)standIn.DataContext!).Name);
+        // It fills the cell like a card image would, and stays inside it.
+        var cellBounds = BoundsIn(cell, window);
+        var bounds = BoundsIn(standIn, window);
+        Assert.True(bounds.Width > cellBounds.Width * 0.8 && bounds.Height > cellBounds.Height * 0.8, $"stand-in {bounds} in cell {cellBounds}");
+        Assert.True(cellBounds.Inflate(1).Contains(bounds), $"stand-in {bounds} leaves cell {cellBounds}");
+        Assert.DoesNotContain(cell.GetVisualDescendants().OfType<Image>(), i => i.IsEffectivelyVisible);
+        // Ordinary cards have no error card in them.
+        var other = view.GetVisualDescendants().OfType<CardView>().First(c => ((CellViewModel)c.DataContext!).Cards.Any(d => d.Id == "t:P1"));
+        Assert.DoesNotContain(other.GetVisualDescendants().OfType<ErrorCardView>(), e => e.IsEffectivelyVisible);
+        Assert.Contains(other.GetVisualDescendants().OfType<Image>(), i => i.IsEffectivelyVisible);
+
+        vm.CellCommand.Execute(Coord.Origin); // zoom
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        var zoomed = overlay.GetVisualDescendants().OfType<ErrorCardView>().Single(e => e.IsEffectivelyVisible);
+        Assert.True(zoomed.Bounds.Width > bounds.Width * 2, $"zoomed stand-in {zoomed.Bounds} vs cell {bounds}");
+    }
+
     [AvaloniaFact]
     public void Board_LogDrawer_ShowsLogNewestFirst()
     {

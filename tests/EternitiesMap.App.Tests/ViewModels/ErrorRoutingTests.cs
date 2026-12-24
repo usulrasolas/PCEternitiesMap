@@ -134,7 +134,8 @@ public sealed class ErrorRoutingTests : IDisposable
         registry.Register("brokenUpkeep", _ => new BrokenHooks(onEnter: false));
         registry.Register("brokenEnter", _ => new BrokenHooks(onEnter: true));
         registry.Register("oddChaos", _ => new OddChaos());
-        return new Game([Plane("P0", "charge", B(behaviour)), .. Planes(8, from: 1)],
+        // P0 starts at the centre and P1 next to it; both carry the behaviour, so a game can lose two cards.
+        return new Game([Plane("P0", "charge", B(behaviour)), Plane("P1", "charge", B(behaviour)), .. Planes(11, from: 2)],
             new GameSettings { PhenomenonMode = PhenomenonMode.Off }, new StableRandom(), registry, new NoPackSettings(), players);
     }
 
@@ -146,27 +147,56 @@ public sealed class ErrorRoutingTests : IDisposable
     }
 
     [Fact]
-    public void NewGame_StartThrowsInsideTheEngine_IsMajorLogicOnTheMenu_AndNewGameWorksAgain()
+    public void NewGame_ACardFailsWhileStarting_TheGameStartsWithItsStandIn_AndSaysSo()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
         var vm = MenuWithAPlayablePack();
         var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
         main.ShowMenu(vm);
         using var watch = reporter.WatchUiThread(main, () => { });
-        vm.CreateGame = _ => NewGame("brokenEnter");
+        // Only P0 (the starting plane) has the bug.
+        var registry = BehaviourRegistry.CreateDefault();
+        registry.Register("brokenEnter", _ => new BrokenHooks(onEnter: true));
+        vm.CreateGame = _ => new Game([Plane("P0", null, B("brokenEnter")), .. Planes(12, from: 1)],
+            new GameSettings { PhenomenonMode = PhenomenonMode.Off }, new StableRandom(), registry, new NoPackSettings());
+
+        vm.NewGameCommand.Execute(null);
+
+        var game = Assert.Single(_f.Started);
+        Assert.Equal("t:P0", game.State.Active[0].Id);
+        Assert.Equal(["t:P0"], game.Quarantined.Select(c => c.Id));
+        Assert.Equal(ErrorCards.InvalidPlane, main.Notice?.Card.Id);
+        Assert.StartsWith("P0 failed (OnEnterActive): enter bug — the game was started again without its abilities", main.Notice!.Details);
+        Assert.Contains("Error card (shown, or only named): invalid-plane", File.ReadAllText(Assert.Single(Reports())));
+    }
+
+    [Fact]
+    public void NewGame_CardAfterCardFailsWhileStarting_GivesUp_AsMajorLogicOnTheMenu_AndNewGameWorksAgain()
+    {
+        var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        var vm = MenuWithAPlayablePack();
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        main.ShowMenu(vm);
+        using var watch = reporter.WatchUiThread(main, () => { });
+        // Every plane has the bug. A random source that really shuffles, so each new start meets another of them.
+        var registry = BehaviourRegistry.CreateDefault();
+        registry.Register("brokenEnter", _ => new BrokenHooks(onEnter: true));
+        vm.CreateGame = _ => new Game([.. Enumerable.Range(0, 30).Select(i => Plane("P" + i, null, B("brokenEnter")))],
+            new GameSettings { PhenomenonMode = PhenomenonMode.Off }, new SystemRandom(7), registry, new NoPackSettings());
 
         vm.NewGameCommand.Execute(null);
 
         Assert.Equal(ErrorCards.MajorLogic, main.Notice?.Card.Id);
-        Assert.StartsWith("enter bug — the game couldn't be started", main.Notice!.Details);
+        Assert.Contains("the game couldn't be started", main.Notice!.Details);
         Assert.Same(vm, main.Current);
         Assert.Empty(_f.Started);
-        Assert.Single(Reports());
+        // One report per card that was switched off on the way, the last of them with the card that was shown.
+        Assert.Equal(StartMenuViewModel.MaxFailedCardsAtStart + 1, Reports().Length);
         Assert.True(vm.NewGameCommand.CanExecute(null));
     }
 
     [Fact]
-    public void Tracker_ActionThrowsInsideTheEngine_IsMajorLogic_AndTheTurnDidNotAdvance()
+    public void Tracker_CardBehaviourThrows_ShowsItsStandIn_AndTheTurnDidNotAdvance()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
         var game = NewGame("brokenUpkeep", ["Ann", "Bob"]);
@@ -181,8 +211,8 @@ public sealed class ErrorRoutingTests : IDisposable
         try { board.Tracker!.NextTurnCommand.Execute(null); }
         finally { BrokenHooks.UpkeepArmed = false; }
 
-        Assert.Equal(ErrorCards.MajorLogic, main.Notice?.Card.Id);
-        Assert.StartsWith("upkeep bug — the action was cancelled", main.Notice!.Details);
+        Assert.Equal(ErrorCards.InvalidPlane, main.Notice?.Card.Id);
+        Assert.StartsWith("P0 failed (OnUpkeep): upkeep bug — the action was cancelled", main.Notice!.Details);
         Assert.Equal(active, started.State.Turns.Active);
         Assert.Equal(0, started.State.GetCounters(started.State.Active[0]));
     }
@@ -206,7 +236,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         // The rolled-back action keeps its own card; the dispatcher never sees the exception a second time.
-        Assert.Equal(ErrorCards.MajorLogic, main.Notice?.Card.Id);
+        Assert.Equal(ErrorCards.InvalidPlane, main.Notice?.Card.Id);
         var reports = Reports().Select(File.ReadAllText).ToList();
         Assert.Equal(2, reports.Count); // the engine error, and the failure to show its card
         Assert.Single(reports, r => r.Contains("behaviour bug"));
@@ -244,33 +274,112 @@ public sealed class ErrorRoutingTests : IDisposable
     }
 
     [Fact]
-    public void Board_EngineActionThrows_ShowsMajorLogic_TheGameIsAsBefore_AndPlayGoesOn()
+    public void Board_CardBehaviourThrows_ShowsItsStandIn_TheGameIsAsBefore_AndTheCardIsSwitchedOff()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
         var game = GameWithABrokenChaosCard();
         var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
         using var watch = reporter.WatchUiThread(main, () => { });
         using var board = new BoardViewModel(game, new FakeImages(), new FakeClock(), _f.Links, () => { });
-        var before = board.Describe(); // map, deck, pending step, undo
+        reporter.Context = board.Describe;
+        var p0 = game.State.Active[0];
+        var centre = board.Cells.Single(c => c.Coord == EternitiesMap.Core.Geometry.Coord.Origin);
+        Assert.Null(centre.Tiles[0].StandIn);
 
         board.ChaosCommand.Execute(null);
 
-        Assert.Equal(ErrorCards.MajorLogic, main.Notice?.Card.Id);
-        Assert.StartsWith("behaviour bug — the action was cancelled", main.Notice!.Details); // the error leads: it titles a bug report
+        // The first card to fail in a game gets the "invalid plane" card, and the notice says what happened to it.
+        Assert.Equal(ErrorCards.InvalidPlane, main.Notice?.Card.Id);
+        Assert.StartsWith("P0 failed (OnChaos): behaviour bug — the action was cancelled", main.Notice!.Details); // the error leads: it titles a bug report
+        Assert.Contains("“Betwixt The Aether Itself”", main.Notice.Details);
+        Assert.Contains("You can keep playing", main.Notice.Details);
         Assert.True(main.Notice.CanQuit);
         var text = File.ReadAllText(Assert.Single(Reports()));
-        Assert.Contains("Error card (shown, or only named): major-logic", text);
+        Assert.Contains("Error card (shown, or only named): invalid-plane", text);
         Assert.Contains("behaviour bug", text);
-        // Rolled back: same state, and the failed action left nothing to undo.
-        Assert.Equal(before, board.Describe());
-        Assert.Equal(0, game.State.GetCounters(game.State.Active[0]));
+        Assert.Contains("Switched off after failing: P0 [t:P0]", text);
+        // Rolled back: the counter the failing action added is gone, and the failed action left nothing to undo.
+        Assert.Equal(0, game.State.GetCounters(p0));
         Assert.Equal("Nothing to undo", game.UndoBlockedReason);
         Assert.Empty(board.Toasts.Log);
+        // The card is still on the map, drawn and announced as its stand-in.
+        Assert.Equal([p0], centre.Cards);
+        Assert.Equal(ErrorCards.InvalidPlane, centre.Tiles[0].StandIn?.Id);
+        Assert.True(centre.Tiles[0].IsStandIn);
+        Assert.False(centre.Tiles[0].ShowsImage);
+        Assert.StartsWith("Betwixt The Aether Itself, error card replacing P0", centre.AccessibleName);
 
-        // The board still works once the card is dismissed.
+        // The same action now goes through: the card has no abilities, so the players are shown it to resolve by hand.
         main.Notice.DismissCommand.Execute(null);
+        board.ChaosCommand.Execute(null);
+        Assert.Null(main.Notice);
+        Assert.Single(Reports());
+        var zoom = Assert.IsType<ZoomOverlay>(board.Overlay);
+        Assert.Equal("Betwixt The Aether Itself (in place of P0)", zoom.Title);
+        Assert.Equal(ErrorCards.InvalidPlane, zoom.Items[0].StandIn?.Id);
+    }
+
+    [Fact]
+    public void Board_SecondCardToFail_GetsTheCriticalCard_WhichSaysToEndTheGame()
+    {
+        var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        var game = GameWithABrokenChaosCard();
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        using var watch = reporter.WatchUiThread(main, () => { });
+        using var board = new BoardViewModel(game, new FakeImages(), new FakeClock(), _f.Links, () => { });
+        board.ChaosCommand.Execute(null);
+        main.Notice!.DismissCommand.Execute(null);
+        var p1At = game.State.Map.Single(kv => kv.Value.Any(c => c.Id == "t:P1")).Key;
         board.PlaneswalkCommand.Execute(null);
-        Assert.IsType<EternitiesMap.Core.State.ChoosingWalkTarget>(game.State.Pending);
+        board.CellCommand.Execute(p1At);
+        Assert.Equal("t:P1", game.State.Active[0].Id);
+
+        board.ChaosCommand.Execute(null);
+
+        Assert.Equal(ErrorCards.CriticalPlanar, main.Notice?.Card.Id);
+        Assert.Equal(ErrorSeverity.Fatal, main.Notice!.Card.Severity);
+        Assert.StartsWith("P1 failed (OnChaos): behaviour bug", main.Notice.Details);
+        Assert.Contains("please end the game", main.Notice.Details);
+        Assert.Equal(["t:P0", "t:P1"], game.Quarantined.Select(c => c.Id));
+        // Each card keeps the stand-in it was given: the first is not promoted when a second one fails.
+        var tiles = board.Cells.SelectMany(c => c.Tiles).Where(t => t.IsStandIn).ToDictionary(t => t.Card.Id, t => t.StandIn!.Id);
+        Assert.Equal(ErrorCards.InvalidPlane, tiles["t:P0"]);
+        Assert.Equal(ErrorCards.CriticalPlanar, tiles["t:P1"]);
+    }
+
+    /// <summary>Shuffles keep their order (like <see cref="StableRandom"/>) until armed; then every call throws.</summary>
+    private sealed class BreakableRandom : IRandom
+    {
+        public bool Broken { get; set; }
+        public int NextInt(int maxExclusive) => Broken ? throw new InvalidOperationException("engine bug") : maxExclusive - 1;
+    }
+
+    [Fact]
+    public void Board_EngineItselfThrows_NoCardToBlame_IsMajorLogic_AndNothingIsSwitchedOff()
+    {
+        var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        var random = new BreakableRandom();
+        // Classic phenomena: every planeswalk asks the random source whether a phenomenon turns up.
+        var game = new Game([.. Planes(9), Phen("X")],
+            new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100 }, random,
+            BehaviourRegistry.CreateDefault(), new NoPackSettings());
+        Assert.True(game.Start().Ok);
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        using var watch = reporter.WatchUiThread(main, () => { });
+        using var board = new BoardViewModel(game, new FakeImages(), new FakeClock(), _f.Links, () => { });
+        var target = game.State.Map.Keys.First(k => k != EternitiesMap.Core.Geometry.Coord.Origin);
+        var active = game.State.Active[0];
+        board.PlaneswalkCommand.Execute(null);
+
+        random.Broken = true;
+        board.CellCommand.Execute(target);
+
+        Assert.Equal(ErrorCards.MajorLogic, main.Notice?.Card.Id);
+        Assert.StartsWith("engine bug — the action was cancelled", main.Notice!.Details);
+        Assert.Empty(game.Quarantined);
+        Assert.Equal(active, game.State.Active[0]);
+        Assert.IsType<EternitiesMap.Core.State.ChoosingWalkTarget>(game.State.Pending); // back to choosing a target
+        Assert.DoesNotContain(board.Cells.SelectMany(c => c.Tiles), t => t.IsStandIn);
     }
 
     /// <summary>Images that start failing on demand: drawing the board after an action then throws.</summary>
@@ -307,16 +416,18 @@ public sealed class ErrorRoutingTests : IDisposable
     {
         CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
         using var board = new BoardViewModel(GameWithABrokenChaosCard(), new FakeImages(), new FakeClock(), _f.Links, () => { });
-        Assert.Throws<InvalidOperationException>(() => board.ChaosCommand.Execute(null));
-        Assert.Contains("Error card (shown, or only named): major-logic", File.ReadAllText(Assert.Single(Reports())));
+        Assert.Throws<BehaviourFailedException>(() => board.ChaosCommand.Execute(null));
+        Assert.Contains("Error card (shown, or only named): invalid-plane", File.ReadAllText(Assert.Single(Reports())));
     }
 
     [Fact]
     public void Board_EngineActionThrows_WithoutAReporter_Propagates()
     {
         CrashReporter.Current = null;
-        using var board = new BoardViewModel(GameWithABrokenChaosCard(), new FakeImages(), new FakeClock(), _f.Links, () => { });
-        Assert.Throws<InvalidOperationException>(() => board.ChaosCommand.Execute(null));
+        var game = GameWithABrokenChaosCard();
+        using var board = new BoardViewModel(game, new FakeImages(), new FakeClock(), _f.Links, () => { });
+        Assert.Throws<BehaviourFailedException>(() => board.ChaosCommand.Execute(null));
+        Assert.Equal(["t:P0"], game.Quarantined.Select(c => c.Id)); // the engine switches the card off whoever is listening
     }
 
     [Fact]

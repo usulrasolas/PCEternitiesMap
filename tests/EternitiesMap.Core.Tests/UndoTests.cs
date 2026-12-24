@@ -329,8 +329,8 @@ public class UndoFailureTests
         Assert.True(game.Start().Ok);
         var before = game.State.Clone();
 
-        var ex = Assert.Throws<InvalidOperationException>(() => game.RollChaos());
-        Assert.Equal("boom", ex.Message);
+        var ex = Assert.Throws<Core.Behaviours.BehaviourFailedException>(() => game.RollChaos());
+        Assert.Equal("boom", Assert.IsType<InvalidOperationException>(ex.InnerException).Message);
         GameStateAssert.Equal(before, game.State);
         Assert.Equal(0, game.State.GetCounters(game.State.Active.Single()));
         Assert.Equal("Nothing to undo", game.UndoBlockedReason);

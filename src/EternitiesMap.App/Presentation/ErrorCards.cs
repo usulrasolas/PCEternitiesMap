@@ -36,6 +36,10 @@ public static class ErrorCards
     public const string ExpectedException = "expected-exception";
     public const string MinorLogic = "minor-logic";
     public const string MajorLogic = "major-logic";
+    public const string InvalidPlane = "invalid-plane";
+    public const string InvalidPhenomenon = "invalid-phenomenon";
+    public const string CriticalPlanar = "critical-planar";
+    public const string CriticalPhenomenon = "critical-phenomenon";
 
     private const string Resource = "EternitiesMap.App.error-cards.json";
 

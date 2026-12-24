@@ -451,11 +451,12 @@ public sealed partial class StartMenuViewModel : ViewModelBase
 
         Game game;
         ActionResult start;
+        BehaviourFailedException? failedCard = null;
         try
         {
             game = CreateGame(() => new Game(deck.Cards, _services.Settings.Game, new SystemRandom(),
                 BehaviourRegistry.CreateDefault(), resolved, Players.ForGame()));
-            start = game.Start();
+            start = StartSwitchingOffFailingCards(game, out failedCard);
         }
         // Only what the engine itself calls a setup problem; any other exception is a bug and goes to the crash reporter.
         catch (GameSetupException ex)
@@ -472,7 +473,36 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         _startupBanner = null;
         SetBanner(_saveError);
         _startGame(game, _services, start.Events);
+        // The game is on the board with the failed card's stand-in in its place: say so over it.
+        if (failedCard is not null && StandIns.For(game, failedCard.Card) is { } standIn)
+            CrashReporter.Current?.Raise(standIn.Id, failedCard, StandIns.Details(failedCard, standIn, starting: true));
         return true;
+    }
+
+    /// <summary>How many cards may fail while starting before the start is given up as a bug of its own.</summary>
+    internal const int MaxFailedCardsAtStart = 3;
+
+    /// <summary>
+    /// Starts the game. A card whose behaviour throws while starting is switched off by the engine (the start is put
+    /// back), so starting again gets past it; otherwise every New Game would hit the same card. After
+    /// <see cref="MaxFailedCardsAtStart"/> such cards the failure propagates. <paramref name="lastFailure"/> is the
+    /// last card that was switched off, to tell the players about.
+    /// </summary>
+    private static ActionResult StartSwitchingOffFailingCards(Game game, out BehaviourFailedException? lastFailure)
+    {
+        lastFailure = null;
+        while (true)
+        {
+            try { return game.Start(); }
+            catch (BehaviourFailedException failure)
+            {
+                // Every failure gets a report: earlier ones here, the last one with the card that is shown for it
+                // (its stand-in, see TryStartGame; or, when giving up, by whoever catches it).
+                if (lastFailure is not null) CrashReporter.Current?.Report(lastFailure, fatal: false);
+                lastFailure = failure;
+                if (game.Quarantined.Count > MaxFailedCardsAtStart) throw;
+            }
+        }
     }
 
     /// <summary>Creates the mods folder if needed and opens it in the file manager; a failure shows in <see cref="Banner"/>.</summary>

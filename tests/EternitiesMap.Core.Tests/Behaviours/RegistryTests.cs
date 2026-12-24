@@ -204,7 +204,8 @@ public class RegistryTests
     {
         var card = Plane("ok", null, B("amount", ("amount", "2")));
         var game = new Game([card], new GameSettings(), new SystemRandom(1), TestRegistry(), new FakeSettings());
-        Assert.IsType<AmountBehaviour>(Assert.Single(game.Behaviours[card.Id]));
+        var guarded = Assert.IsType<EternitiesMap.Core.Engine.GuardedBehaviour>(Assert.Single(game.Behaviours[card.Id]));
+        Assert.IsType<AmountBehaviour>(guarded.Inner);
     }
 
     [Fact]

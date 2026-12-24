@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:auto="using:Avalonia.Automation"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:p="using:EternitiesMap.App.Presentation"
              xmlns:views="using:EternitiesMap.App.Views"
              xmlns:controls="using:EternitiesMap.App.Controls"
              x:Class="EternitiesMap.App.Views.OverlayView"
@@ -61,8 +62,15 @@
               <StackPanel Spacing="{DynamicResource Space.M}">
                 <Border Classes="cardshadow"><Border Name="OverlayCardFrame" Classes="cardframe">
                   <Panel>
-                    <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
-                    <Border Classes="nameplate" IsVisible="{Binding IsPlaceholder}"
+                    <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform"
+                           IsVisible="{Binding ShowsImage}" />
+                    <!-- A card the engine switched off: its stand-in error card, large enough to read its text. -->
+                    <ContentControl Name="ZoomStandIn" Content="{Binding StandIn}" IsVisible="{Binding IsStandIn}">
+                      <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="p:ErrorCard"><controls:ErrorCardView /></DataTemplate>
+                      </ContentControl.ContentTemplate>
+                    </ContentControl>
+                    <Border Classes="nameplate" IsVisible="{Binding ShowsName}"
                             VerticalAlignment="Center" Padding="{DynamicResource Pad.OverlayNameplate}">
                       <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
                     </Border>
