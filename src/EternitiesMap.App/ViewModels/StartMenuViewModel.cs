@@ -427,6 +427,9 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         NewGameCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>Test seam: builds the game from the menu's own factory; tests replace it to make construction fail.</summary>
+    internal Func<Func<Game>, Game> CreateGame { get; set; } = create => create();
+
     private bool TryStartGame()
     {
         var resolved = _services.Resolve();
@@ -447,11 +450,12 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         ActionResult start;
         try
         {
-            game = new Game(deck.Cards, _services.Settings.Game, new SystemRandom(), BehaviourRegistry.CreateDefault(),
-                resolved, Players.ForGame());
+            game = CreateGame(() => new Game(deck.Cards, _services.Settings.Game, new SystemRandom(),
+                BehaviourRegistry.CreateDefault(), resolved, Players.ForGame()));
             start = game.Start();
         }
-        catch (ArgumentException ex)
+        // Only what the engine itself calls a setup problem; any other exception is a bug and goes to the crash reporter.
+        catch (GameSetupException ex)
         {
             SetBanner($"Couldn't start the game: {ex.Message}");
             return false;

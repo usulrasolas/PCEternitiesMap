@@ -10,7 +10,10 @@ namespace EternitiesMap.App.Presentation;
 /// </summary>
 public sealed record ErrorCard(string Id, string Meaning, string Name, string TypeLine, string Text, string? Flavor);
 
-/// <summary>The error cards, read once from the embedded Assets/error-cards.json.</summary>
+/// <summary>
+/// The error cards, read once from the embedded Assets/error-cards.json. Nothing here throws: these are used while
+/// an error is already being handled, so a missing or damaged card file must not become a second failure.
+/// </summary>
 public static class ErrorCards
 {
     public const string NoPlanes = "no-planes";
@@ -18,19 +21,67 @@ public static class ErrorCards
     public const string CriticalLogic = "critical-logic";
     public const string ExpectedException = "expected-exception";
 
-    private sealed record File([property: JsonPropertyName("cards")] List<ErrorCard> Cards);
+    private const string Resource = "EternitiesMap.App.error-cards.json";
 
-    public static IReadOnlyList<ErrorCard> All { get; } = Load();
+    private sealed record File([property: JsonPropertyName("cards")] List<ErrorCard?>? Cards);
 
-    public static ErrorCard Get(string id) =>
-        All.FirstOrDefault(c => c.Id == id) ?? throw new ArgumentException($"No error card '{id}'", nameof(id));
+    /// <summary>The bundled cards; empty when error-cards.json couldn't be read (see <see cref="LoadError"/>).</summary>
+    public static IReadOnlyList<ErrorCard> All { get; }
 
-    private static List<ErrorCard> Load()
+    /// <summary>Why <see cref="All"/> is empty or short; null when every bundled card was read.</summary>
+    public static string? LoadError { get; }
+
+    static ErrorCards()
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("EternitiesMap.App.error-cards.json")
-            ?? throw new InvalidOperationException("error-cards.json is not embedded");
-        var file = JsonSerializer.Deserialize<File>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-            ?? throw new InvalidOperationException("error-cards.json is empty");
-        return file.Cards;
+        try
+        {
+            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(Resource);
+            (All, LoadError) = Read(stream);
+        }
+        catch (Exception ex)
+        {
+            (All, LoadError) = ([], $"error-cards.json couldn't be opened: {ex.Message}");
+        }
+    }
+
+    /// <summary>The card with this id, or <see cref="Fallback"/> for an id that isn't bundled. Never throws.</summary>
+    public static ErrorCard Get(string id) => All.FirstOrDefault(c => c.Id == id) ?? Fallback(id);
+
+    /// <summary>A plain built-in card for when the real one isn't available; it keeps the id that was asked for.</summary>
+    public static ErrorCard Fallback(string? id) => new(
+        string.IsNullOrWhiteSpace(id) ? "unknown-error" : id,
+        "Error",
+        "Something Has Gone Wrong",
+        "Emblem — Error",
+        "An error occurred, and the card that describes it couldn't be shown. Please note what you were doing and consider reporting this to the developers.",
+        null);
+
+    /// <summary>Reads the card file; unusable entries (no id, name, type line or text) are left out and named in the error.</summary>
+    internal static (IReadOnlyList<ErrorCard> Cards, string? Error) Read(Stream? stream)
+    {
+        if (stream is null) return ([], "error-cards.json is not embedded");
+        List<ErrorCard?>? read;
+        try
+        {
+            read = JsonSerializer.Deserialize<File>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.Cards;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or NotSupportedException or IOException)
+        {
+            return ([], $"error-cards.json couldn't be read: {ex.Message}");
+        }
+        if (read is null) return ([], "error-cards.json has no cards");
+        var cards = new List<ErrorCard>();
+        var skipped = 0;
+        foreach (var card in read)
+        {
+            // Records deserialized from JSON can hold nulls the type says are impossible.
+            if (card is null || string.IsNullOrWhiteSpace(card.Id) || string.IsNullOrWhiteSpace(card.Name)
+                || string.IsNullOrWhiteSpace(card.TypeLine) || string.IsNullOrWhiteSpace(card.Text)
+                || card.Meaning is null || cards.Any(c => c.Id == card.Id))
+                skipped++;
+            else
+                cards.Add(card);
+        }
+        return (cards, skipped == 0 ? null : $"error-cards.json: {skipped} unusable or duplicate card(s) left out");
     }
 }

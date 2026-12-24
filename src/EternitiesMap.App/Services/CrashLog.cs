@@ -45,11 +45,13 @@ public sealed class CrashLog
             {
                 Directory.CreateDirectory(Folder);
                 var now = _now();
-                var stamp = now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+                // One instant for the file name and the Time line: the clock is UTC, and a time of no stated kind is read as UTC.
+                var utc = now.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(now, DateTimeKind.Utc) : now.ToUniversalTime();
+                var stamp = utc.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
                 var text = $"""
                     Eternities Map crash report
                     Version: {AppVersion}
-                    Time: {now:O} (UTC {now.ToUniversalTime():O}), {(DateTime.UtcNow - Started).TotalMinutes:0} min after start
+                    Time: {utc:O} (UTC; local {utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}), {(DateTime.UtcNow - Started).TotalMinutes:0} min after start
                     Fatal: {(fatal ? "yes, the app closed" : "no, the app kept running")}
                     OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})
                     Runtime: {RuntimeInformation.FrameworkDescription}, culture {CultureInfo.CurrentCulture.Name}

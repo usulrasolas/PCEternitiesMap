@@ -375,9 +375,9 @@ public class TurnTests
     [Fact]
     public void Constructor_RejectsOnePlayer_And13Players()
     {
-        Assert.Throws<ArgumentException>(() => Started(["solo"]));
-        Assert.Throws<ArgumentException>(() => Started([.. Enumerable.Range(1, 13).Select(i => $"P{i}")]));
-        Assert.Throws<ArgumentException>(() => Started([]));
+        Assert.Throws<GameSetupException>(() => Started(["solo"]));
+        Assert.Throws<GameSetupException>(() => Started([.. Enumerable.Range(1, 13).Select(i => $"P{i}")]));
+        Assert.Throws<GameSetupException>(() => Started([]));
         Assert.NotNull(Started([.. Enumerable.Range(1, 12).Select(i => $"P{i}")]).State.Turns);
         Assert.NotNull(Started(["a", "b"]).State.Turns);
     }
@@ -385,10 +385,10 @@ public class TurnTests
     [Fact]
     public void Constructor_RejectsDuplicateOrBlankNames_AndTrims()
     {
-        Assert.Throws<ArgumentException>(() => Started(["Ann", "Ann"]));
-        Assert.Throws<ArgumentException>(() => Started(["Ann", "ann"]));
-        Assert.Throws<ArgumentException>(() => Started(["Ann", " "]));
-        Assert.Throws<ArgumentException>(() => Started(["Ann", ""]));
+        Assert.Throws<GameSetupException>(() => Started(["Ann", "Ann"]));
+        Assert.Throws<GameSetupException>(() => Started(["Ann", "ann"]));
+        Assert.Throws<GameSetupException>(() => Started(["Ann", " "]));
+        Assert.Throws<GameSetupException>(() => Started(["Ann", ""]));
         var g = Started([" Ann ", "Bo"]);
         Assert.Equal("Ann", Active(g));
     }

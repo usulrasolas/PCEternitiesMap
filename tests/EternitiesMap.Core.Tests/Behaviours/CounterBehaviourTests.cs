@@ -516,7 +516,7 @@ public class CounterBehaviourTests
     [Fact]
     public void Game_DuplicateCardId_ThrowsNamingId()
     {
-        var ex = Assert.Throws<ArgumentException>(() => GameFactory.Create([Plane("dup"), Plane("dup")]));
+        var ex = Assert.Throws<GameSetupException>(() => GameFactory.Create([Plane("dup"), Plane("dup")]));
         Assert.Contains("test:dup", ex.Message);
     }
 

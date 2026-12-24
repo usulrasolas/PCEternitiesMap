@@ -25,9 +25,9 @@ public sealed class Game
                 BehaviourRegistry registry, IPackSettings packSettings, IReadOnlyList<string>? players = null)
     {
         if (settings.PhenomenonWalkChance is < 0 or > 100)
-            throw new ArgumentException("PhenomenonWalkChance must be between 0 and 100.", nameof(settings));
+            throw new GameSetupException("PhenomenonWalkChance must be between 0 and 100.");
         if (settings.PhenomenonHellrideChance is < 0 or > 100)
-            throw new ArgumentException("PhenomenonHellrideChance must be between 0 and 100.", nameof(settings));
+            throw new GameSetupException("PhenomenonHellrideChance must be between 0 and 100.");
 
         _settings = settings;
         _random = random;
@@ -38,12 +38,12 @@ public sealed class Game
         foreach (var card in cards)
         {
             if (built.ContainsKey(card.Id))
-                throw new ArgumentException($"Duplicate card id \"{card.Id}\".", nameof(cards));
+                throw new GameSetupException($"Duplicate card id \"{card.Id}\".");
             var list = new List<IBehaviour>();
             foreach (var def in card.Behaviours)
             {
                 if (!registry.TryCreate(def, out var behaviour, out var error))
-                    throw new ArgumentException($"Card \"{card.Id}\": {error}", nameof(cards));
+                    throw new GameSetupException($"Card \"{card.Id}\": {error}");
                 list.Add(behaviour!);
             }
             built[card.Id] = list;
@@ -373,12 +373,12 @@ public sealed class Game
     private static TurnTracker CreateTracker(IReadOnlyList<string> players)
     {
         if (players.Count is < 2 or > 12)
-            throw new ArgumentException("A game needs 2 to 12 players.", nameof(players));
+            throw new GameSetupException("A game needs 2 to 12 players.");
         var names = players.Select(p => p?.Trim() ?? "").ToList();
         if (names.Any(n => n.Length == 0))
-            throw new ArgumentException("Player names can't be blank.", nameof(players));
+            throw new GameSetupException("Player names can't be blank.");
         if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
-            throw new ArgumentException("Player names must be distinct.", nameof(players));
+            throw new GameSetupException("Player names must be distinct.");
         return new TurnTracker(names);
     }
 }

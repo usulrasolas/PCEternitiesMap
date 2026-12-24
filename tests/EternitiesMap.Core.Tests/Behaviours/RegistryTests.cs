@@ -112,7 +112,7 @@ public class RegistryTests
     public void Game_BlankRequiredMessage_ThrowsNamingCard()
     {
         var card = Plane("bad", null, B("chaosReminder", ("message", "  ")));
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<GameSetupException>(() =>
             new Game([card], new GameSettings(), new SystemRandom(1), BehaviourRegistry.CreateDefault(), new FakeSettings()));
         Assert.Contains("test:bad", ex.Message);
         Assert.Contains("must not be blank", ex.Message);
@@ -193,7 +193,7 @@ public class RegistryTests
     public void Game_InvalidBehaviour_ThrowsNamingCard()
     {
         var card = Plane("bad", null, B("nope"));
-        var ex = Assert.Throws<ArgumentException>(() =>
+        var ex = Assert.Throws<GameSetupException>(() =>
             new Game([card], new GameSettings(), new SystemRandom(1), TestRegistry(), new FakeSettings()));
         Assert.Contains("test:bad", ex.Message);
         Assert.Contains("Unknown behaviour \"nope\"", ex.Message);

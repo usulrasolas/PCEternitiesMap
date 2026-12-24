@@ -13,10 +13,17 @@ The app bundles all 12 texts in `src/EternitiesMap.App/Assets/error-cards.json` 
 | The End of Everything (`critical-logic`) | `ErrorCards.CriticalLogic` in `App` startup | On the next start after a crash that closed the app |
 | The other 9 (`unknown-plane`, `invalid-plane`, `critical-planar`, `unknown-phenomenon`, `invalid-phenomenon`, `minor-logic`, `major-logic`, `expected-exception`, `critical-phenomenon`) | — | Data/gallery-only: bundled and testable (`ErrorCards.Get`, `ErrorCards.All`) but not triggered by the app yet. `ErrorCards.ExpectedException` is a named constant for `expected-exception` but is not wired either. |
 
+`ErrorCards.Get` never throws. An id that is not bundled, or a card file that cannot be read, gives a plain built-in fallback card that keeps the id asked for; the reason is in `ErrorCards.LoadError` and in crash reports.
+
+Two cases deliberately show no card:
+
+- A game that cannot be set up (`GameSetupException`: settings out of range, duplicate or invalid cards, bad player names) shows its reason in the start menu banner. Any other exception while starting a game is a bug and gets the "Something Has Gone Wrong" card and a report.
+- A game event the app has no text for shows a warning toast, writes one non-fatal report per event type per board, and the events after it are still announced.
+
 ## Crash reports
 
 Written to `<user data>/EternitiesMap/logs/crash-*.txt` (Linux `~/.local/share`, Windows/macOS the roaming app-data folder); the newest 20 are kept.
-Each holds: version and git commit, time, whether the app closed, OS and runtime, the enabled card sets and any that failed to load, the saved settings,
+Each holds: version and git commit, time (UTC, and the local time with its UTC offset), whether the app closed, OS and runtime, the enabled card sets and any that failed to load, the saved settings,
 and during a game the map, deck, pending step, players and the last 30 messages, then the full exception with inner exceptions.
 Reports are local only: nothing is sent anywhere unless the player copies one into a bug report. They can contain file paths with the user name, which the report says.
 

@@ -101,6 +101,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
                 lines.Add("Card sets that failed to load: " + string.Join("; ", services.Catalog.Failures.Select(f => $"{f.Folder}: {f.Error}")));
             lines.Add("Settings: " + System.Text.Json.JsonSerializer.Serialize(services.Settings));
         }
+        if (ErrorCards.LoadError is { } cardsError) lines.Add("Error cards: " + cardsError);
         if (Current is BoardViewModel board) lines.Add(board.Describe());
         return string.Join(Environment.NewLine, lines);
     }

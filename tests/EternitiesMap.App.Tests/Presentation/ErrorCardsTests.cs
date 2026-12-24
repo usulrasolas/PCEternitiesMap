@@ -79,5 +79,67 @@ public class ErrorCardsTests
     }
 
     [Fact]
-    public void Get_Unknown_Throws() => Assert.Throws<ArgumentException>(() => ErrorCards.Get("nope"));
+    public void Bundled_File_LoadsWithoutError() => Assert.Null(ErrorCards.LoadError);
+
+    [Fact]
+    public void Get_Unknown_ReturnsFallbackKeepingTheId()
+    {
+        var card = ErrorCards.Get("nope");
+        Assert.Equal("nope", card.Id);
+        Assert.Equal(ErrorCards.Fallback("nope"), card);
+        Assert.False(string.IsNullOrWhiteSpace(card.Name));
+        Assert.False(string.IsNullOrWhiteSpace(card.Text));
+        Assert.Contains("Error", card.TypeLine);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Fallback_BlankId_StillHasAnId(string? id) => Assert.Equal("unknown-error", ErrorCards.Fallback(id).Id);
+
+    private static MemoryStream Json(string text) => new(System.Text.Encoding.UTF8.GetBytes(text));
+
+    [Fact]
+    public void Read_MissingResource_NoCardsAndAReason()
+    {
+        var (cards, error) = ErrorCards.Read(null);
+        Assert.Empty(cards);
+        Assert.Contains("not embedded", error);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{ not json")]
+    [InlineData("[]")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{\"cards\": null}")]
+    [InlineData("{\"cards\": 5}")]
+    [InlineData("{\"cards\": [{\"id\": 5}]}")]
+    public void Read_DamagedFile_NoCardsAndAReason_NeverThrows(string json)
+    {
+        var (cards, error) = ErrorCards.Read(Json(json));
+        Assert.Empty(cards);
+        Assert.False(string.IsNullOrWhiteSpace(error));
+    }
+
+    [Fact]
+    public void Read_UnusableEntries_AreLeftOut_AndCounted()
+    {
+        const string good = "{\"id\":\"a\",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\"x\"}";
+        var (cards, error) = ErrorCards.Read(Json(
+            "{\"cards\":[" + good + ", null, {\"id\":\"b\"}, {\"id\":\"c\",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\" \"}, " + good + "]}"));
+        Assert.Equal(["a"], cards.Select(c => c.Id));
+        Assert.Contains("4 unusable", error);
+    }
+
+    [Fact]
+    public void Read_GoodFile_NoError()
+    {
+        var (cards, error) = ErrorCards.Read(Json(
+            "{\"cards\":[{\"id\":\"a\",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\"x\",\"flavor\":null}]}"));
+        Assert.Equal("a", Assert.Single(cards).Id);
+        Assert.Null(error);
+    }
 }
