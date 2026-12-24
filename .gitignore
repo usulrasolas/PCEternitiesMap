@@ -719,3 +719,6 @@ tests/**/obj/
 tools/**/bin/
 tools/**/obj/
 artifacts/
+
+# Claude Code agent worktrees (local only)
+.claude/worktrees/
