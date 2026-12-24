@@ -249,7 +249,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     /// <summary>
     /// The message for one event. An event that can't be put into words (an unmapped type, or its text throwing) is
     /// a bug, but the action it belongs to has already happened: it gets a plain warning and a crash report (one per
-    /// event type per game) and the events after it — must-acknowledge reminders included — are still announced.
+    /// event type per board) and the events after it — must-acknowledge reminders included — are still announced.
     /// </summary>
     private PlayerMessage? Describe(GameEvent e)
     {
@@ -257,8 +257,9 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             var name = e.GetType().Name;
-            if (_undescribed.Add(name)) CrashReporter.Current?.Report(ex, fatal: false);
-            return new PlayerMessage($"Something happened that couldn't be described ({name}) — check the board", MessageKind.Warning);
+            var saved = _undescribed.Add(name) && CrashReporter.Current?.Report(ex, fatal: false) is not null;
+            return new PlayerMessage($"Something happened that couldn't be described ({name}) — check the board"
+                + (saved ? ". A crash report was saved; please consider reporting it" : ""), MessageKind.Warning);
         }
     }
 

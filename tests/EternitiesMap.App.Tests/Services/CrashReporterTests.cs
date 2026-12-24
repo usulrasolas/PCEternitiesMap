@@ -8,6 +8,7 @@ using EternitiesMap.App.ViewModels;
 
 namespace EternitiesMap.App.Tests.Services;
 
+[Collection(CrashReporterCollection.Name)]
 public sealed class CrashReporterTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "emap-reporter-" + Guid.NewGuid().ToString("N"));

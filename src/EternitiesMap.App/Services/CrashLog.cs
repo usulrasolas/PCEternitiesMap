@@ -45,8 +45,9 @@ public sealed class CrashLog
             {
                 Directory.CreateDirectory(Folder);
                 var now = _now();
-                var utc = now.ToUniversalTime();
-                var stamp = now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+                // One instant for the file name and the Time line: the clock is UTC, and a time of no stated kind is read as UTC.
+                var utc = now.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(now, DateTimeKind.Utc) : now.ToUniversalTime();
+                var stamp = utc.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
                 var text = $"""
                     Eternities Map crash report
                     Version: {AppVersion}
