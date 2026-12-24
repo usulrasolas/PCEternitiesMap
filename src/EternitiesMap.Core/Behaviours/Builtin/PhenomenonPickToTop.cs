@@ -21,7 +21,7 @@ internal sealed class PhenomenonPickToTop(BehaviourParams p) : IBehaviour
         // With no plane to find, DrawPlanes turns the whole deck over once, which leaves its order unchanged.
         var cards = ctx.State.Deck.DrawPlanes(_reveal);
         if (cards.Count == 0) return false;
-        ctx.SetPending(new PickOne(self, "Choose the plane to put on top of the planar deck", cards.AsReadOnly()));
+        ctx.SetPending(new PickOne(self, CoreStrings.Pick_ToTop, cards.AsReadOnly()));
         return true;
     }
 }

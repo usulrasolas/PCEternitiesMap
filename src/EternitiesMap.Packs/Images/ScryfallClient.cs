@@ -74,30 +74,30 @@ public sealed class ScryfallClient
     /// <summary>Never throws except <see cref="OperationCanceledException"/> when <paramref name="ct"/> is cancelled.</summary>
     public async Task<FetchResult> FetchImageAsync(string scryfallId, CancellationToken ct)
     {
-        if (!Guid.TryParse(scryfallId, out var guid)) return Fail(ScryfallErrorKind.InvalidId, "invalid Scryfall id");
+        if (!Guid.TryParse(scryfallId, out var guid)) return Fail(ScryfallErrorKind.InvalidId, PackStrings.Scryfall_InvalidId);
         try
         {
             var api = await GetAsync(new Uri($"https://api.scryfall.com/cards/{guid:D}"), "api.scryfall.com", "application/json", MaxJsonBytes, ct);
             if (api.Error is not null) return api.Failure!;
 
             var url = ExtractImageUrl(api.Bytes!);
-            if (url is null) return Fail(ScryfallErrorKind.NoImage, "no image available");
+            if (url is null) return Fail(ScryfallErrorKind.NoImage, PackStrings.Scryfall_NoImage);
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
                 || uri.Scheme != Uri.UriSchemeHttps
                 || !string.Equals(uri.Host, ImageHost, StringComparison.OrdinalIgnoreCase)
                 || !uri.IsDefaultPort
                 || uri.UserInfo.Length > 0)
-                return Fail(ScryfallErrorKind.UnexpectedHost, "unexpected image host");
+                return Fail(ScryfallErrorKind.UnexpectedHost, PackStrings.Scryfall_UnexpectedHost);
 
             var img = await GetAsync(uri, ImageHost, "image/*", MaxImageBytes, ct);
             if (img.Error is not null) return img.Failure!;
-            return ImageBytes.TryValidate(img.Bytes!, out _) ? new FetchResult(img.Bytes, null) : Fail(ScryfallErrorKind.NotAnImage, "not an image");
+            return ImageBytes.TryValidate(img.Bytes!, out _) ? new FetchResult(img.Bytes, null) : Fail(ScryfallErrorKind.NotAnImage, PackStrings.Scryfall_NotAnImage);
         }
         // Caller cancellation propagates; our own 20 s timeout cancels a linked token and is reported as unreachable below.
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception)
         {
-            return Fail(ScryfallErrorKind.Unreachable, "Scryfall couldn't be reached");
+            return Fail(ScryfallErrorKind.Unreachable, PackStrings.Scryfall_Unreachable);
         }
     }
 
@@ -128,13 +128,13 @@ public sealed class ScryfallClient
             if (resp.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 _gate.Pause(RetryDelay(resp.Headers.RetryAfter));
-                return new(null, Fail(ScryfallErrorKind.RateLimited, "Scryfall asked us to slow down",
+                return new(null, Fail(ScryfallErrorKind.RateLimited, PackStrings.Scryfall_RateLimited,
                     retryAfter: RateLimitHold(resp.Headers.RetryAfter)));
             }
             if (code is >= 300 and < 400)
                 return new(null, isImage
-                    ? Fail(ScryfallErrorKind.UnexpectedHost, "unexpected image host")
-                    : Fail(ScryfallErrorKind.HttpStatus, $"Scryfall returned {code}", code));
+                    ? Fail(ScryfallErrorKind.UnexpectedHost, PackStrings.Scryfall_UnexpectedHost)
+                    : Fail(ScryfallErrorKind.HttpStatus, string.Format(PackStrings.Scryfall_Status, code), code));
             var final = resp.RequestMessage?.RequestUri;
             // Never trust the requested URI when the response does not prove which request/URI it came from.
             if (final is null
@@ -143,15 +143,15 @@ public sealed class ScryfallClient
                 || !string.Equals(final.Host, expectedHost, StringComparison.OrdinalIgnoreCase)
                 || !final.IsDefaultPort
                 || final.UserInfo.Length > 0)
-                return new(null, Fail(ScryfallErrorKind.UnexpectedHost, "unexpected image host"));
+                return new(null, Fail(ScryfallErrorKind.UnexpectedHost, PackStrings.Scryfall_UnexpectedHost));
             // Server errors back off the gate too (Retry-After when present, clamped to 1–30 s).
             if (code is >= 500 and < 600) _gate.Pause(RetryDelay(resp.Headers.RetryAfter));
-            if (!resp.IsSuccessStatusCode) return new(null, Fail(ScryfallErrorKind.HttpStatus, $"Scryfall returned {code}", code));
+            if (!resp.IsSuccessStatusCode) return new(null, Fail(ScryfallErrorKind.HttpStatus, string.Format(PackStrings.Scryfall_Status, code), code));
 
             // An oversized API answer counts as not reaching Scryfall; an oversized image is about that card.
             var tooLarge = isImage
-                ? Fail(ScryfallErrorKind.TooLarge, "image too large")
-                : Fail(ScryfallErrorKind.Unreachable, "Scryfall couldn't be reached");
+                ? Fail(ScryfallErrorKind.TooLarge, PackStrings.Scryfall_TooLarge)
+                : Fail(ScryfallErrorKind.Unreachable, PackStrings.Scryfall_Unreachable);
             if (resp.Content.Headers.ContentLength > limit) return new(null, tooLarge);
 
             await using var stream = await resp.Content.ReadAsStreamAsync(requestToken).ConfigureAwait(false);

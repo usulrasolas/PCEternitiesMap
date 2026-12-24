@@ -8,6 +8,6 @@ internal sealed class OnLeaveReset(BehaviourParams p) : IBehaviour
 
     public void OnLeaveActive(IBehaviourContext ctx, CardDef self)
     {
-        if (ctx.Setting(self, _enabled)) ctx.SetCounters(self, 0, "Planeswalked away");
+        if (ctx.Setting(self, _enabled)) ctx.SetCounters(self, 0, CoreStrings.Reset_WalkedAway);
     }
 }

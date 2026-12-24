@@ -51,8 +51,8 @@ internal sealed partial class BehaviourContext(
         {
             "{card}" => card.Name,
             "{counters}" => state.GetCounters(card).ToString(CultureInfo.InvariantCulture),
-            "{counterName}" => !string.IsNullOrWhiteSpace(card.CounterName) ? card.CounterName! : "counters",
-            _ => activePlayer ?? "the active player",
+            "{counterName}" => !string.IsNullOrWhiteSpace(card.CounterName) ? card.CounterName! : CoreStrings.Text_Counters,
+            _ => activePlayer ?? CoreStrings.Text_ActivePlayer,
         });
 
     [GeneratedRegex(@"\{(card|counters|counterName|player)\}")]

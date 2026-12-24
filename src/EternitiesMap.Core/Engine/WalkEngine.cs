@@ -17,14 +17,14 @@ internal sealed class WalkEngine(
     PhenomenonEngine phenomena)
 {
     private const int VisibleDistance = 3;
-    internal const string NotStarted = "The game has not started";
+    internal static string NotStarted => CoreStrings.Walk_NotStarted;
 
     public ActionResult Start()
     {
-        if (state.Cells.Any()) return ActionResult.Refused("The game has already started");
+        if (state.Cells.Any()) return ActionResult.Refused(CoreStrings.Walk_AlreadyStarted);
         // Every mode needs a plane at the origin; refuse before shuffling so nothing changes.
         if (!state.Deck.Cards.Any(c => c.Kind == CardKind.Plane))
-            return ActionResult.Refused("No plane could be placed — the deck has no planes");
+            return ActionResult.Refused(CoreStrings.Walk_NoPlanesInDeck);
 
         var events = new List<GameEvent>();
         state.Deck.Shuffle(random);
@@ -65,10 +65,10 @@ internal sealed class WalkEngine(
     {
         get
         {
-            if (state.Pending is not null) return "Finish the current step first";
+            if (state.Pending is not null) return CoreStrings.Game_FinishStep;
             if (!state.Cells.Any()) return NotStarted;
             var (targets, hellride) = ComputeTargets(state);
-            return targets.Count == 0 && hellride.Count == 0 ? "No plane can be reached" : null;
+            return targets.Count == 0 && hellride.Count == 0 ? CoreStrings.Walk_Unreachable : null;
         }
     }
 
@@ -83,17 +83,17 @@ internal sealed class WalkEngine(
 
     public ActionResult CancelWalk()
     {
-        if (state.Pending is not ChoosingWalkTarget) return ActionResult.Refused("No planeswalk to cancel");
+        if (state.Pending is not ChoosingWalkTarget) return ActionResult.Refused(CoreStrings.Walk_NothingToCancel);
         state.Pending = null;
         return new ActionResult(true, null, [new WalkCancelled()]);
     }
 
     public ActionResult WalkTo(Coord target)
     {
-        if (state.Pending is not ChoosingWalkTarget choosing) return ActionResult.Refused("Start a planeswalk first");
+        if (state.Pending is not ChoosingWalkTarget choosing) return ActionResult.Refused(CoreStrings.Walk_StartFirst);
         var hellride = choosing.HellrideTargets.Contains(target);
         if (!hellride && !choosing.Targets.Contains(target))
-            return ActionResult.Refused("That plane can't be reached from here");
+            return ActionResult.Refused(CoreStrings.Walk_NotFromHere);
 
         // A phenomenon may be met first (before walk step 2); the walk then waits for Choose.
         var events = new List<GameEvent>();
@@ -111,7 +111,7 @@ internal sealed class WalkEngine(
         // 1. leave hooks, PreTranslateReset
         OnLeavePlanes(events);
         if (settings.PreTranslateReset)
-            foreach (var card in state.Active.ToList()) ctx.SetCounters(card, 0, "Planeswalk");
+            foreach (var card in state.Active.ToList()) ctx.SetCounters(card, 0, CoreStrings.Reset_Walk);
 
         // 2. hellride draws into the target, unless the phenomenon engine already placed planes there
         if (hellride && state.CellOrNull(target) is null) state.AddToCell(target, state.Deck.Draw());
@@ -125,7 +125,7 @@ internal sealed class WalkEngine(
         // 5. distance reset
         if (settings.DistanceReset)
             foreach (var card in CardsBeyondVisible())
-                ctx.SetCounters(card, 0, "Too far away");
+                ctx.SetCounters(card, 0, CoreStrings.Reset_TooFar);
 
         // 6. cull, then fill again: with a small deck the first fill can run dry, and the cards the cull just
         // returned would otherwise leave a neighbour empty (and unwalkable) while the deck holds cards for it.
@@ -209,7 +209,7 @@ internal sealed class WalkEngine(
         return true;
     }
 
-    internal const string ReturnedToDeck = "Returned to the deck";
+    internal static string ReturnedToDeck => CoreStrings.Reset_Returned;
 
     /// <summary>
     /// Empties the cell at <paramref name="at"/>: each card (counters reset first through <paramref name="ctx"/>

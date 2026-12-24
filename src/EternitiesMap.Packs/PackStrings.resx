@@ -4,4 +4,25 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Deck_NothingEnabled" xml:space="preserve"><value>No cards are enabled — turn on at least one card set</value></data>
+  <data name="Deck_NoPlanes" xml:space="preserve"><value>No planes are enabled — turn on at least one card set with planes</value></data>
+  <data name="Settings_Reset" xml:space="preserve"><value>Your settings file couldn't be read and was reset to defaults</value></data>
+  <data name="Settings_FieldsReset" xml:space="preserve"><value>Some settings were reset to defaults</value></data>
+  <data name="Settings_IsFolder" xml:space="preserve"><value>{0} is a folder, so settings can't be saved; remove or rename it</value></data>
+  <data name="Settings_ResetWithBackup" xml:space="preserve"><value>{0} (your old file was saved as {1})</value></data>
+  <data name="Settings_NotBackedUp" xml:space="preserve"><value>Your settings file couldn't be backed up, so it wasn't overwritten</value></data>
+  <data name="Scryfall_InvalidId" xml:space="preserve"><value>invalid Scryfall id</value></data>
+  <data name="Scryfall_NoImage" xml:space="preserve"><value>no image available</value></data>
+  <data name="Scryfall_UnexpectedHost" xml:space="preserve"><value>unexpected image host</value></data>
+  <data name="Scryfall_NotAnImage" xml:space="preserve"><value>not an image</value></data>
+  <data name="Scryfall_Unreachable" xml:space="preserve"><value>Scryfall couldn't be reached</value></data>
+  <data name="Scryfall_RateLimited" xml:space="preserve"><value>Scryfall asked us to slow down</value></data>
+  <data name="Scryfall_TooLarge" xml:space="preserve"><value>image too large</value></data>
+  <data name="Scryfall_Status" xml:space="preserve"><value>Scryfall returned {0}</value></data>
+  <data name="Scryfall_UnreachableFallback" xml:space="preserve"><value>Scryfall couldn't be reached — using bundled images</value></data>
+  <data name="Scryfall_RateLimitedFallback" xml:space="preserve"><value>Scryfall asked us to slow down — using bundled images</value></data>
+  <data name="Scryfall_TooMany" xml:space="preserve"><value>Too many images to download at once — using bundled images</value></data>
+  <data name="Scryfall_CouldNotSave" xml:space="preserve"><value>couldn't save image</value></data>
+  <data name="Scryfall_CouldNotSaveFallback" xml:space="preserve"><value>Downloaded images couldn't be saved — using bundled images</value></data>
+  <data name="Scryfall_RefusedFallback" xml:space="preserve"><value>Scryfall refused these images — using bundled images</value></data>
 </root>

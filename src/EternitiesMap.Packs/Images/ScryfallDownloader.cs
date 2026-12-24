@@ -27,12 +27,12 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
     /// <summary>Ids whose last answer cannot change by asking again soon.</summary>
     private readonly HashSet<string> _refusedIds = new(StringComparer.Ordinal);
 
-    private const string UnreachableMessage = "Scryfall couldn't be reached — using bundled images";
-    private const string RateLimitedMessage = "Scryfall asked us to slow down — using bundled images";
-    private const string TooManyImagesMessage = "Too many images to download at once — using bundled images";
-    private const string CouldNotSave = "couldn't save image";
-    private const string CouldNotSaveMessage = "Downloaded images couldn't be saved — using bundled images";
-    private const string RefusedMessage = "Scryfall refused these images — using bundled images";
+    private static string UnreachableMessage => PackStrings.Scryfall_UnreachableFallback;
+    private static string RateLimitedMessage => PackStrings.Scryfall_RateLimitedFallback;
+    private static string TooManyImagesMessage => PackStrings.Scryfall_TooMany;
+    private static string CouldNotSave => PackStrings.Scryfall_CouldNotSave;
+    private static string CouldNotSaveMessage => PackStrings.Scryfall_CouldNotSaveFallback;
+    private static string RefusedMessage => PackStrings.Scryfall_RefusedFallback;
     private const int MaxConsecutiveUnreachable = 5;
     /// <summary>Consecutive permanent refusals (e.g. a pack full of ids Scryfall doesn't know) before giving up.</summary>
     private const int MaxConsecutiveRefused = 20;
