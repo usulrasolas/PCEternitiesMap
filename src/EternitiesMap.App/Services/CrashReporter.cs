@@ -62,7 +62,8 @@ public sealed class CrashReporter(CrashLog log)
 
     /// <summary>
     /// Writes a report; null when it couldn't be written. A fatal exception already reported is not written again.
-    /// <paramref name="card"/> is the error card shown for it, when one is.
+    /// <paramref name="card"/> is the error card this error stands under, when it has one (shown over the window, or
+    /// only named in a toast).
     /// </summary>
     public string? Report(Exception exception, bool fatal, ErrorCard? card = null)
     {
@@ -104,7 +105,8 @@ public sealed class CrashReporter(CrashLog log)
     internal void OnProcessCrash(Exception exception) => Report(exception, fatal: true);
 
     /// <summary>
-    /// UI-thread exceptions: logged and shown as "Something Has Gone Wrong" (keep going or <paramref name="quit"/>).
+    /// UI-thread exceptions: logged and shown as an error card — "Something Has Gone Wrong" unless <see cref="Raise"/>
+    /// is told otherwise (keep going or <paramref name="quit"/>).
     /// Dispose to stop watching.
     /// </summary>
     public IDisposable WatchUiThread(MainWindowViewModel main, Action quit)
@@ -147,8 +149,10 @@ public sealed class CrashReporter(CrashLog log)
             return false;
         }
         var path = Report(exception, fatal: false, card);
-        main.ShowNotice(card, details, path, card.Severity >= ErrorSeverity.Degraded ? _quit : null);
-        _shown = main.Notice;
+        // finally: when showing the card itself throws (a subscriber, the view), the card is still up and must count
+        // towards the loop guard — an error while showing the card is the loop the guard exists for.
+        try { main.ShowNotice(card, details, path, card.Severity >= ErrorSeverity.Degraded ? _quit : null); }
+        finally { _shown = main.Notice; }
         return true;
     }
 

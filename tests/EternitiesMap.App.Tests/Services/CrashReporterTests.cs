@@ -172,11 +172,30 @@ public sealed class CrashReporterTests : IDisposable
         Assert.Contains("Error card: major-logic", File.ReadAllText(Directory.GetFiles(_dir, "crash-*-fatal.txt")[0]));
     }
 
+    [AvaloniaFact]
+    public void Raise_ShowingTheCardThrows_StillCountsTowardsTheLoopGuard()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        using var watch = reporter.WatchUiThread(main, () => { });
+        main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.Notice) && main.Notice is not null)
+                throw new InvalidOperationException("the view threw while showing the card");
+        };
+
+        Assert.Throws<InvalidOperationException>(() => reporter.Raise(ErrorCards.Unhandled, Thrown("1"), null));
+        Assert.Throws<InvalidOperationException>(() => reporter.Raise(ErrorCards.Unhandled, Thrown("2"), null));
+        // Third while the card is up: given up on, not shown again.
+        Assert.False(reporter.Raise(ErrorCards.Unhandled, Thrown("3"), null));
+        Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
+    }
+
     [Fact]
     public void Report_WithoutACard_SaysNoneWasShown()
     {
         var path = new CrashReporter(new CrashLog(_dir)).Report(Thrown(), fatal: false)!;
-        Assert.Contains("Error card: (none shown)", File.ReadAllText(path));
+        Assert.Contains("Error card: (none)", File.ReadAllText(path));
     }
 
     [Fact]

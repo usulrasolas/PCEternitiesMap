@@ -77,12 +77,18 @@ public static class ErrorCards
     {
         if (stream is null) return ([], "error-cards.json is not embedded");
         List<ErrorCard?>? read;
+        var severities = new SeverityReader();
         try
         {
-            read = JsonSerializer.Deserialize<File>(stream, new JsonSerializerOptions
+            // Read whole, so the reader can step over a severity of any shape.
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            ReadOnlySpan<byte> json = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
+            if (json.StartsWith("\uFEFF"u8)) json = json[3..];
+            read = JsonSerializer.Deserialize<File>(json, new JsonSerializerOptions
             {
                 PropertyNameCaseInsensitive = true,
-                Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+                Converters = { severities },
             })?.Cards;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or NotSupportedException or IOException)
@@ -102,6 +108,39 @@ public static class ErrorCards
             else
                 cards.Add(card);
         }
-        return (cards, skipped == 0 ? null : $"error-cards.json: {skipped} unusable or duplicate card(s) left out");
+        var problems = new List<string>();
+        if (skipped > 0) problems.Add($"{skipped} unusable or duplicate card(s) left out");
+        if (severities.Unknown > 0) problems.Add($"{severities.Unknown} unknown severity value(s) read as degraded");
+        return (cards, problems.Count == 0 ? null : "error-cards.json: " + string.Join("; ", problems));
+    }
+
+    /// <summary>
+    /// Reads a severity by its exact name in any letter case. Anything else (a number, null, a misspelling, a list)
+    /// is <see cref="ErrorSeverity.Degraded"/> for that card alone and is counted: one bad value must not cost the
+    /// app all its cards.
+    /// </summary>
+    private sealed class SeverityReader : JsonConverter<ErrorSeverity>
+    {
+        public int Unknown { get; private set; }
+
+        public override bool HandleNull => true;
+
+        public override ErrorSeverity Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.String && reader.GetString()?.Trim() is { } text)
+            {
+                foreach (var severity in Enum.GetValues<ErrorSeverity>())
+                    if (string.Equals(severity.ToString(), text, StringComparison.OrdinalIgnoreCase)) return severity;
+            }
+            else
+            {
+                reader.Skip(); // an object or array: step over all of it
+            }
+            Unknown++;
+            return ErrorSeverity.Degraded;
+        }
+
+        public override void Write(Utf8JsonWriter writer, ErrorSeverity value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value.ToString().ToLowerInvariant());
     }
 }

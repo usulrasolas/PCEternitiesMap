@@ -118,15 +118,36 @@ public class ErrorCardsTests
         Assert.Equal(severity, Assert.Single(cards).Severity);
     }
 
+    /// <summary>One bad severity costs that card its severity, not the app all its cards.</summary>
     [Theory]
     [InlineData("\"dire\"")]
+    [InlineData("\"\"")]
+    [InlineData("\"3\"")]
+    [InlineData("\"notice, fatal\"")]
     [InlineData("3")]
-    public void Severity_Unknown_IsADamagedFile_NeverThrows(string json)
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("[\"fatal\"]")]
+    [InlineData("{\"a\":[1,{\"b\":2}]}")]
+    public void Severity_Unknown_IsDegradedForThatCardOnly_AndSaidSo(string json)
     {
         var (cards, error) = ErrorCards.Read(Json(
-            "{\"cards\":[{\"id\":\"a\",\"severity\":" + json + ",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\"x\"}]}"));
-        Assert.Empty(cards);
-        Assert.False(string.IsNullOrWhiteSpace(error));
+            "{\"cards\":[{\"id\":\"a\",\"severity\":" + json + ",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\"x\"},"
+            + "{\"id\":\"b\",\"severity\":\"notice\",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\"x\"}]}"));
+        Assert.Equal(["a", "b"], cards.Select(c => c.Id));
+        Assert.Equal(ErrorSeverity.Degraded, cards[0].Severity);
+        Assert.Equal(ErrorSeverity.Notice, cards[1].Severity);
+        Assert.Contains("1 unknown severity", error);
+    }
+
+    [Fact]
+    public void Read_ByteOrderMark_IsAccepted()
+    {
+        var bytes = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.UTF8.GetBytes(
+            "{\"cards\":[{\"id\":\"a\",\"meaning\":\"m\",\"name\":\"n\",\"typeLine\":\"t\",\"text\":\"x\"}]}")).ToArray();
+        var (cards, error) = ErrorCards.Read(new MemoryStream(bytes));
+        Assert.Single(cards);
+        Assert.Null(error);
     }
 
     [Fact]

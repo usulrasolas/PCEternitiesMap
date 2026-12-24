@@ -92,7 +92,11 @@ public sealed class ErrorRoutingTests : IDisposable
     /// <summary>A card whose chaos ability has a bug.</summary>
     private sealed class BrokenChaos : IBehaviour
     {
-        public void OnChaos(IBehaviourContext ctx, CardDef self) => throw new InvalidOperationException("behaviour bug");
+        public void OnChaos(IBehaviourContext ctx, CardDef self)
+        {
+            ctx.AddCounters(self, 3); // changes the game, then fails: the change must not survive
+            throw new InvalidOperationException("behaviour bug");
+        }
     }
 
     private static Game GameWithABrokenChaosCard()
@@ -118,18 +122,59 @@ public sealed class ErrorRoutingTests : IDisposable
         board.ChaosCommand.Execute(null);
 
         Assert.Equal(ErrorCards.MajorLogic, main.Notice?.Card.Id);
-        Assert.Contains("was undone", main.Notice!.Details);
-        Assert.Contains("behaviour bug", main.Notice.Details);
+        Assert.StartsWith("behaviour bug — the action was cancelled", main.Notice!.Details); // the error leads: it titles a bug report
+        Assert.True(main.Notice.CanQuit);
         var text = File.ReadAllText(Assert.Single(Reports()));
         Assert.Contains("Error card: major-logic", text);
         Assert.Contains("behaviour bug", text);
         // Rolled back: same state, and the failed action left nothing to undo.
         Assert.Equal(before, board.Describe());
+        Assert.Equal(0, game.State.GetCounters(game.State.Active[0]));
+        Assert.Equal("Nothing to undo", game.UndoBlockedReason);
+        Assert.Empty(board.Toasts.Log);
 
         // The board still works once the card is dismissed.
         main.Notice.DismissCommand.Execute(null);
         board.PlaneswalkCommand.Execute(null);
         Assert.IsType<EternitiesMap.Core.State.ChoosingWalkTarget>(game.State.Pending);
+    }
+
+    /// <summary>Images that start failing on demand: drawing the board after an action then throws.</summary>
+    private sealed class FailingImages : IImageSource
+    {
+        private readonly FakeImages _inner = new();
+        public bool Fail { get; set; }
+        public event Action<string>? ImageChanged { add { } remove { } }
+        public object Get(CardDef card) => Fail ? throw new InvalidOperationException("drawing bug") : _inner.Get(card);
+        public bool IsPlaceholder(object image) => _inner.IsPlaceholder(image);
+    }
+
+    [Fact]
+    public void Board_FailureAfterTheEngineActed_IsSomethingHasGoneWrong_NotMajorLogic_AndIsReportedOnce()
+    {
+        var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        var game = TestGames.Create(Planes(9), start: true);
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        using var watch = reporter.WatchUiThread(main, () => { });
+        var images = new FailingImages();
+        using var board = new BoardViewModel(game, images, new FakeClock(), _f.Links, () => { });
+
+        images.Fail = true;
+        board.PlaneswalkCommand.Execute(null);
+
+        // The action itself happened; only showing it failed.
+        Assert.IsType<EternitiesMap.Core.State.ChoosingWalkTarget>(game.State.Pending);
+        Assert.Equal(ErrorCards.Unhandled, main.Notice?.Card.Id);
+        Assert.Contains("Error card: unhandled-exception", File.ReadAllText(Assert.Single(Reports())));
+    }
+
+    [Fact]
+    public void Board_EngineActionThrows_WithAReporterButNoWindow_IsReportedOnce_AndPropagates()
+    {
+        CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        using var board = new BoardViewModel(GameWithABrokenChaosCard(), new FakeImages(), new FakeClock(), _f.Links, () => { });
+        Assert.Throws<InvalidOperationException>(() => board.ChaosCommand.Execute(null));
+        Assert.Contains("Error card: major-logic", File.ReadAllText(Assert.Single(Reports())));
     }
 
     [Fact]
@@ -183,7 +228,7 @@ public sealed class ErrorRoutingTests : IDisposable
         });
         var texts = board.Toasts.Log.Select(m => m.Text).Reverse().ToList(); // oldest first
         Assert.Equal(4, texts.Count);
-        Assert.Contains("report was saved", texts[0]);
+        Assert.Contains("report was saved; the Log has a button", texts[0]);
         Assert.StartsWith("Minor Universal Correction: ", texts[0]);
         Assert.All(reports, r => Assert.Contains("Error card: minor-logic", File.ReadAllText(r)));
         Assert.DoesNotContain("report was saved", texts[1]); // same type again: no second report

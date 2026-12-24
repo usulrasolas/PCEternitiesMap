@@ -11,7 +11,7 @@ The app bundles all 12 texts in `src/EternitiesMap.App/Assets/error-cards.json` 
 | An Empty World (`no-planes`) | `ErrorCards.NoPlanes` in `StartMenuViewModel` | New Game with no usable cards enabled |
 | Something Has Gone Wrong (`unhandled-exception`) | `ErrorCards.Unhandled` in `CrashReporter` | An error on the UI thread: the app keeps running; OK, Copy report, Report on GitHub, Open log folder, Quit |
 | The End of Everything (`critical-logic`) | `ErrorCards.CriticalLogic` in `App` startup | On the next start after a crash that closed the app |
-| Multiverse Degradation Detected (`major-logic`) | `ErrorCards.MajorLogic` in `BoardViewModel.Run` | A game action threw inside the engine. The engine put its state back, so the card says the action was undone and play can go on; same buttons as above |
+| Multiverse Degradation Detected (`major-logic`) | `ErrorCards.MajorLogic` in `BoardViewModel.Run` | A game action threw inside the engine. The engine put its state back, so the details say the action was cancelled and play can go on; same buttons as above. A failure after the engine acted (announcing or drawing the result) is still "Something Has Gone Wrong" |
 | Minor Universal Correction (`minor-logic`) | `ErrorCards.MinorLogic` in `BoardViewModel` | A game event the app has no text for. No card over the window: a warning toast carrying the card's name, and a "Crash reports" button in the Log |
 | The other 7 (`unknown-plane`, `invalid-plane`, `critical-planar`, `unknown-phenomenon`, `invalid-phenomenon`, `expected-exception`, `critical-phenomenon`) | — | Data/gallery-only: bundled and testable (`ErrorCards.Get`, `ErrorCards.All`) but not triggered by the app yet. `ErrorCards.ExpectedException` is a named constant for `expected-exception` but is not wired either. |
 
@@ -19,7 +19,7 @@ The app bundles all 12 texts in `src/EternitiesMap.App/Assets/error-cards.json` 
 
 ### Severity
 
-Each card in `error-cards.json` has a `severity`; a card that states none is `degraded`.
+Each card in `error-cards.json` has a `severity`; a card that states none, or one the app doesn't know, is `degraded` (an unknown value is noted in `ErrorCards.LoadError`).
 
 | Severity | Meaning | Cards |
 |---|---|---|

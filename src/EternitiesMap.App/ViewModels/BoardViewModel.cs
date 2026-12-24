@@ -213,17 +213,14 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             ShowReason(blocked);
             return;
         }
+        // Until the engine returns, a throw means the action never happened (the engine puts its state back): that is
+        // "Multiverse Degradation Detected", and the game is intact. After that the engine has already changed, so a
+        // throw while announcing or drawing it is "Something Has Gone Wrong".
+        var acted = false;
         try
         {
-            ActionResult result;
-            try { result = action(); }
-            // The engine puts its state back when an action throws, so the game is intact: say so, with the report.
-            catch (Exception ex) when (CrashReporter.Current?.Raise(ErrorCards.MajorLogic, ex,
-                $"The last action failed and was undone, so the game is as it was before it. You can keep playing; if the same action fails again, try another or use Undo. ({ex.Message})") == true)
-            {
-                Refresh();
-                return;
-            }
+            var result = action();
+            acted = true;
             if (!result.Ok) ShowReason(result.Reason ?? "That can't be done right now");
             // The engine has already changed: whatever happens while announcing it, the board must show the new state.
             try { Show(result.Events); }
@@ -231,8 +228,22 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         }
         // Input-driven commands are not always dispatched through Dispatcher jobs, so the UI-thread handler the
         // crash reporter relies on may never see them; hand the exception over here. Without a reporter (tests,
-        // other hosts) or once it gives up, the exception propagates as before.
-        catch (Exception ex) when (CrashReporter.Current?.HandleUiException(ex) == true) { }
+        // other hosts) or once it gives up, the exception propagates as before. One filter, so one exception is
+        // reported once.
+        catch (Exception ex) when (Raise(ex, acted))
+        {
+            if (!acted) Refresh();
+        }
+    }
+
+    private static bool Raise(Exception ex, bool acted)
+    {
+        if (CrashReporter.Current is not { } reporter) return false;
+        return acted
+            ? reporter.HandleUiException(ex)
+            // The error first: it becomes the title of a bug report.
+            : reporter.Raise(ErrorCards.MajorLogic, ex,
+                $"{ex.Message} — the action was cancelled and the game was put back as it was before it. You can keep playing; if the same action fails again, please report it.");
     }
 
     /// <summary>Turns events into toasts and queued modals; zooms cards whose chaos the players must resolve.</summary>
@@ -267,9 +278,10 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             var name = e.GetType().Name;
             var card = ErrorCards.Get(ErrorCards.MinorLogic);
             var report = _undescribed.Add(name) ? CrashReporter.Current?.Report(ex, fatal: false, card) : null;
-            if (report is not null) ReportFolder = Path.GetDirectoryName(report);
+            if (report is not null && Path.GetDirectoryName(report) is { Length: > 0 } folder) ReportFolder = folder;
             return new PlayerMessage($"{card.Name}: something happened that couldn't be described ({name}) — check the board"
-                + (report is null ? "" : ". A crash report was saved; you can open it from the Log"), MessageKind.Warning);
+                + (report is null ? "" : HasReports ? ". A crash report was saved; the Log has a button for the folder" : ". A crash report was saved"),
+                MessageKind.Warning);
         }
     }
 
