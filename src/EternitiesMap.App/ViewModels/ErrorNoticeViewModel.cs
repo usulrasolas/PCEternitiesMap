@@ -20,8 +20,10 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
 
     public ErrorNoticeViewModel(ErrorCard card, string? details, string? logPath, Action dismiss, Action? quit,
         Func<string, Task<bool>>? openFolder, Func<string, Task<bool>>? copy = null, Func<Uri, Task<bool>>? open = null,
-        string? fingerprint = null)
+        string? fingerprint = null, int earlierErrors = 0, string? logFolder = null)
     {
+        LogFolder = logFolder ?? (logPath is null ? null : Path.GetDirectoryName(logPath));
+        EarlierErrors = Math.Max(0, earlierErrors);
         Fingerprint = string.IsNullOrWhiteSpace(fingerprint) ? null : fingerprint.Trim();
         Card = card;
         Details = details;
@@ -40,13 +42,58 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
     public bool HasDetails => !string.IsNullOrWhiteSpace(Details);
     public bool HasLog => LogPath is not null;
 
+    /// <summary>The folder "Open log folder" opens: the report's, or one given for a notice that has no report.</summary>
+    public string? LogFolder { get; }
+    public bool HasLogFolder => !string.IsNullOrEmpty(LogFolder);
+
     /// <summary>The error's short code (Services/ErrorFingerprint): the same bug gives the same code on every machine. Null: none.</summary>
     public string? Fingerprint { get; }
     public bool HasFingerprint => Fingerprint is not null;
     public string FingerprintText => Fingerprint is null ? "" : $"Error code {Fingerprint}";
 
     /// <summary>The panel under the card has something to say: where the report is, the error's code, or both.</summary>
-    public bool HasReportInfo => HasLog || HasFingerprint;
+    public bool HasReportInfo => HasLog || HasFingerprint || HasMore;
+
+    /// <summary>Errors that were on screen or counted before this one took their place (it is more severe).</summary>
+    public int EarlierErrors { get; }
+
+    /// <summary>Errors that arrived while this card was up; they are counted here and do not replace it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMore), nameof(MoreText), nameof(HasReportInfo))]
+    private int _moreErrors;
+
+    private string? _latest;
+    private int _withoutReport;
+
+    public bool HasMore => MoreErrors > 0 || EarlierErrors > 0;
+
+    /// <summary>"+2 more errors since this one (latest: …)" and/or "1 error before this one"; empty when there are none.</summary>
+    public string MoreText
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (EarlierErrors > 0) parts.Add($"{EarlierErrors} less serious {(EarlierErrors == 1 ? "error" : "errors")} came before this one");
+            if (MoreErrors > 0) parts.Add($"+{MoreErrors} more {(MoreErrors == 1 ? "error" : "errors")} since this one (latest: {_latest})");
+            if (parts.Count == 0) return "";
+            // Only what is true: later errors past a limit, or whose report could not be written, have none.
+            var reports = _withoutReport == 0
+                ? "Their reports are in the log folder."
+                : MoreErrors - _withoutReport + EarlierErrors > 0
+                    ? "Not all of them have a report; those that do are in the log folder."
+                    : "They have no reports of their own.";
+            return string.Join("; ", parts) + ". " + reports;
+        }
+    }
+
+    /// <summary>Counts an error that arrived while this card is up.</summary>
+    /// <param name="hasReport">False when no report was written for it (past the limit, or the write failed).</param>
+    public void AddFollowUp(ErrorCard card, string? fingerprint, bool hasReport = true)
+    {
+        if (!hasReport) _withoutReport++;
+        _latest = string.IsNullOrWhiteSpace(fingerprint) ? card.Name : $"{card.Name}, error code {fingerprint}";
+        MoreErrors++;
+    }
     public bool CanQuit { get; }
     /// <summary>Shown on screen (and so in screenshots): the path with the home folder and user name taken out.</summary>
     public string LogText => LogPath is null ? "" : $"Crash report saved to {Redactor.Machine.Redact(LogPath)}";
@@ -75,14 +122,14 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
         }
     }
 
-    private bool CanOpenLogFolder() => LogPath is not null && _openFolder is not null;
+    private bool CanOpenLogFolder() => HasLogFolder && _openFolder is not null;
 
     [RelayCommand(CanExecute = nameof(CanOpenLogFolder))]
     private async Task OpenLogFolder()
     {
         try
         {
-            if (!await _openFolder!(Path.GetDirectoryName(LogPath!)!))
+            if (!await _openFolder!(LogFolder!))
                 CopyStatus = "Couldn't open the log folder";
         }
         catch (Exception ex)

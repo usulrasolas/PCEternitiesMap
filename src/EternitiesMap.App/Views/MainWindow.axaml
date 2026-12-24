@@ -45,6 +45,11 @@
             <!-- The error's short code (Services/ErrorFingerprint): selectable, so it can be copied into a message. -->
             <SelectableTextBlock Name="ErrorFingerprint" Classes="secondary" Text="{Binding FingerprintText}"
                                  HorizontalAlignment="Center" IsVisible="{Binding HasFingerprint}" />
+            <!-- Errors that came while this card was up are counted here; the first one stays on screen. -->
+            <!-- Selectable like the first error's code; announced when it changes, since it changes while the card is up. -->
+            <SelectableTextBlock Name="ErrorMore" Classes="secondary" Text="{Binding MoreText}" TextWrapping="Wrap" TextAlignment="Center"
+                                 HorizontalAlignment="Center" IsVisible="{Binding HasMore}"
+                                 AutomationProperties.LiveSetting="Polite" />
             <TextBlock Name="ErrorCopyStatus" Classes="gold" Text="{Binding CopyStatus}" HorizontalAlignment="Center"
                        IsVisible="{Binding CopyStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
@@ -53,7 +58,7 @@
           <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorOkButton" HorizontalContentAlignment="Center" Content="OK" Command="{Binding DismissCommand}" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
           <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorCopyButton" HorizontalContentAlignment="Center" Content="Copy report" Command="{Binding CopyReportCommand}" IsVisible="{Binding HasLog}" />
           <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorGitHubButton" HorizontalContentAlignment="Center" Content="Report on GitHub" Command="{Binding ReportOnGitHubCommand}" IsVisible="{Binding HasLog}" />
-          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorLogButton" HorizontalContentAlignment="Center" Content="Open log folder" Command="{Binding OpenLogFolderCommand}" IsVisible="{Binding HasLog}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorLogButton" HorizontalContentAlignment="Center" Content="Open log folder" Command="{Binding OpenLogFolderCommand}" IsVisible="{Binding HasLogFolder}" />
           <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorQuitButton" HorizontalContentAlignment="Center" Content="Quit" Command="{Binding QuitCommand}" IsVisible="{Binding CanQuit}" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
         </WrapPanel>
       </StackPanel>

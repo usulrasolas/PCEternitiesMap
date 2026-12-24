@@ -537,6 +537,12 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     private void ReloadPacks()
     {
         _services.Reload();
+        // Into the app log like the warnings at start-up, so a crash report shows what the last reload complained of.
+        if (CrashReporter.Current?.AppLog is { } appLog)
+        {
+            appLog.Write($"Card sets reloaded: {_services.StartupWarnings.Count} warning(s)");
+            foreach (var warning in _services.StartupWarnings) appLog.Write("Reload warning: " + warning);
+        }
         LoadPacks();
         _startupBanner = StartupSummary(_services.StartupWarnings);
         // A settings save error stays visible until a save succeeds.

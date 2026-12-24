@@ -100,4 +100,34 @@ public static class ErrorFingerprint
 
     private static string Hash(string signature) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(signature)), 0, 4).ToLowerInvariant();
+    // Where Avalonia lays out and draws. An exception that passes through these leaves the window unable to paint.
+    private static readonly string[] LayoutAndRenderFrames =
+    [
+        "Avalonia.Layout.LayoutManager.", "Avalonia.Layout.Layoutable.Measure", "Avalonia.Layout.Layoutable.Arrange",
+        ".MeasureOverride(", ".ArrangeOverride(", ".MeasureCore(", ".ArrangeCore(",
+        "Avalonia.Rendering.", "Avalonia.Media.DrawingContext", "Avalonia.Media.ImmediateDrawingContext",
+    ];
+
+    /// <summary>
+    /// True when <paramref name="exception"/> (or what it wraps) was thrown while the window was being laid out or
+    /// drawn. After such a failure the window stops painting, so nothing shown afterwards can be seen. Never throws.
+    /// </summary>
+    public static bool IsLayoutOrRenderFailure(Exception? exception)
+    {
+        try
+        {
+            for (var depth = 0; exception is not null && depth < MaxUnwrap; depth++, exception = exception.InnerException)
+            {
+                string? trace;
+                try { trace = exception.StackTrace; }
+                catch (Exception) { trace = null; }
+                if (IsLayoutOrRenderTrace(trace)) return true;
+            }
+        }
+        catch (Exception) { /* can't tell: treat it as any other error */ }
+        return false;
+    }
+
+    internal static bool IsLayoutOrRenderTrace(string? stackTrace) =>
+        !string.IsNullOrEmpty(stackTrace) && LayoutAndRenderFrames.Any(f => stackTrace.Contains(f, StringComparison.Ordinal));
 }

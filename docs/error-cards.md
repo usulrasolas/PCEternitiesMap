@@ -2,7 +2,7 @@
 
 The 12 error cards were designed by usulrasolas in [PCEternitiesErrorCards](https://github.com/usulrasolas/PCEternitiesErrorCards) (GPL-3.0).
 The app bundles all 12 texts in `src/EternitiesMap.App/Assets/error-cards.json` and draws them itself (`Controls/ErrorCardView`); artwork is not bundled yet.
-**9 of the 12 are wired to runtime situations** (below); the other 3 are data/gallery-only: they load into `ErrorCards.All` and appear in the error-card gallery test/screenshot, but nothing in the app triggers them yet.
+**10 of the 12 are wired to runtime situations** (below); the other 2 are data/gallery-only: they load into `ErrorCards.All` and appear in the error-card gallery test/screenshot, but nothing in the app triggers them yet.
 
 ## Where they appear
 
@@ -15,7 +15,8 @@ The app bundles all 12 texts in `src/EternitiesMap.App/Assets/error-cards.json` 
 | Minor Universal Correction (`minor-logic`) | `ErrorCards.MinorLogic` in `BoardViewModel` | A game event the app has no text for. No card over the window: a warning toast carrying the card's name, and a "Crash reports" button in the Log |
 | Betwixt The Aether Itself (`invalid-plane`), A Tree Falls, and Leaves No Trace (`invalid-phenomenon`) | `StandIns` from `BoardViewModel.Run` and `StartMenuViewModel` | The first card in a game whose own behaviour threw. See *Stand-in cards* below |
 | The Place That Should Have Never Been (`critical-planar`), A ‘Minor’ Hole in Space-Time (`critical-phenomenon`) | `StandIns`, as above | Any later card in the same game whose behaviour threw: the details say to end the game |
-| The other 3 (`unknown-plane`, `unknown-phenomenon`, `expected-exception`) | — | Data/gallery-only: bundled and testable (`ErrorCards.Get`, `ErrorCards.All`) but not triggered by the app yet. `ErrorCards.ExpectedException` is a named constant for `expected-exception` but is not wired either. |
+| Hang On, This Could Get Rough (`expected-exception`) | `ErrorCards.ExpectedException` in `App` startup | The last session left its marker behind and no crash report: it may not have closed properly. See *Sessions that did not close* below |
+| The other 2 (`unknown-plane`, `unknown-phenomenon`) | — | Data/gallery-only: bundled and testable (`ErrorCards.Get`, `ErrorCards.All`) but not triggered by the app yet. |
 
 `ErrorCards.Get` never throws. An id that is not bundled, or a card file that cannot be read, gives a plain built-in fallback card that keeps the id asked for; the reason is in `ErrorCards.LoadError` and in crash reports.
 
@@ -34,6 +35,14 @@ A card that fails while a game is starting is switched off and the start is trie
 
 A failure with no card to blame (the engine itself) is still `major-logic`, and switches nothing off.
 
+### Sessions that did not close
+
+Crash reports exist only for what the crash handlers saw. A stack overflow, a fault in the graphics driver, the process being killed, or the system ending the app at shutdown leave none. `SessionMarker` catches those: a file `logs/session-<pid>.lock` (start time and version) is written when the app starts and removed when it closes properly: when the window closes, on Quit, and when the system asks the process to end (a logout or shutdown). At the next start, a marker whose process is gone belongs to a session that never reached its own closing code.
+
+- One file per process, so two windows open at once do not report each other; a marker whose process is still running is left alone.
+- A fatal crash report from the last session takes precedence: it gets "The End of Everything" with the report, as before, and the marker is just cleared.
+- With only the marker, the app shows "Hang On, This Could Get Rough" (`expected-exception`, severity `notice`) and says the app *may* not have closed properly and did not record a crash. It is not known to be a fault: a forced quit looks the same. The notice has an Open log folder button and nothing to copy. The app log gets a line either way.
+
 ### Severity
 
 Each card in `error-cards.json` has a `severity`; a card that states none, or one the app doesn't know, is `degraded` (an unknown value is noted in `ErrorCards.LoadError`).
@@ -45,7 +54,17 @@ Each card in `error-cards.json` has a `severity`; a card that states none, or on
 | `degraded` | A bug that may affect this game | `major-logic`, `unhandled-exception`, `invalid-plane` |
 | `fatal` | End the game or restart | `critical-logic`, `critical-planar`, `critical-phenomenon` |
 
-`CrashReporter.Raise(cardId, exception, details)` is the one way an exception becomes a card: it writes the report (which names the card and its severity), shows the card, and offers Quit from `degraded` up. It never throws: a failure while showing the card gets a report of its own. If two more errors arrive while a card it raised is still up, the third is left unhandled and the app closes, so it can't loop.
+`CrashReporter.Raise(cardId, exception, details)` is the one way an exception becomes a card: it writes the report (which names the card and its severity), shows the card, and offers Quit from `degraded` up. It never throws: a failure while showing the card gets a report of its own. 
+
+While a card raised this way is still up, a further error does not replace it. The first error is the one closest to the cause, and its report is the one the buttons copy, so it stays; later ones are counted on it ("+2 more errors since this one (latest: …)"). The first 5 of them get a report of their own; the rest are counted, get a line in the app log, and the card says that not all have reports. The report of the card on screen is also kept out of the folder's tidying-up, so its Copy button always has its file. A later error that is more severe than the card on screen takes its place, since it may need Quit, and says how many came before it.
+
+Three things make `Raise` give up, leaving the exception unhandled so that the app closes with a fatal report and the next start explains it:
+
+- **The failure came from laying out or drawing the window** (told from the stack). Avalonia throws such an exception once and then stops painting the window, so a card would be set but never seen. On the way out the desktop host shows its own message box with the report.
+- **3 errors within 2 seconds while a card is up**: a fast loop.
+- **More than 10 errors on one card, however slowly**: a loop whose every round takes seconds, or a card nobody can dismiss.
+
+An error from a dispatcher job is also seen a second time, later, as its task's unobserved exception. That second coming is recognised and not reported again.
 
 Two cases deliberately show no card over the window:
 
@@ -97,7 +116,7 @@ The three replacements are done one after another and independently. If one fail
 
 `<user data>/EternitiesMap/logs/app.log` (`AppLog`): one line per event, each stamped with the UTC time. At about 256 KB it is renamed `app.log.1`, replacing the one before, and a new `app.log` is started, so there are never more than two files. Lines are redacted for the home folder and user name as they are written. Writing is best effort: a line that can't be written to disk is dropped without a word, and still reaches the next crash report from memory.
 
-What feeds it: the app starting (version and session), the start-up warnings (settings that couldn't be read, card sets that failed to load or loaded with warnings), the image cache's warnings, and one line for every crash report written (fatal or not, the card, the fingerprint, the file name).
+What feeds it: the app starting (version and session), the start-up warnings (settings that couldn't be read, card sets that failed to load or loaded with warnings), the image cache's warnings, the warnings from each reload of the card sets in the start menu, a line when the previous session did not close properly, and one line for every crash report written (fatal or not, the card, the fingerprint, the file name).
 
 ### Reporting
 

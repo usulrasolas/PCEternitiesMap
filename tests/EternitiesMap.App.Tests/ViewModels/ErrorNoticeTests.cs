@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using EternitiesMap.App.Presentation;
 using EternitiesMap.App.Services;
 using EternitiesMap.App.Tests.TestSupport;
@@ -201,7 +202,7 @@ public sealed class ErrorNoticeTests : IDisposable
         Assert.Equal(["Ann", "Bob", "Cy", "Dee"], main.PlayerNames());
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Raise_CleansTheDetails_SoTheScreenAndTheIssueTitleCarryNoPathOrPlayerName()
     {
         var logs = Path.Combine(Path.GetTempPath(), "emap-notice-" + Guid.NewGuid().ToString("N"));

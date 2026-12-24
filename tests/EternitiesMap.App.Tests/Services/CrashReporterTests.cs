@@ -184,7 +184,7 @@ public sealed class CrashReporterTests : IDisposable
     public void UiThreadException_ThirdInARowWhileShown_IsLeftUnhandled()
     {
         var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
-        var reporter = new CrashReporter(new CrashLog(_dir));
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = new ManualTime() }; // three at once, whatever the machine's speed
         var handled = new List<bool>();
         using (reporter.WatchUiThread(main, () => { }))
         {
@@ -270,7 +270,7 @@ public sealed class CrashReporterTests : IDisposable
     public void Raise_LoopGuard_CountsAnyCardRaisedHere_AndStartsAgainOnceTheCardIsDismissedOrReplaced()
     {
         var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
-        var reporter = new CrashReporter(new CrashLog(_dir));
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = new ManualTime() }; // three at once, whatever the machine's speed
         using var watch = reporter.WatchUiThread(main, () => { });
 
         // Different cards in a row while one is up still count as a loop.
@@ -294,7 +294,7 @@ public sealed class CrashReporterTests : IDisposable
     public void Raise_ShowingTheCardThrows_NeverThrows_ReportsThatToo_AndStillCountsTowardsTheLoopGuard()
     {
         var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
-        var reporter = new CrashReporter(new CrashLog(_dir));
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = new ManualTime() }; // three at once, whatever the machine's speed
         using var watch = reporter.WatchUiThread(main, () => { });
         main.PropertyChanged += (_, e) =>
         {
@@ -321,6 +321,352 @@ public sealed class CrashReporterTests : IDisposable
     {
         var path = new CrashReporter(new CrashLog(_dir)).Report(Thrown(), fatal: false)!;
         Assert.Contains("Error card (shown, or only named): (none)", File.ReadAllText(path));
+    }
+
+    /// <summary>A monotonic clock the test moves by hand.</summary>
+    private sealed class ManualTime : TimeProvider
+    {
+        private long _ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _ticks;
+        public void Advance(TimeSpan by) => _ticks += by.Ticks;
+    }
+
+    [AvaloniaFact]
+    public void Raise_WhileACardIsUp_LaterErrorsAreCountedOnIt_AndTheFirstStaysOnScreen()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("first"), "first"));
+        var first = main.Notice!;
+        Assert.False(first.HasMore);
+        Assert.Equal("", first.MoreText);
+        var changed = new List<string?>();
+        first.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        // Slowly: bad luck, not a loop.
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("second"), "second"));
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.MinorLogic, Thrown("third"), "third"));
+
+        Assert.Same(first, main.Notice);
+        Assert.Equal("first", first.Details);
+        Assert.Equal(2, first.MoreErrors);
+        Assert.True(first.HasMore);
+        Assert.StartsWith("+2 more errors since this one (latest: Minor Universal Correction, error code ", first.MoreText);
+        Assert.EndsWith("Their reports are in the log folder.", first.MoreText);
+        Assert.Contains(nameof(ErrorNoticeViewModel.MoreText), changed);
+        Assert.Contains(nameof(ErrorNoticeViewModel.HasMore), changed);
+        Assert.Equal(3, Directory.GetFiles(_dir, "crash-*.txt").Length);
+        Assert.Empty(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
+    }
+
+    [AvaloniaFact]
+    public void Raise_WhileACardIsUp_OnlySoManyLaterErrorsGetAReport_SoTheFirstReportIsNotPushedOut()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("first"), null));
+        var firstReport = main.Notice!.LogPath!;
+
+        var later = CrashReporter.MaxErrorsOnOneCard - 1; // as many as one card takes
+        for (var i = 0; i < later; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(10));
+            Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("later " + i), null));
+        }
+
+        Assert.True(later > CrashReporter.MaxFollowUpReports);
+        Assert.Equal(later, main.Notice!.MoreErrors);
+        Assert.Equal(1 + CrashReporter.MaxFollowUpReports, Directory.GetFiles(_dir, "crash-*.txt").Length);
+        Assert.True(File.Exists(firstReport));
+    }
+
+    [AvaloniaFact]
+    public void Raise_WhileACardIsUp_AWorseErrorTakesItsPlace_WithQuit_AndSaysWhatCameBefore()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+        Assert.True(reporter.Raise(ErrorCards.MinorLogic, Thrown("small"), "small"));
+        Assert.False(main.Notice!.CanQuit);
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.MinorLogic, Thrown("small again"), "small again"));
+        Assert.Equal(1, main.Notice.MoreErrors);
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("big"), "big"));
+
+        Assert.Equal(ErrorCards.MajorLogic, main.Notice!.Card.Id);
+        Assert.Equal("big", main.Notice.Details);
+        Assert.True(main.Notice.CanQuit);
+        Assert.Equal(2, main.Notice.EarlierErrors);
+        Assert.Equal(0, main.Notice.MoreErrors);
+        Assert.Equal("2 less serious errors came before this one. Their reports are in the log folder.", main.Notice.MoreText);
+
+        // An equally severe one after that is counted on the worse card.
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("same"), "same"));
+        Assert.Equal(ErrorCards.MajorLogic, main.Notice.Card.Id);
+        Assert.StartsWith("2 less serious errors came before this one; +1 more error since this one (latest: Something Has Gone Wrong", main.Notice.MoreText);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0.0, false)]  // three at once: a loop
+    [InlineData(0.9, false)]  // three inside the window
+    [InlineData(1.0, false)]  // exactly the window
+    [InlineData(1.1, true)]   // just outside it: counted, not fatal
+    [InlineData(1.5, true)]
+    public void Raise_LoopGuard_IsAboutHowFastErrorsCome_NotHowMany(double secondsBetween, bool thirdIsHandled)
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("1"), null));
+        time.Advance(TimeSpan.FromSeconds(secondsBetween));
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("2"), null));
+        time.Advance(TimeSpan.FromSeconds(secondsBetween));
+        Assert.Equal(thirdIsHandled, reporter.Raise(ErrorCards.Unhandled, Thrown("3"), null));
+
+        Assert.Equal(thirdIsHandled ? 0 : 1, Directory.GetFiles(_dir, "crash-*-fatal.txt").Length);
+    }
+
+    [AvaloniaFact]
+    public void Raise_AfterTheCardIsDismissed_TheNextErrorGetsItsOwnCard_AndTheCountsStartAgain()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("1"), "one"));
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("2"), "two"));
+        main.Notice!.DismissCommand.Execute(null);
+
+        // At once, but with no card up: not a loop.
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("3"), "three"));
+
+        Assert.Equal("three", main.Notice!.Details);
+        Assert.False(main.Notice.HasMore);
+    }
+
+    [Fact]
+    public void PreviousSessionText_SaysItMayNotHaveClosed_WithoutClaimingAFault_OrThatNothingWasWritten()
+    {
+        var started = new DateTime(2026, 12, 24, 20, 0, 0, DateTimeKind.Utc);
+
+        var text = EternitiesMap.App.App.PreviousSessionText(new PreviousSession(1, started, "v"));
+
+        Assert.StartsWith("Eternities Map may not have closed properly last time (the session started " +
+            started.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ").", text);
+        // Reports of errors the app survived may well be in the folder: only "no crash was recorded" is true.
+        Assert.Contains("The app did not record a crash", text);
+        Assert.DoesNotContain("No crash report was written", text);
+        Assert.Contains("Nothing needs doing", text);
+        Assert.Contains("app.log in the log folder", text);
+        Assert.DoesNotContain("(the session started", EternitiesMap.App.App.PreviousSessionText(new PreviousSession(1, null, null)));
+    }
+
+    [AvaloniaFact]
+    public async Task StartupNotice_OnlyAMarker_IsTheMildCard_WithAButtonForTheLogFolder_AndNothingToCopy()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+
+        EternitiesMap.App.App.ShowStartupNotice(main, reporter, new PreviousSession(7, null, null));
+
+        Assert.Equal(ErrorCards.ExpectedException, main.Notice?.Card.Id);
+        Assert.StartsWith("Eternities Map may not have closed properly last time.", main.Notice!.Details);
+        Assert.False(main.Notice.HasLog);
+        Assert.False(main.Notice.CanQuit);
+        Assert.True(main.Notice.HasLogFolder);
+        await main.Notice.OpenLogFolderCommand.ExecuteAsync(null);
+        Assert.Equal([_dir], _f.Links.OpenedFolders);
+    }
+
+    [AvaloniaFact]
+    public void StartupNotice_AFatalReport_TakesPrecedenceOverTheMarker_AndNothingMeansNoNotice()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+
+        EternitiesMap.App.App.ShowStartupNotice(main, reporter, null);
+        Assert.Null(main.Notice);
+
+        var fatal = reporter.Report(Thrown("it died"), fatal: true)!;
+        EternitiesMap.App.App.ShowStartupNotice(main, reporter, new PreviousSession(7, null, null));
+
+        Assert.Equal(ErrorCards.CriticalLogic, main.Notice?.Card.Id);
+        Assert.Equal("Eternities Map closed unexpectedly last time.", main.Notice!.Details);
+        Assert.Contains("it died", File.ReadAllText(main.Notice.LogPath!));
+        Assert.NotEqual(fatal, main.Notice.LogPath); // marked as seen
+        Assert.NotNull(main.Notice.Fingerprint);
+    }
+
+    /// <summary>An exception whose stack says it came out of Avalonia's layout pass.</summary>
+    private sealed class FromLayout(string trace) : Exception("layout bug")
+    {
+        public override string? StackTrace => trace;
+    }
+
+    [Theory]
+    [InlineData("   at Avalonia.Layout.LayoutManager.ExecuteLayoutPass()", true)]
+    [InlineData("   at EternitiesMap.App.Controls.DiamondPanel.MeasureOverride(Size availableSize)", true)]
+    [InlineData("   at EternitiesMap.App.Controls.DiamondPanel.ArrangeOverride(Size finalSize)", true)]
+    [InlineData("   at Avalonia.Rendering.Composition.Compositor.Commit()", true)]
+    [InlineData("   at Avalonia.Media.DrawingContext.DrawText(FormattedText text, Point origin)", true)]
+    [InlineData("   at EternitiesMap.Core.Game.RollChaos()\n   at EternitiesMap.App.ViewModels.BoardViewModel.Run(Func`1 action)", false)]
+    [InlineData("   at Avalonia.Threading.Dispatcher.Invoke()", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void LayoutOrRenderFailure_IsToldFromTheStack(string? trace, bool expected) =>
+        Assert.Equal(expected, ErrorFingerprint.IsLayoutOrRenderTrace(trace));
+
+    [AvaloniaFact]
+    public void Raise_FailureFromLayoutOrDrawing_IsNotHandled_BecauseTheWindowWouldNeverShowTheCard()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        var handled = reporter.Raise(ErrorCards.Unhandled, new FromLayout("   at Avalonia.Layout.LayoutManager.ExecuteLayoutPass()"), "x");
+
+        Assert.False(handled);
+        Assert.Null(main.Notice);
+        Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt")); // so the next start explains it
+        // Wrapped, it is still told.
+        Assert.True(ErrorFingerprint.IsLayoutOrRenderFailure(new InvalidOperationException("outer", new FromLayout("   at X.MeasureOverride(Size s)"))));
+        Assert.False(ErrorFingerprint.IsLayoutOrRenderFailure(Thrown()));
+        Assert.False(ErrorFingerprint.IsLayoutOrRenderFailure(null));
+    }
+
+    [AvaloniaFact]
+    public void Raise_TooManyErrorsOnOneCard_HoweverSlowly_EndsIt()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        // The card and then errors a minute apart: never fast, but nobody dismisses the card through all of them.
+        for (var i = 1; i <= CrashReporter.MaxErrorsOnOneCard; i++)
+        {
+            Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("slow " + i), null), "error " + i);
+            time.Advance(TimeSpan.FromMinutes(1));
+        }
+        Assert.Equal(CrashReporter.MaxErrorsOnOneCard - 1, main.Notice!.MoreErrors);
+
+        Assert.False(reporter.Raise(ErrorCards.MajorLogic, Thrown("one too many"), null));
+        Assert.Contains("one too many", File.ReadAllText(Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt"))));
+    }
+
+    [AvaloniaFact]
+    public void Raise_CountsStartAgainForEachNewCard_ReportsAndBackstopAlike()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        for (var round = 0; round < 3; round++)
+        {
+            for (var i = 0; i < CrashReporter.MaxErrorsOnOneCard; i++)
+            {
+                Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown($"{round}.{i}"), null));
+                time.Advance(TimeSpan.FromMinutes(1));
+            }
+            main.Notice!.DismissCommand.Execute(null);
+        }
+        // Each card: its own report and five more.
+        Assert.Equal(Math.Min(CrashLog.KeepReports + 1, 3 * (1 + CrashReporter.MaxFollowUpReports)), Directory.GetFiles(_dir, "crash-*.txt").Length);
+        Assert.Empty(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
+    }
+
+    [AvaloniaFact]
+    public void Raise_PastTheReportLimit_TheCardSaysNotAllHaveReports_AndTheAppLogStillNamesThem()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("first"), null));
+        for (var i = 0; i < CrashReporter.MaxFollowUpReports; i++)
+        {
+            time.Advance(TimeSpan.FromMinutes(1));
+            reporter.Raise(ErrorCards.MajorLogic, Thrown("later " + i), null);
+        }
+        Assert.EndsWith("Their reports are in the log folder.", main.Notice!.MoreText);
+
+        time.Advance(TimeSpan.FromMinutes(1));
+        reporter.Raise(ErrorCards.MajorLogic, Thrown("no report"), null);
+
+        Assert.EndsWith("Not all of them have a report; those that do are in the log folder.", main.Notice.MoreText);
+        Assert.Contains(reporter.AppLog.Tail(5), l => l.Contains("Error with no report of its own") && l.Contains("card major-logic; fingerprint "));
+    }
+
+    [AvaloniaFact]
+    public void Raise_AWorseErrorTwice_CarriesTheCountOfEverythingBeforeIt()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+        Exception Card(string behaviour) => Thrown(behaviour);
+
+        reporter.Raise(ErrorCards.MinorLogic, Card("recovered"), null);       // recovered
+        time.Advance(TimeSpan.FromMinutes(1));
+        reporter.Raise(ErrorCards.MajorLogic, Card("degraded"), null);        // degraded: replaces, 1 before
+        time.Advance(TimeSpan.FromMinutes(1));
+        reporter.Raise(ErrorCards.Unhandled, Card("degraded too"), null);     // counted: +1
+        time.Advance(TimeSpan.FromMinutes(1));
+        reporter.Raise(ErrorCards.CriticalPlanar, Card("fatal"), null);       // fatal: replaces, 3 before
+
+        Assert.Equal(ErrorCards.CriticalPlanar, main.Notice!.Card.Id);
+        Assert.Equal(3, main.Notice.EarlierErrors);
+    }
+
+    [AvaloniaFact]
+    public void TheReportOnScreen_IsNotTidiedAway_ByLaterReports()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        using var watch = reporter.WatchUiThread(main, () => { });
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("on screen"), null));
+        var onScreen = main.Notice!.LogPath!;
+
+        // Reports from elsewhere (background tasks, toasts): far more than the folder keeps.
+        for (var i = 0; i < CrashLog.KeepReports * 2; i++) Assert.NotNull(reporter.Report(Thrown("elsewhere " + i), fatal: false));
+
+        Assert.True(File.Exists(onScreen));
+        Assert.Equal(CrashLog.KeepReports + 1, Directory.GetFiles(_dir, "crash-*.txt").Length); // the kept ones, and the pinned one
+    }
+
+    [Fact]
+    public void UnobservedTask_WhoseErrorsWereAllReportedAlready_IsNotReportedAgain_AndANewOneIs()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        var seen = Thrown("seen");
+        var seenToo = Thrown("seen too");
+        reporter.Report(seen, fatal: false);
+        reporter.Report(seenToo, fatal: false);
+        Assert.Equal(2, Directory.GetFiles(_dir, "crash-*.txt").Length);
+
+        // A dispatcher job's exception comes back as its task's: singly, nested, or several at once.
+        reporter.OnUnobservedTask(new AggregateException(seen));
+        reporter.OnUnobservedTask(new AggregateException(new AggregateException(seen), seenToo));
+        Assert.Equal(2, Directory.GetFiles(_dir, "crash-*.txt").Length);
+
+        reporter.OnUnobservedTask(new AggregateException(seen, Thrown("never seen")));
+        reporter.OnUnobservedTask(new AggregateException());
+        Assert.Equal(4, Directory.GetFiles(_dir, "crash-*.txt").Length);
     }
 
     [Fact]

@@ -36,7 +36,7 @@ public sealed class ErrorRoutingTests : IDisposable
 
     private string[] Reports() => Directory.Exists(_logs) ? Directory.GetFiles(_logs, "crash-*.txt") : [];
 
-    [Fact]
+    [AvaloniaFact]
     public void NewGame_SetupProblem_IsABanner_NotACrash()
     {
         CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -52,7 +52,7 @@ public sealed class ErrorRoutingTests : IDisposable
     }
 
     /// <summary>ArgumentOutOfRangeException is an ArgumentException: the old catch showed such a bug as a setup banner.</summary>
-    [Theory]
+    [AvaloniaTheory]
     [InlineData(typeof(ArgumentOutOfRangeException))]
     [InlineData(typeof(ArgumentNullException))]
     [InlineData(typeof(ArgumentException))]
@@ -71,7 +71,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.True(vm.NewGameCommand.CanExecute(null));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NewGame_Bug_WithAReporter_ShowsTheErrorCardAndWritesAReport()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -146,7 +146,7 @@ public sealed class ErrorRoutingTests : IDisposable
         return game;
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NewGame_ACardFailsWhileStarting_TheGameStartsWithItsStandIn_AndSaysSo()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -171,7 +171,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.Contains("Error card (shown, or only named): invalid-plane", File.ReadAllText(Assert.Single(Reports())));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NewGame_CardAfterCardFailsWhileStarting_GivesUp_AsMajorLogicOnTheMenu_AndNewGameWorksAgain()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -196,7 +196,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.True(vm.NewGameCommand.CanExecute(null));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Tracker_CardBehaviourThrows_ShowsItsStandIn_AndTheTurnDidNotAdvance()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -246,7 +246,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.Equal(0, game.State.GetCounters(game.State.Active[0]));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task Board_ReportSavedMidGame_TellsTheLogItsButtonIsNeeded_AndAThrowingOpenerIsAToast()
     {
         CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -274,7 +274,7 @@ public sealed class ErrorRoutingTests : IDisposable
         public Task<bool> OpenFolderAsync(string path) => throw new InvalidOperationException("no file manager");
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Board_CardBehaviourThrows_ShowsItsStandIn_TheGameIsAsBefore_AndTheCardIsSwitchedOff()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -322,7 +322,7 @@ public sealed class ErrorRoutingTests : IDisposable
             board.Toasts.Log[0].Text);
     }
 
-    [Theory]
+    [AvaloniaTheory]
     [InlineData(CardKind.Plane, 0, ErrorCards.InvalidPlane)]
     [InlineData(CardKind.Plane, 1, ErrorCards.CriticalPlanar)]
     [InlineData(CardKind.Plane, 5, ErrorCards.CriticalPlanar)]
@@ -332,7 +332,7 @@ public sealed class ErrorRoutingTests : IDisposable
     public void StandIn_ByKindAndOrderOfFailure(CardKind kind, int order, string cardId) =>
         Assert.Equal(cardId, StandIns.CardId(kind, order));
 
-    [Fact]
+    [AvaloniaFact]
     public void StandIn_Tile_NeverDrawsThePlaceholderNameOverTheErrorCard()
     {
         var card = Plane("P0");
@@ -354,7 +354,7 @@ public sealed class ErrorRoutingTests : IDisposable
         public bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self) => throw new InvalidOperationException("phenomenon bug");
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Board_PhenomenonBehaviourThrows_ItsStandInIsWhatThePlayersAreShownToResolve()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -392,7 +392,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.Null(game.State.Pending);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Board_SecondCardToFail_GetsTheCriticalCard_WhichSaysToEndTheGame()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -427,7 +427,7 @@ public sealed class ErrorRoutingTests : IDisposable
         public int NextInt(int maxExclusive) => Broken ? throw new InvalidOperationException("engine bug") : maxExclusive - 1;
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Board_EngineItselfThrows_NoCardToBlame_IsMajorLogic_AndNothingIsSwitchedOff()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -465,7 +465,7 @@ public sealed class ErrorRoutingTests : IDisposable
         public bool IsPlaceholder(object image) => _inner.IsPlaceholder(image);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Board_FailureAfterTheEngineActed_IsSomethingHasGoneWrong_NotMajorLogic_AndIsReportedOnce()
     {
         var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -484,7 +484,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.Contains("Error card (shown, or only named): unhandled-exception", File.ReadAllText(Assert.Single(Reports())));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Board_EngineActionThrows_WithAReporterButNoWindow_IsReportedOnce_AndPropagates()
     {
         CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -493,7 +493,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.Contains("Error card (shown, or only named): invalid-plane", File.ReadAllText(Assert.Single(Reports())));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Board_EngineActionThrows_WithoutAReporter_Propagates()
     {
         CrashReporter.Current = null;
@@ -503,7 +503,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.Equal(["t:P0"], game.Quarantined.Select(c => c.Id)); // the engine switches the card off whoever is listening
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task Board_SavedReportForAToastError_CanBeOpenedFromTheLog()
     {
         CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
@@ -524,10 +524,31 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.Equal("Couldn't open the crash report folder", withError.Toasts.Log[0].Text);
     }
 
+    [AvaloniaFact]
+    public void ReloadingCardSets_WritesItsWarningsToTheAppLog()
+    {
+        var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
+        var vm = _f.Menu();
+        Assert.DoesNotContain(reporter.AppLog.Tail(50), l => l.Contains("reload", StringComparison.OrdinalIgnoreCase));
+
+        _f.WritePack(_f.BuiltIn, "broken", "{ not json");
+        vm.ReloadPacksCommand.Execute(null);
+
+        var lines = reporter.AppLog.Tail(50);
+        Assert.Contains(lines, l => l.EndsWith("Card sets reloaded: 1 warning(s)"));
+        Assert.Contains(lines, l => l.Contains("Reload warning: ") && l.Contains("broken"));
+
+        // A clean reload says so too.
+        Directory.Delete(Path.Combine(_f.BuiltIn, "broken"), true);
+        vm.ReloadPacksCommand.Execute(null);
+        Assert.Contains(reporter.AppLog.Tail(50), l => l.EndsWith("Card sets reloaded: 0 warning(s)"));
+    }
+
     private sealed record UnmappedEvent : GameEvent;
     private sealed record OtherUnmappedEvent : GameEvent;
 
-    [Fact]
+    [AvaloniaFact]
     public void Board_UndescribableEvents_OneReportPerEventType_AndTheToastSaysSo()
     {
         CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
