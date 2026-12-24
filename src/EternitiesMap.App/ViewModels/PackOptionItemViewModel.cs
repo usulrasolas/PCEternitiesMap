@@ -50,9 +50,9 @@ public sealed partial class PackOptionItemViewModel : ViewModelBase
     /// <summary>Why the checkbox is disabled: null when it can be toggled, else what to turn on first.</summary>
     public string? DisabledReason =>
         IsEnabled ? null
-        : !_packEnabled ? "Turn on this card set first"
-        : _parent is { } parent ? $"Turn on \"{parent.Label}\" first"
-        : "Turn on this card set first";
+        : !_packEnabled ? Strings.CardSets_TurnOnFirst
+        : _parent is { } parent ? string.Format(Strings.CardSets_TurnOnParent, parent.Label)
+        : Strings.CardSets_TurnOnFirst;
 
     /// <summary>False when the pack is off or an ancestor option is off; a disabled checkbox cannot be toggled.</summary>
     [ObservableProperty]

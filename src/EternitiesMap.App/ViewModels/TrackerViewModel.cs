@@ -8,7 +8,7 @@ namespace EternitiesMap.App.ViewModels;
 /// <summary>A name in the player strip; <see cref="TakesNextTurn"/> marks a granted extra turn.</summary>
 public sealed record TrackerPlayer(string Name, bool IsActive, bool TakesNextTurn, string? DisabledReason = null)
 {
-    public string ToolTipText => DisabledReason ?? "Right-click or long-press for more";
+    public string ToolTipText => DisabledReason ?? Strings.Tracker_MoreTip;
 }
 
 /// <summary>

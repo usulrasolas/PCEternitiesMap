@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using EternitiesMap.App.Presentation;
 using EternitiesMap.Packs;
 using EternitiesMap.Packs.Manifest;
 using EternitiesMap.Packs.Settings;
@@ -75,7 +76,7 @@ public sealed partial class PackItemViewModel : ViewModelBase
 
     public IReadOnlyList<string> Warnings { get; }
     public bool HasWarnings => Warnings.Count > 0;
-    public string WarningsHeader => Warnings.Count == 1 ? "1 warning" : $"{Warnings.Count} warnings";
+    public string WarningsHeader => Plural.Format(Warnings.Count, Strings.CardSets_Warnings_One, Strings.CardSets_Warnings_Other);
     public IReadOnlyList<PackOptionItemViewModel> Options { get; }
     public IReadOnlyList<PackSettingItemViewModel> Settings { get; }
 

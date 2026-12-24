@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using EternitiesMap.App.Presentation;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Geometry;
 
@@ -20,20 +21,20 @@ public sealed partial class CellViewModel(Coord coord) : ObservableObject
     {
         get
         {
-            var parts = new List<string> { Cards.Count == 0 ? "Empty slot" : string.Join(" and ", Cards.Select(SpokenName)) };
-            if (IsPhenomenon) parts.Add("phenomenon");
-            if (IsActive) parts.Add("current plane");
-            if (IsTarget) parts.Add("walk target");
-            if (IsHellrideTarget) parts.Add("hellride target");
+            var parts = new List<string> { Cards.Count == 0 ? Strings.Cell_Empty : Lists.And(Cards.Select(SpokenName)) };
+            if (IsPhenomenon) parts.Add(Strings.Cell_Phenomenon);
+            if (IsActive) parts.Add(Strings.Cell_CurrentPlane);
+            if (IsTarget) parts.Add(Strings.Cell_WalkTarget);
+            if (IsHellrideTarget) parts.Add(Strings.Cell_HellrideTarget);
             if (Badge is { } badge) parts.Add(badge);
-            return string.Join(", ", parts);
+            return string.Join(Strings.Common_ListSeparator, parts);
         }
     }
 
     /// <summary>A card the engine switched off is announced as its stand-in, with the card it replaces.</summary>
     private string SpokenName(CardDef card) =>
         Tiles.FirstOrDefault(t => t.Card.Id == card.Id)?.StandIn is { } standIn
-            ? $"{standIn.Name}, error card replacing {card.Name}"
+            ? string.Format(Strings.Common_ErrorCardReplacing, standIn.Name, card.Name)
             : card.Name;
 
     [ObservableProperty] private IReadOnlyList<object> _images = [];

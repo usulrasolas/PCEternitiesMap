@@ -18,7 +18,7 @@ public sealed partial class PlayerNameViewModel(string name) : ViewModelBase
 public sealed partial class PlayerSetupViewModel : ViewModelBase
 {
     public const int MaxPlayers = 12;
-    public const string InvalidMessage = "Enter 2–12 different player names, or none to play without turn tracking";
+    public static string InvalidMessage => Strings.Players_Invalid;
 
     private readonly IRandom _random;
 
@@ -61,8 +61,8 @@ public sealed partial class PlayerSetupViewModel : ViewModelBase
         if (name.Length == 0)
         {
             var n = Names.Count + 1;
-            while (Names.Any(p => string.Equals(p.Name.Trim(), $"Player {n}", StringComparison.OrdinalIgnoreCase))) n++;
-            name = $"Player {n}";
+            while (Names.Any(p => string.Equals(p.Name.Trim(), string.Format(Strings.Players_DefaultName, n), StringComparison.OrdinalIgnoreCase))) n++;
+            name = string.Format(Strings.Players_DefaultName, n);
         }
         Names.Add(new PlayerNameViewModel(name));
         NewName = "";

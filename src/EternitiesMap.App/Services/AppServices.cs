@@ -42,7 +42,7 @@ public sealed class AppServices
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return $"Settings couldn't be saved: {ex.Message}";
+            return string.Format(Strings.StartMenu_SettingsNotSaved, ex.Message);
         }
     }
 

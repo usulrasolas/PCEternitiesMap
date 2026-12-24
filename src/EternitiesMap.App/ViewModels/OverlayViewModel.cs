@@ -28,7 +28,7 @@ public sealed record OverlayCard(CardDef Card, object Image, ICommand? Command =
     public bool ShowsName => IsPlaceholder && StandIn is null;
 
     /// <summary>Screen-reader name: a switched-off card is announced as its stand-in, with the card it replaces.</summary>
-    public string SpokenName => StandIn is { } standIn ? $"{standIn.Name}, error card replacing {Card.Name}" : Card.Name;
+    public string SpokenName => StandIn is { } standIn ? string.Format(Strings.Common_ErrorCardReplacing, standIn.Name, Card.Name) : Card.Name;
 }
 
 /// <summary>Full-screen layer over the board: a pending choice, a zoomed card or a confirmation.</summary>

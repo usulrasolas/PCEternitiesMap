@@ -12,22 +12,24 @@ public static class DeckPreview
     /// </summary>
     public static string For(IReadOnlyList<CardDef> cards, PhenomenonMode mode)
     {
-        if (cards.Count == 0) return "Planar deck: no cards — turn on at least one card set";
+        if (cards.Count == 0) return Strings.Deck_NoCards;
         var planes = cards.Count(c => c.Kind == CardKind.Plane);
         var phenomena = cards.Count - planes;
-        if (planes == 0) return "Planar deck: no planes — turn on at least one card set with planes";
+        if (planes == 0) return Strings.Deck_NoPlanes;
+        var planeCount = Plural.Format(planes, Strings.Count_Planes_One, Strings.Count_Planes_Other);
+        var phenomenonCount = Plural.Format(phenomena, Strings.Count_Phenomena_One, Strings.Count_Phenomena_Other);
         return mode switch
         {
             PhenomenonMode.Official or PhenomenonMode.OnMap =>
-                $"Planar deck: {Count(cards.Count, "card", "cards")} ({Count(planes, "plane", "planes")}, {Count(phenomena, "phenomenon", "phenomena")})",
+                string.Format(Strings.Deck_InDeck, Plural.Format(cards.Count, Strings.Count_Cards_One, Strings.Count_Cards_Other), planeCount, phenomenonCount),
             PhenomenonMode.Classic =>
-                $"Planar deck: {Count(planes, "plane", "planes")} · {Count(phenomena, "phenomenon", "phenomena")} rolled separately (Classic)",
-            _ => $"Planar deck: {Count(planes, "plane", "planes")} · phenomena off",
+                string.Format(Strings.Deck_Classic, planeCount, phenomenonCount),
+            _ => string.Format(Strings.Deck_Off, planeCount),
         };
     }
 
     /// <summary>The board's counter of cards still in the planar deck.</summary>
-    public static string CardsLeft(int count) => count == 0 ? "Deck: empty" : $"Deck: {Count(count, "card", "cards")}";
-
-    private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+    public static string CardsLeft(int count) => count == 0
+        ? Strings.Deck_LeftEmpty
+        : string.Format(Strings.Deck_Left, Plural.Format(count, Strings.Count_Cards_One, Strings.Count_Cards_Other));
 }

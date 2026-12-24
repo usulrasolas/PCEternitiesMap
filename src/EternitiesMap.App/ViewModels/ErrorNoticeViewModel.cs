@@ -49,7 +49,7 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
     /// <summary>The error's short code (Services/ErrorFingerprint): the same bug gives the same code on every machine. Null: none.</summary>
     public string? Fingerprint { get; }
     public bool HasFingerprint => Fingerprint is not null;
-    public string FingerprintText => Fingerprint is null ? "" : $"Error code {Fingerprint}";
+    public string FingerprintText => Fingerprint is null ? "" : string.Format(Strings.Error_Code, Fingerprint);
 
     /// <summary>The panel under the card has something to say: where the report is, the error's code, or both.</summary>
     public bool HasReportInfo => HasLog || HasFingerprint || HasMore;
@@ -73,16 +73,16 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
         get
         {
             var parts = new List<string>();
-            if (EarlierErrors > 0) parts.Add($"{EarlierErrors} less serious {(EarlierErrors == 1 ? "error" : "errors")} came before this one");
-            if (MoreErrors > 0) parts.Add($"+{MoreErrors} more {(MoreErrors == 1 ? "error" : "errors")} since this one (latest: {_latest})");
+            if (EarlierErrors > 0) parts.Add(Plural.Format(EarlierErrors, Strings.Error_Earlier_One, Strings.Error_Earlier_Other));
+            if (MoreErrors > 0) parts.Add(Plural.Format(MoreErrors, Strings.Error_More_One, Strings.Error_More_Other, _latest ?? ""));
             if (parts.Count == 0) return "";
             // Only what is true: later errors past a limit, or whose report could not be written, have none.
             var reports = _withoutReport == 0
-                ? "Their reports are in the log folder."
+                ? Strings.Error_AllReports
                 : MoreErrors - _withoutReport + EarlierErrors > 0
-                    ? "Not all of them have a report; those that do are in the log folder."
-                    : "They have no reports of their own.";
-            return string.Join("; ", parts) + ". " + reports;
+                    ? Strings.Error_SomeReports
+                    : Strings.Error_NoReports;
+            return string.Format(Strings.Error_Summary, string.Join(Strings.Common_ClauseSeparator, parts), reports);
         }
     }
 
@@ -91,12 +91,12 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
     public void AddFollowUp(ErrorCard card, string? fingerprint, bool hasReport = true)
     {
         if (!hasReport) _withoutReport++;
-        _latest = string.IsNullOrWhiteSpace(fingerprint) ? card.Name : $"{card.Name}, error code {fingerprint}";
+        _latest = string.IsNullOrWhiteSpace(fingerprint) ? card.Name : string.Format(Strings.Error_LatestWithCode, card.Name, fingerprint);
         MoreErrors++;
     }
     public bool CanQuit { get; }
     /// <summary>Shown on screen (and so in screenshots): the path with the home folder and user name taken out.</summary>
-    public string LogText => LogPath is null ? "" : $"Crash report saved to {Redactor.Machine.Redact(LogPath)}";
+    public string LogText => LogPath is null ? "" : string.Format(Strings.Error_SavedTo, Redactor.Machine.Redact(LogPath));
     public IRelayCommand DismissCommand { get; }
     public IRelayCommand QuitCommand { get; }
 
@@ -113,12 +113,12 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
         {
             var copied = await _copy!(await File.ReadAllTextAsync(LogPath!));
             CopyStatus = copied
-                ? "Report copied — paste it into your bug report"
-                : "Couldn't copy the report — the clipboard isn't available";
+                ? Strings.Error_Copied
+                : Strings.Error_NoClipboard;
         }
         catch (Exception ex)
         {
-            CopyStatus = $"Couldn't copy the report: {ex.Message}";
+            CopyStatus = string.Format(Strings.Error_CopyFailed, ex.Message);
         }
     }
 
@@ -130,11 +130,11 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
         try
         {
             if (!await _openFolder!(LogFolder!))
-                CopyStatus = "Couldn't open the log folder";
+                CopyStatus = Strings.Error_CantOpenFolder;
         }
         catch (Exception ex)
         {
-            CopyStatus = $"Couldn't open the log folder: {ex.Message}";
+            CopyStatus = string.Format(Strings.Error_CantOpenFolderBecause, ex.Message);
         }
     }
 
@@ -179,11 +179,11 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
         try
         {
             if (!await _open(IssueUri()))
-                CopyStatus = "Couldn't open GitHub in your browser";
+                CopyStatus = Strings.Error_CantOpenGitHub;
         }
         catch (Exception ex)
         {
-            CopyStatus = $"Couldn't open GitHub in your browser: {ex.Message}";
+            CopyStatus = string.Format(Strings.Error_CantOpenGitHubBecause, ex.Message);
         }
     }
 }
