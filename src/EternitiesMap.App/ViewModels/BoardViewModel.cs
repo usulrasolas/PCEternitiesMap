@@ -464,13 +464,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         _images.ReleaseUnused(keep);
     }
 
-    /// <summary>False for a card whose counters have no name of their own (none, "counter" or "counters").</summary>
-    internal static bool IsNamedCounter(string? name) =>
-        !string.IsNullOrWhiteSpace(name) && !name.Equals("counter", StringComparison.OrdinalIgnoreCase)
-        && !name.Equals("counters", StringComparison.OrdinalIgnoreCase);
-
-    private static string CounterName(CardDef card) =>
-        string.IsNullOrWhiteSpace(card.CounterName) ? Strings.Common_Counters : card.CounterName;
+    private static string CounterName(CardDef card) => card.HasNamedCounter ? card.CounterName! : Strings.Common_Counters;
 
     private static string? Badge(GameState state, IReadOnlyList<CardDef> cards)
     {
@@ -483,7 +477,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private static bool ShowsCounters(GameState state, CardDef card) => card.UsesCounters || state.GetCounters(card) != 0;
 
     private CounterPanelItem CounterItem(GameState state, CardDef card) => new(
-        card.Name, CounterName(card), IsNamedCounter(card.CounterName), state.GetCounters(card),
+        card.Name, CounterName(card), card.HasNamedCounter, state.GetCounters(card),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, 1)), CanAdjust),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, -1)), CanAdjust),
         AdjustBlockedReason);

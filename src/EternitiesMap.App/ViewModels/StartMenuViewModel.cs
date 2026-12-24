@@ -171,12 +171,16 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         var bytes = _downloader.Cache.SizeBytes();
         var megabytes = bytes / (1024.0 * 1024.0);
         var limit = ScryfallDiskCache.DefaultMaxBytes / (1024 * 1024);
-        var size = megabytes < 0.1 ? Strings.Cache_UnderSize : string.Format(CultureInfo.InvariantCulture, Strings.Cache_Megabytes, megabytes);
+        var size = megabytes < 0.1 ? Strings.Cache_UnderSize : Megabytes(megabytes);
         ImageCacheText = bytes == 0
             ? Strings.Cache_None
             : string.Format(Strings.Cache_Size, size, limit);
         ClearImageCacheCommand.NotifyCanExecuteChanged();
     }
+
+    /// <summary>A size in the UI language's number style ("1.5 MB", "1,5 MB").</summary>
+    internal static string Megabytes(double megabytes) =>
+        string.Format(CultureInfo.CurrentUICulture, Strings.Cache_Megabytes, megabytes);
 
     partial void OnIsDownloadingChanged(bool value) => RefreshImageCacheText();
 
