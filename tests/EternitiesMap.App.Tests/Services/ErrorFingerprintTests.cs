@@ -150,6 +150,36 @@ public sealed class ErrorFingerprintTests
         Assert.Equal(ErrorFingerprint.Of(one), ErrorFingerprint.Of(Wrapped(one)));
     }
 
+    private sealed class FailsOnChaos(Func<Exception> make) : EternitiesMap.Core.Behaviours.IBehaviour
+    {
+        public void OnChaos(EternitiesMap.Core.Behaviours.IBehaviourContext ctx, EternitiesMap.Core.Cards.CardDef self) => throw make();
+    }
+
+    /// <summary>The real thing: what the engine throws when a card's chaos ability fails.</summary>
+    private static EternitiesMap.Core.Behaviours.BehaviourFailedException EngineFailure(Func<Exception> make)
+    {
+        var registry = EternitiesMap.Core.Behaviours.BehaviourRegistry.CreateDefault();
+        registry.Register("fails", _ => new FailsOnChaos(make));
+        var game = new EternitiesMap.Core.Game(
+            [TestSupport.TestCards.Plane("P0", null, TestSupport.TestCards.B("fails")), .. TestSupport.TestCards.Planes(12, from: 1)],
+            new EternitiesMap.Core.GameSettings { PhenomenonMode = EternitiesMap.Core.PhenomenonMode.Off },
+            new TestSupport.StableRandom(), registry, new TestSupport.NoPackSettings());
+        Assert.True(game.Start().Ok);
+        return Assert.Throws<EternitiesMap.Core.Behaviours.BehaviourFailedException>(() => game.RollChaos());
+    }
+
+    [Fact]
+    public void Of_ARealCardFailureFromTheEngine_IsCodedByWhatTheCardThrew_NotByTheEnginesGuard()
+    {
+        var format = EngineFailure(() => new FormatException("one bug"));
+        var invalid = EngineFailure(() => new InvalidOperationException("another bug"));
+
+        Assert.IsType<FormatException>(ErrorFingerprint.RootCause(format));
+        Assert.NotEqual(ErrorFingerprint.Of(format), ErrorFingerprint.Of(invalid));
+        // The same bug twice gives the same code.
+        Assert.Equal(ErrorFingerprint.Of(format), ErrorFingerprint.Of(EngineFailure(() => new FormatException("one bug"))));
+    }
+
     [Fact]
     public void Of_NeverThrown_UsesTheTypeAlone()
     {
