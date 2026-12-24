@@ -44,25 +44,22 @@ public partial class OverlayView : UserControl
 
     /// <summary>
     /// A stable key for focus restoration: card id + role for zoom controls, the pick command parameter for
-    /// overlay cards, and the label for footer buttons. Two merged cards' "+" or "Card details" buttons differ.
+    /// overlay cards, and the button id for footer buttons (never display text, which is translated). Two merged cards' "+" or "Card details" buttons differ.
     /// </summary>
     private static string? FocusKey(Button button)
     {
         switch (button.DataContext)
         {
             case ZoomCard zoom:
-                var role = (button.Content as string) switch
-                {
-                    "−" => "counter-minus",
-                    "+" => "counter-plus",
-                    "Card details" => "card-details",
-                    var other => other ?? "button",
-                };
+                var role = ReferenceEquals(button.Command, zoom.CardDetailsCommand) ? "card-details"
+                    : ReferenceEquals(button.Command, zoom.Counter?.Plus) ? "counter-plus"
+                    : ReferenceEquals(button.Command, zoom.Counter?.Minus) ? "counter-minus"
+                    : "button";
                 return $"zoom:{zoom.Card.Id}:{role}";
             case OverlayCard card:
                 return "card:" + (button.CommandParameter as string ?? card.Card.Id);
             case OverlayButton footer:
-                return "button:" + footer.Label;
+                return "button:" + footer.Id;
             default:
                 return button.Content as string ?? button.CommandParameter as string;
         }
@@ -72,11 +69,9 @@ public partial class OverlayView : UserControl
     private static Button DefaultButton(OverlayViewModel overlay, List<Button> buttons)
     {
         if (overlay is ConfirmOverlay)
-            return buttons.FirstOrDefault(b => b.DataContext is OverlayButton { Label: "Stay" })
-                   ?? buttons.FirstOrDefault(b => b.Content as string == "Stay") ?? buttons[0];
+            return buttons.FirstOrDefault(b => b.DataContext is OverlayButton { Id: "stay" }) ?? buttons[0];
         if (overlay is ZoomOverlay)
-            return buttons.FirstOrDefault(b => b.DataContext is OverlayButton { Label: "Close" })
-                   ?? buttons.FirstOrDefault(b => b.Content as string == "Close") ?? buttons[0];
+            return buttons.FirstOrDefault(b => b.DataContext is OverlayButton { Id: "close" }) ?? buttons[0];
         return buttons[0];
     }
 

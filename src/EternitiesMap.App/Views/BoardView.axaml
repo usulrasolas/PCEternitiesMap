@@ -64,7 +64,7 @@
                 <DataTemplate x:DataType="x:String">
                   <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
                     <Path Name="PlaneswalkSymbolPath" Classes="symbol" Data="{DynamicResource PlaneswalkerSymbol}"
-                          IsVisible="{Binding, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=Cancel}" />
+                          IsVisible="{Binding !$parent[views:BoardView].((vm:BoardViewModel)DataContext).IsChoosingWalkTarget}" />
                     <TextBlock Text="{Binding}" VerticalAlignment="Center" />
                   </StackPanel>
                 </DataTemplate>

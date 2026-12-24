@@ -5,8 +5,11 @@ using EternitiesMap.Core.Cards;
 
 namespace EternitiesMap.App.ViewModels;
 
-/// <summary>A button on an overlay; the view binds Command with Parameter as its CommandParameter.</summary>
-public sealed record OverlayButton(string Label, ICommand Command, string? Parameter = null);
+/// <summary>
+/// A button on an overlay; the view binds Command with Parameter as its CommandParameter. Code tells buttons apart by
+/// <paramref name="Id"/>: <paramref name="Label"/> is translated.
+/// </summary>
+public sealed record OverlayButton(string Id, string Label, ICommand Command, string? Parameter = null);
 
 /// <summary>A card shown on an overlay; pickable when it has a command.</summary>
 public sealed record OverlayCard(CardDef Card, object Image, ICommand? Command = null, string? Parameter = null)

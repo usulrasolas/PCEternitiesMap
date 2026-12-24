@@ -449,6 +449,11 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         _images.ReleaseUnused(keep);
     }
 
+    /// <summary>False for a card whose counters have no name of their own (none, "counter" or "counters").</summary>
+    internal static bool IsNamedCounter(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && !name.Equals("counter", StringComparison.OrdinalIgnoreCase)
+        && !name.Equals("counters", StringComparison.OrdinalIgnoreCase);
+
     private static string CounterName(CardDef card) =>
         string.IsNullOrWhiteSpace(card.CounterName) ? "counters" : card.CounterName;
 
@@ -463,7 +468,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private static bool ShowsCounters(GameState state, CardDef card) => card.UsesCounters || state.GetCounters(card) != 0;
 
     private CounterPanelItem CounterItem(GameState state, CardDef card) => new(
-        card.Name, CounterName(card), state.GetCounters(card),
+        card.Name, CounterName(card), IsNamedCounter(card.CounterName), state.GetCounters(card),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, 1)), CanAdjust),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, -1)), CanAdjust),
         AdjustBlockedReason);
@@ -478,7 +483,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private OverlayViewModel? BuildOverlay(GameState state)
     {
         if (_confirmingLeave)
-            return new ConfirmOverlay(LeaveQuestion, [new("Leave", _leaveCommand), new("Stay", _stayCommand)]);
+            return new ConfirmOverlay(LeaveQuestion, [new("leave", "Leave", _leaveCommand), new("stay", "Stay", _stayCommand)]);
         if (state.Pending is not null)
         {
             _zoomed = null;
@@ -515,10 +520,10 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         return new OverlayCard(card, image) { IsPlaceholder = _images.IsPlaceholder(image), StandIn = StandIns.For(_game, card) };
     }
 
-    private OverlayButton Choice(string label, string id) => new(label, ChooseCommand, id);
+    private OverlayButton Choice(string label, string id) => new(id, label, ChooseCommand, id);
 
     /// <summary>Pending choices cover the side panel, so they carry their own Undo (back to before the action that asked).</summary>
-    private OverlayButton UndoButton => new("Undo", UndoCommand);
+    private OverlayButton UndoButton => new("undo", "Undo", UndoCommand);
 
     /// <summary>The zoomed cards that are still on the map (undo may have removed them); null when none.</summary>
     private ZoomOverlay? ZoomOverlay(GameState state)
@@ -538,7 +543,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             return new ZoomCard(c, image, counter, details) { IsPlaceholder = _images.IsPlaceholder(image), StandIn = StandIns.For(_game, c) };
         }).ToList();
         var title = string.Join(" and ", items.Select(i => i.StandIn is { } s ? $"{s.Name} (in place of {i.Card.Name})" : i.Card.Name));
-        return new ZoomOverlay(title, items, [new("Close", _closeZoomCommand)]);
+        return new ZoomOverlay(title, items, [new("close", "Close", _closeZoomCommand)]);
     }
 
     /// <summary>Opens the card on Scryfall; says so when the browser couldn't be launched.</summary>
