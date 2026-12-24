@@ -1,0 +1,62 @@
+name: Bug report
+description: Something in Eternities Map went wrong, looked wrong, or showed an error card
+labels: [bug]
+assignees: [usulrasolas]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. If the app showed an error card, **Report on GitHub** on that card fills in the version, OS, error card and error code below; **Copy report** puts the crash report on the clipboard for the last field.
+
+        Crash reports and the app log stay on your computer until you paste them here. They are in `<user data>/EternitiesMap/logs/` (`crash-*.txt` and `app.log`): `%APPDATA%\EternitiesMap\logs` on Windows, `~/Library/Application Support/EternitiesMap/logs` on macOS, `~/.local/share/EternitiesMap/logs` on Linux. **Open log folder** on the error card, or **Crash reports** in the Log, opens it.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead. Screenshots can be dragged in here.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you were doing just before, step by step if you can.
+      placeholder: |
+        1. Start a new game with ...
+        2. Roll the planar die ...
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: At the top of the start menu's Credits tab, or the output of `EternitiesMap --version`. Include the download name if you used a release build.
+      placeholder: 2.0.0+abc1234
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: Add the display resolution and scaling if the problem is about how something looks.
+      placeholder: Windows 11, macOS 15, Ubuntu 24.04
+  - type: input
+    id: error-card
+    attributes:
+      label: Error card
+      description: The name of the error card the app showed, if it showed one.
+      placeholder: Multiverse Degradation Detected
+  - type: input
+    id: error-code
+    attributes:
+      label: Error code
+      description: The eight-character code under the error card ("Error code 1a2b3c4d"), also the "Fingerprint" line of the crash report. The same bug gives the same code for everyone.
+      placeholder: 1a2b3c4d
+  - type: input
+    id: card-sets
+    attributes:
+      label: Card sets
+      description: Which built-in sets and options were on, any card sets of your own, and any set-loading warnings.
+  - type: textarea
+    id: report
+    attributes:
+      label: Crash report
+      description: Paste it with Copy report on the error card, or from a `crash-*.txt` file in the logs folder. The app has already taken out your home folder, your user name and the players' names; please still read it through before sending, since it cannot know about anything else (the names of your own card-set folders, for one).
+      render: text
