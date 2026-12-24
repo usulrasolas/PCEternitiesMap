@@ -22,26 +22,48 @@ public sealed class CrashLog
         typeof(CrashLog).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? typeof(CrashLog).Assembly.GetName().Version?.ToString() ?? "unknown";
 
+    /// <summary>The version of the report's layout, on its "Report-Format:" line; raise it when a reader would have to care.</summary>
+    public const int FormatVersion = 2;
+
+    /// <summary>Made once per run and written on every report, so the reports of one run can be told from another's.</summary>
+    public static string SessionId { get; } = Guid.NewGuid().ToString("N")[..8];
+
+    private const string FingerprintLabel = "Fingerprint: ";
+
     private static readonly DateTime Started = DateTime.UtcNow;
 
     private readonly object _gate = new();
     private readonly Func<DateTime> _now;
+    private readonly Redactor _redactor;
 
     public CrashLog(string folder) : this(folder, () => DateTime.UtcNow) { }
 
-    /// <summary>Test seam: controls the timestamp used for report names and the report's Time line.</summary>
-    internal CrashLog(string folder, Func<DateTime> now)
+    /// <summary>
+    /// Test seam: controls the timestamp used for report names and the report's Time line, and whose home folder and
+    /// user name are taken out of the report (null: this machine's).
+    /// </summary>
+    internal CrashLog(string folder, Func<DateTime> now, Redactor? redactor = null)
     {
         Folder = folder;
         _now = now;
+        _redactor = redactor ?? Redactor.ForThisMachine();
     }
 
     /// <summary>The path written, or null when it couldn't be written (a crash report must never throw).</summary>
     /// <param name="card">The error card the error stands under ("major-logic — Multiverse Degradation Detected (degraded)"), when it has one.</param>
-    public string? Write(Exception exception, bool fatal, string context = "", string? card = null)
+    /// <param name="recentLog">The newest lines of the app log (<see cref="AppLog.Tail"/>), oldest first.</param>
+    /// <param name="playerNames">The players' names, which the report replaces with "Player 1", "Player 2", ….</param>
+    public string? Write(Exception exception, bool fatal, string context = "", string? card = null,
+        IReadOnlyList<string>? recentLog = null, IReadOnlyList<string>? playerNames = null)
     {
         try
         {
+            // The three parts that carry what the app and the machine said are redacted, each on its own so a
+            // failure in one is named where it happened; the header above them is the app's own fixed wording.
+            var state = _redactor.Redact(string.IsNullOrWhiteSpace(context) ? "(not available)" : context, playerNames);
+            var recent = _redactor.Redact(recentLog is { Count: > 0 } ? string.Join(Environment.NewLine, recentLog) : "(nothing logged)", playerNames);
+            var error = _redactor.Redact(Text(exception), playerNames);
+            var fingerprint = ErrorFingerprint.Of(exception);
             lock (_gate)
             {
                 Directory.CreateDirectory(Folder);
@@ -51,23 +73,29 @@ public sealed class CrashLog
                 var stamp = utc.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
                 var text = $"""
                     Eternities Map crash report
+                    Report-Format: {FormatVersion}
                     Version: {AppVersion}
+                    Session: {SessionId}
+                    {FingerprintLabel}{fingerprint}
                     Time: {utc:O} (UTC; local {utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}), {(DateTime.UtcNow - Started).TotalMinutes:0} min after start
                     Fatal: {(fatal ? "yes, the app closed" : "no, the app kept running")}
                     Error card (shown, or only named): {(string.IsNullOrWhiteSpace(card) ? "(none)" : card)}
                     OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})
                     Runtime: {RuntimeInformation.FrameworkDescription}, culture {CultureInfo.CurrentCulture.Name}
 
-                    Please review this report before sending it: file paths in it can include your user name.
+                    Please review this report before sending it. Taken out automatically: your home folder (now ~), your user name (now <user>) and the players' names (now Player 1, Player 2, ...). What can remain: the names of your own card-set folders, and your time zone (the UTC offset on the Time line).
 
                     What were you doing just before this happened? (add it here)
 
 
                     ===== State =====
-                    {(string.IsNullOrWhiteSpace(context) ? "(not available)" : context)}
+                    {state}
+
+                    ===== Recent log =====
+                    {recent}
 
                     ===== Exception =====
-                    {exception}
+                    {error}
                     """;
                 var path = WriteNewFile(stamp, fatal, text);
                 if (path is null) return null;
@@ -82,6 +110,35 @@ public sealed class CrashLog
             // Must never throw: this runs from crash handlers, including on the finalizer thread.
             return null;
         }
+    }
+
+    /// <summary>The exception as text; an exception whose own ToString throws still gets its type into the report.</summary>
+    private static string Text(Exception? exception)
+    {
+        if (exception is null) return "(no exception)";
+        try { return exception.ToString(); }
+        catch (Exception ex) { return $"{exception.GetType().FullName} (its text is unavailable: {ex.GetType().Name})"; }
+    }
+
+    /// <summary>The "Fingerprint:" of a report on disk (<see cref="ErrorFingerprint"/>); null when it has none or can't be read.</summary>
+    public static string? ReadFingerprint(string? reportPath)
+    {
+        if (string.IsNullOrEmpty(reportPath)) return null;
+        try
+        {
+            // The header is the first few lines: no need to read a whole report for one of them.
+            foreach (var line in File.ReadLines(reportPath).Take(12))
+            {
+                if (!line.StartsWith(FingerprintLabel, StringComparison.Ordinal)) continue;
+                var value = line[FingerprintLabel.Length..].Trim();
+                return value.Length is > 0 and <= 16 && value.All(char.IsAsciiHexDigit) ? value : null;
+            }
+        }
+        catch (Exception)
+        {
+            // Unreadable, gone, not a report: there is no code to show.
+        }
+        return null;
     }
 
     /// <summary>

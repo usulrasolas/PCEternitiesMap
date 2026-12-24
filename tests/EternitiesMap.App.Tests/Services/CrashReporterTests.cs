@@ -48,6 +48,92 @@ public sealed class CrashReporterTests : IDisposable
     }
 
     [Fact]
+    public void Report_CarriesTheNewestFiftyLinesOfTheAppLog_OldestFirst()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        for (var i = 1; i <= 60; i++) reporter.AppLog.Write($"note {i:00}");
+
+        var text = File.ReadAllText(reporter.Report(Thrown(), fatal: false)!);
+
+        var section = text[text.IndexOf("===== Recent log =====", StringComparison.Ordinal)..text.IndexOf("===== Exception =====", StringComparison.Ordinal)];
+        var notes = section.Split(Environment.NewLine).Where(l => l.Contains(" note ")).Select(l => l[^7..]).ToList();
+        Assert.Equal(CrashReporter.RecentLogLines, notes.Count);
+        Assert.Equal(Enumerable.Range(11, 50).Select(i => $"note {i:00}"), notes);
+    }
+
+    [Fact]
+    public void Report_ByDefault_LogsToTheFolderOfTheReports()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        Assert.Equal(_dir, reporter.AppLog.Folder);
+    }
+
+    [Fact]
+    public void Report_LeavesOneLineInTheAppLog_ForTheNextReportToCarry()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        var ex = Thrown();
+
+        var first = reporter.Report(ex, fatal: false, ErrorCards.Get(ErrorCards.MajorLogic))!;
+        var line = Assert.Single(reporter.AppLog.Tail(10));
+        Assert.EndsWith($"Crash report: not fatal; card major-logic; fingerprint {ErrorFingerprint.Of(ex)}; {Path.GetFileName(first)}", line);
+        Assert.DoesNotContain("Crash report:", File.ReadAllText(first)); // a report does not list itself
+        Assert.Contains(line, File.ReadAllLines(Path.Combine(_dir, "app.log")));
+
+        var second = reporter.Report(Thrown(), fatal: true)!;
+        Assert.Contains(line, File.ReadAllText(second));
+        Assert.EndsWith($"Crash report: fatal; card (none); fingerprint {ErrorFingerprint.Of(ex)}; {Path.GetFileName(second)}", reporter.AppLog.Tail(1)[0]);
+    }
+
+    [Fact]
+    public void Report_ReplacesThePlayersNames_FromTheProvider()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir))
+        {
+            Context = () => "Players: Zoltan, Mirabel; active: Mirabel",
+            PlayerNames = () => ["Zoltan", "Mirabel"],
+        };
+        reporter.AppLog.Write("Mirabel's image is missing");
+
+        var text = File.ReadAllText(reporter.Report(new InvalidOperationException("Zoltan broke it"), fatal: false)!);
+
+        Assert.DoesNotContain("Zoltan", text);
+        Assert.DoesNotContain("Mirabel", text);
+        Assert.Contains("Players: Player 1, Player 2; active: Player 2", text);
+        Assert.Contains("Player 2's image is missing", text);
+        Assert.Contains("Player 1 broke it", text);
+    }
+
+    [Fact]
+    public void Report_PlayerNamesThatThrow_StillWritesTheCrash_WithTheNamesSeenBefore()
+    {
+        var names = new Func<IReadOnlyList<string>>(() => ["Zoltan", "Mirabel"]);
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Context = () => "active: Mirabel", PlayerNames = () => names() };
+        Assert.Contains("active: Player 2", File.ReadAllText(reporter.Report(Thrown(), fatal: false)!));
+
+        // Back on the start menu the provider has no names (or fails), but a message can still carry one.
+        names = () => throw new InvalidOperationException("no names");
+        var text = File.ReadAllText(reporter.Report(Thrown(), fatal: false)!);
+        Assert.Contains("boom", text);
+        Assert.Contains("active: Player 2", text);
+
+        // A later game with another table: the numbers already given stay with their players.
+        names = () => ["Quentin", "zoltan"];
+        reporter.Context = () => "active: Quentin, Zoltan, Mirabel";
+        Assert.Contains("active: Player 3, Player 1, Player 2", File.ReadAllText(reporter.Report(Thrown(), fatal: false)!));
+    }
+
+    [Fact]
+    public void Report_NeverThrows_WhenTheAppLogCantBeWritten()
+    {
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, "not-a-folder");
+        File.WriteAllText(file, "x");
+        var reporter = new CrashReporter(new CrashLog(_dir)) { AppLog = new AppLog(Path.Combine(file, "logs")) };
+        Assert.NotNull(reporter.Report(Thrown(), fatal: false));
+    }
+
+    [Fact]
     public void Fatal_SameExceptionTwice_WritesOneReport()
     {
         var reporter = new CrashReporter(new CrashLog(_dir));
@@ -124,6 +210,38 @@ public sealed class CrashReporterTests : IDisposable
         var text = File.ReadAllText(main.Notice.LogPath!);
         Assert.Contains("Error card (shown, or only named): major-logic — Multiverse Degradation Detected (degraded)", text);
         Assert.Contains("engine boom", text);
+    }
+
+    [AvaloniaFact]
+    public void Raise_GivesTheNoticeTheFingerprint_TheReportCarries()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(_dir));
+        using var watch = reporter.WatchUiThread(main, () => { });
+        var ex = Thrown("engine boom");
+
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, ex, "what happened"));
+
+        Assert.Equal(ErrorFingerprint.Of(ex), main.Notice!.Fingerprint);
+        Assert.Equal($"Error code {ErrorFingerprint.Of(ex)}", main.Notice.FingerprintText);
+        Assert.Equal(main.Notice.Fingerprint, CrashLog.ReadFingerprint(main.Notice.LogPath));
+    }
+
+    [AvaloniaFact]
+    public void Raise_TheReportCantBeWritten_StillShowsTheCardWithItsCode()
+    {
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, "not-a-folder");
+        File.WriteAllText(file, "x");
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var reporter = new CrashReporter(new CrashLog(Path.Combine(file, "logs")));
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown(), "what happened"));
+
+        Assert.Null(main.Notice!.LogPath);
+        Assert.NotNull(main.Notice.Fingerprint);
+        Assert.True(main.Notice.HasReportInfo);
     }
 
     [AvaloniaFact]

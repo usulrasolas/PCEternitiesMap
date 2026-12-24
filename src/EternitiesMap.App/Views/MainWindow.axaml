@@ -38,10 +38,13 @@
           <SelectableTextBlock Name="ErrorDetails" Text="{Binding Details}" TextWrapping="Wrap" />
         </Border>
         <!-- On a panel, not bare on the scrim: over bright card art the scrim alone leaves this text near 3:1. -->
-        <Border Classes="panel strong" Padding="{DynamicResource Pad.Dialog}" IsVisible="{Binding HasLog}">
+        <Border Classes="panel strong" Padding="{DynamicResource Pad.Dialog}" IsVisible="{Binding HasReportInfo}">
           <StackPanel Spacing="{DynamicResource Space.L}">
             <SelectableTextBlock Name="ErrorLogPath" Classes="secondary" Text="{Binding LogText}" TextWrapping="Wrap"
-                                 HorizontalAlignment="Center" />
+                                 HorizontalAlignment="Center" IsVisible="{Binding HasLog}" />
+            <!-- The error's short code (Services/ErrorFingerprint): selectable, so it can be copied into a message. -->
+            <SelectableTextBlock Name="ErrorFingerprint" Classes="secondary" Text="{Binding FingerprintText}"
+                                 HorizontalAlignment="Center" IsVisible="{Binding HasFingerprint}" />
             <TextBlock Name="ErrorCopyStatus" Classes="gold" Text="{Binding CopyStatus}" HorizontalAlignment="Center"
                        IsVisible="{Binding CopyStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>

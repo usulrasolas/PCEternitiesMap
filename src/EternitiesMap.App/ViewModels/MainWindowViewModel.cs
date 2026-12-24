@@ -73,16 +73,32 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private ErrorNoticeViewModel? _notice;
 
     /// <summary>Shows an error card (replacing any shown); "OK" closes it, "Quit" (when given) runs <paramref name="quit"/>.</summary>
-    public void ShowNotice(ErrorCard card, string? details, string? logPath = null, Action? quit = null) =>
+    /// <param name="fingerprint">The error's short code (Services/ErrorFingerprint), shown so it can be quoted; null: none.</param>
+    public void ShowNotice(ErrorCard card, string? details, string? logPath = null, Action? quit = null, string? fingerprint = null) =>
         Notice = new ErrorNoticeViewModel(card, details, logPath, () => Notice = null, quit,
             path => _links.OpenFolderAsync(path),
             CopyText is { } copy ? async text => { await copy(text); return true; } : null,
-            uri => _links.OpenAsync(uri));
+            uri => _links.OpenAsync(uri), fingerprint);
 
     /// <summary>Puts text on the clipboard (set by the app once the window exists); null: "Copy report" is unavailable.</summary>
     public Func<string, Task>? CopyText { get; set; }
 
     private AppServices? _services;
+
+    // The names the current game started with: the tracker only lists who is still playing, and the messages of a
+    // player removed since can still be in a crash report.
+    private IReadOnlyList<string> _startingPlayers = [];
+
+    /// <summary>
+    /// The names of the players in the game on screen, for crash reports to leave out (Services/Redactor): those it
+    /// started with and those playing now. Empty on the start menu and in a game without turn tracking.
+    /// </summary>
+    public IReadOnlyList<string> PlayerNames()
+    {
+        if (Current is not BoardViewModel board) return [];
+        var now = board.Tracker?.Players.Select(p => p.Name) ?? [];
+        return _startingPlayers.Concat(now).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
     /// <summary>
     /// The app's state for a crash report: the screen, the saved settings, the enabled card sets and, during a game, the
@@ -148,6 +164,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _imagesCatalog = services.Catalog;
         _imagesUseScryfall = useScryfall;
         _services = services;
+        _startingPlayers = game.State.Turns?.Players ?? [];
         Current = board;
         oldBoard?.Dispose();
         if (!ReferenceEquals(oldImages, images)) (oldImages as IDisposable)?.Dispose();

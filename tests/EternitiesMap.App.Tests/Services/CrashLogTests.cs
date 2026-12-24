@@ -35,6 +35,150 @@ public sealed class CrashLogTests : IDisposable
     }
 
     [Fact]
+    public void Write_FormatTwo_HeaderHasTheFormatSessionAndFingerprint_AndKeepsTheOlderLines()
+    {
+        var ex = Thrown();
+        var log = new CrashLog(_dir);
+        var lines = File.ReadAllLines(log.Write(ex, fatal: false, card: "major-logic — Multiverse Degradation Detected (degraded)")!);
+
+        Assert.Equal("Eternities Map crash report", lines[0]);
+        Assert.Equal("Report-Format: 2", lines[1]); // first after the title: a reader checks it before anything else
+        Assert.Contains($"Version: {CrashLog.AppVersion}", lines);
+        Assert.Contains($"Session: {CrashLog.SessionId}", lines);
+        Assert.Contains($"Fingerprint: {ErrorFingerprint.Of(ex)}", lines);
+        Assert.Contains("Fatal: no, the app kept running", lines);
+        Assert.Contains("Error card (shown, or only named): major-logic — Multiverse Degradation Detected (degraded)", lines);
+        Assert.Contains(lines, l => l.StartsWith("Time: ", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("OS: ", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("Runtime: ", StringComparison.Ordinal));
+        Assert.Matches("^[0-9a-f]{8}$", CrashLog.SessionId);
+        // The sections, in the order a reader gets them.
+        var sections = lines.Where(l => l.StartsWith("=====", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["===== State =====", "===== Recent log =====", "===== Exception ====="], sections);
+    }
+
+    [Fact]
+    public void Write_SeveralReportsInOneRun_ShareTheSession_AndTheSameBugSharesTheFingerprint()
+    {
+        var log = new CrashLog(_dir);
+        string Line(string path, string label) => File.ReadAllLines(path).Single(l => l.StartsWith(label, StringComparison.Ordinal));
+        var first = log.Write(Thrown("one"), fatal: false)!;
+        var second = log.Write(Thrown("two"), fatal: false)!;
+        var other = log.Write(new FormatException("never thrown"), fatal: false)!;
+
+        Assert.Equal(Line(first, "Session: "), Line(other, "Session: "));
+        Assert.Equal(Line(first, "Fingerprint: "), Line(second, "Fingerprint: "));
+        Assert.NotEqual(Line(first, "Fingerprint: "), Line(other, "Fingerprint: "));
+    }
+
+    [Fact]
+    public void Write_RecentLog_IsItsOwnSection_BeforeTheException()
+    {
+        var text = File.ReadAllText(new CrashLog(_dir).Write(Thrown(), fatal: false, "state", null, ["12:00 started", "12:01 warned"])!);
+        var recent = text.IndexOf("===== Recent log =====", StringComparison.Ordinal);
+        Assert.True(text.IndexOf("===== State =====", StringComparison.Ordinal) < recent);
+        Assert.True(recent < text.IndexOf("12:00 started", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("12:00 started", StringComparison.Ordinal) < text.IndexOf("12:01 warned", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("12:01 warned", StringComparison.Ordinal) < text.IndexOf("===== Exception =====", StringComparison.Ordinal));
+
+        var empty = File.ReadAllText(new CrashLog(_dir).Write(Thrown(), fatal: false)!);
+        Assert.Contains($"===== Recent log ====={Environment.NewLine}(nothing logged)", empty);
+    }
+
+    [Fact]
+    public void Write_TakesTheHomeFolderUserNameAndPlayerNames_OutOfTheWholeBody()
+    {
+        var log = new CrashLog(_dir, () => DateTime.UtcNow, new Redactor("/home/annika", "annika", ignoreCase: false));
+        var ex = Thrown("Couldn't read /home/annika/.local/share/EternitiesMap/packs/mine/pack.json for Ann");
+        var state = "Players: Ann, Annabel; active: Annabel\nRecent messages (newest first):\n  Ann's turn\n  Annabel rolled chaos";
+
+        var text = File.ReadAllText(log.Write(ex, fatal: false, state, null,
+            ["03:04 Images: /home/annika/cache/x.png unreadable", "03:05 /mnt/annika/y by Annabel"], ["Ann", "Annabel"])!);
+
+        Assert.DoesNotContain("annika", text);
+        Assert.DoesNotContain("Ann", text); // neither player, in the state, the log or the exception
+        Assert.Contains("Players: Player 1, Player 2; active: Player 2", text);
+        Assert.Contains("  Player 1's turn", text);
+        Assert.Contains("  Player 2 rolled chaos", text);
+        Assert.Contains("03:04 Images: ~/cache/x.png unreadable", text);
+        Assert.Contains("03:05 /mnt/<user>/y by Player 2", text);
+        Assert.Contains("Couldn't read ~/.local/share/EternitiesMap/packs/mine/pack.json for Player 1", text);
+        Assert.Contains("InvalidOperationException", text);
+    }
+
+    [Fact]
+    public void Write_TheHeader_IsNotRedacted_AndSaysWhatWasTakenOutAndWhatCanRemain()
+    {
+        // A player called like a word of the header must not rewrite the header.
+        var log = new CrashLog(_dir, () => DateTime.UtcNow, Redactor.None);
+        var lines = File.ReadAllLines(log.Write(Thrown(), fatal: true, "Fatal Version", null, null, ["Fatal", "Version", "Session"])!);
+
+        Assert.Contains($"Version: {CrashLog.AppVersion}", lines);
+        Assert.Contains($"Session: {CrashLog.SessionId}", lines);
+        Assert.Contains("Fatal: yes, the app closed", lines);
+        Assert.Contains("Player 1 Player 2", lines); // the state is
+        var review = lines.Single(l => l.StartsWith("Please review this report before sending it", StringComparison.Ordinal));
+        Assert.Contains("home folder", review);
+        Assert.Contains("user name", review);
+        Assert.Contains("players' names", review);
+        Assert.Contains("card-set folders", review);
+        Assert.Contains("UTC offset", review);
+    }
+
+    [Fact]
+    public void Write_RedactionFails_StillWritesTheReport_AndSaysSo()
+    {
+        var path = new CrashLog(_dir).Write(Thrown(), fatal: false, "the state", null, null, new ThrowingNames());
+        var text = File.ReadAllText(path!);
+        Assert.Contains("Redaction failed: InvalidOperationException", text);
+        Assert.Contains("the state", text);
+        Assert.Contains("boom", text);
+    }
+
+    [Fact]
+    public void Write_NeverThrows_ForAnExceptionThatThrowsWhenRead()
+    {
+        var path = new CrashLog(_dir).Write(new Unreadable(), fatal: false);
+        Assert.NotNull(path);
+        var text = File.ReadAllText(path!);
+        Assert.Contains(typeof(Unreadable).FullName!, text);
+        Assert.Matches(@"Fingerprint: [0-9a-f]{8}", text);
+    }
+
+    [Fact]
+    public void ReadFingerprint_ReadsAReportsCode_AndIsNullForAnythingElse()
+    {
+        var ex = Thrown();
+        var path = new CrashLog(_dir).Write(ex, fatal: true)!;
+        Assert.Equal(ErrorFingerprint.Of(ex), CrashLog.ReadFingerprint(path));
+
+        var old = Path.Combine(_dir, "old.txt");
+        File.WriteAllText(old, "Eternities Map crash report\nVersion: 1\n\n===== Exception =====\nSystem.Exception: x\n");
+        Assert.Null(CrashLog.ReadFingerprint(old)); // a report from before the code existed
+        File.WriteAllText(old, "Fingerprint: <script>\n");
+        Assert.Null(CrashLog.ReadFingerprint(old));
+        Assert.Null(CrashLog.ReadFingerprint(Path.Combine(_dir, "missing.txt")));
+        Assert.Null(CrashLog.ReadFingerprint(_dir));
+        Assert.Null(CrashLog.ReadFingerprint(null));
+        Assert.Null(CrashLog.ReadFingerprint(""));
+    }
+
+    private sealed class Unreadable : Exception
+    {
+        public override string Message => throw new InvalidOperationException("message");
+        public override string? StackTrace => throw new InvalidOperationException("trace");
+        public override string ToString() => throw new InvalidOperationException("text");
+    }
+
+    private sealed class ThrowingNames : IReadOnlyList<string>
+    {
+        public int Count => throw new InvalidOperationException("names");
+        public string this[int index] => throw new InvalidOperationException();
+        public IEnumerator<string> GetEnumerator() => throw new InvalidOperationException();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => throw new InvalidOperationException();
+    }
+
+    [Fact]
     public void Fatal_IsReportedOnce_OnTheNextStart()
     {
         var written = new CrashLog(_dir).Write(Thrown(), fatal: true);
