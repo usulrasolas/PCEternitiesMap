@@ -244,10 +244,28 @@ public sealed class CrashLog
         return null;
     }
 
+    private string? _pinned;
+
+    /// <summary>
+    /// Keeps one report out of the tidying-up, whatever is written after it: the report of the error card on screen,
+    /// which its Copy button still has to read. Null: none. The next pin replaces this one.
+    /// </summary>
+    public void Pin(string? path)
+    {
+        lock (_gate)
+        {
+            try { _pinned = path is null ? null : Path.GetFullPath(path); }
+            catch (Exception) { _pinned = null; }
+        }
+    }
+
     private void Prune(string keepPath)
     {
-        var files = NewestFirst(Directory.GetFiles(Folder, "crash-*.txt"));
         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var pinned = _pinned;
+        // The pinned report is neither counted nor removed.
+        var files = NewestFirst(Directory.GetFiles(Folder, "crash-*.txt")
+            .Where(f => pinned is null || !comparer.Equals(Path.GetFullPath(f), pinned)));
         var keepFull = Path.GetFullPath(keepPath);
         var hasKeep = files.Any(f => comparer.Equals(Path.GetFullPath(f), keepFull));
         var othersBudget = hasKeep ? KeepReports - 1 : KeepReports;

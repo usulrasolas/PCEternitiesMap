@@ -20,8 +20,9 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
 
     public ErrorNoticeViewModel(ErrorCard card, string? details, string? logPath, Action dismiss, Action? quit,
         Func<string, Task<bool>>? openFolder, Func<string, Task<bool>>? copy = null, Func<Uri, Task<bool>>? open = null,
-        string? fingerprint = null, int earlierErrors = 0)
+        string? fingerprint = null, int earlierErrors = 0, string? logFolder = null)
     {
+        LogFolder = logFolder ?? (logPath is null ? null : Path.GetDirectoryName(logPath));
         EarlierErrors = Math.Max(0, earlierErrors);
         Fingerprint = string.IsNullOrWhiteSpace(fingerprint) ? null : fingerprint.Trim();
         Card = card;
@@ -41,6 +42,10 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
     public bool HasDetails => !string.IsNullOrWhiteSpace(Details);
     public bool HasLog => LogPath is not null;
 
+    /// <summary>The folder "Open log folder" opens: the report's, or one given for a notice that has no report.</summary>
+    public string? LogFolder { get; }
+    public bool HasLogFolder => !string.IsNullOrEmpty(LogFolder);
+
     /// <summary>The error's short code (Services/ErrorFingerprint): the same bug gives the same code on every machine. Null: none.</summary>
     public string? Fingerprint { get; }
     public bool HasFingerprint => Fingerprint is not null;
@@ -58,6 +63,7 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
     private int _moreErrors;
 
     private string? _latest;
+    private int _withoutReport;
 
     public bool HasMore => MoreErrors > 0 || EarlierErrors > 0;
 
@@ -69,13 +75,22 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
             var parts = new List<string>();
             if (EarlierErrors > 0) parts.Add($"{EarlierErrors} less serious {(EarlierErrors == 1 ? "error" : "errors")} came before this one");
             if (MoreErrors > 0) parts.Add($"+{MoreErrors} more {(MoreErrors == 1 ? "error" : "errors")} since this one (latest: {_latest})");
-            return parts.Count == 0 ? "" : string.Join("; ", parts) + ". Their reports are in the log folder.";
+            if (parts.Count == 0) return "";
+            // Only what is true: later errors past a limit, or whose report could not be written, have none.
+            var reports = _withoutReport == 0
+                ? "Their reports are in the log folder."
+                : MoreErrors - _withoutReport + EarlierErrors > 0
+                    ? "Not all of them have a report; those that do are in the log folder."
+                    : "They have no reports of their own.";
+            return string.Join("; ", parts) + ". " + reports;
         }
     }
 
     /// <summary>Counts an error that arrived while this card is up.</summary>
-    public void AddFollowUp(ErrorCard card, string? fingerprint)
+    /// <param name="hasReport">False when no report was written for it (past the limit, or the write failed).</param>
+    public void AddFollowUp(ErrorCard card, string? fingerprint, bool hasReport = true)
     {
+        if (!hasReport) _withoutReport++;
         _latest = string.IsNullOrWhiteSpace(fingerprint) ? card.Name : $"{card.Name}, error code {fingerprint}";
         MoreErrors++;
     }
@@ -107,14 +122,14 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
         }
     }
 
-    private bool CanOpenLogFolder() => LogPath is not null && _openFolder is not null;
+    private bool CanOpenLogFolder() => HasLogFolder && _openFolder is not null;
 
     [RelayCommand(CanExecute = nameof(CanOpenLogFolder))]
     private async Task OpenLogFolder()
     {
         try
         {
-            if (!await _openFolder!(Path.GetDirectoryName(LogPath!)!))
+            if (!await _openFolder!(LogFolder!))
                 CopyStatus = "Couldn't open the log folder";
         }
         catch (Exception ex)

@@ -38,6 +38,9 @@ public partial class App : Application
             var marker = new SessionMarker(AppPaths.Logs());
             var unclean = marker.Begin(CrashLog.AppVersion);
             desktop.Exit += (_, _) => marker.End();
+            // Also when the system asks the process to end (SIGTERM at logout or shutdown, Environment.Exit): that
+            // is a proper close as far as the app can tell. Not raised for a crash, so a crash still leaves the marker.
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => marker.End();
             if (unclean is not null)
                 appLog.Write($"The previous session did not close properly (process {unclean.ProcessId}, started "
                     + $"{unclean.StartedUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"}, version {unclean.Version ?? "unknown"})");
@@ -78,27 +81,35 @@ public partial class App : Application
                 ? clipboard.SetTextAsync(text)
                 : Task.FromException(new InvalidOperationException("Clipboard isn't available"));
             uiThreadWatch = crashes.WatchUiThread(main, () => desktop.Shutdown());
-            if (crashes.Log.TakeUnseenFatal() is { } lastCrash)
-                main.ShowNotice(ErrorCards.Get(ErrorCards.CriticalLogic), "Eternities Map closed unexpectedly last time.", lastCrash,
-                    fingerprint: CrashLog.ReadFingerprint(lastCrash));
-            // No report, only the marker: something the crash handlers could not see, or the system ending the app.
-            // Not known to be a fault, so the mild card, and no claim that it was one.
-            else if (unclean is not null)
-                main.ShowNotice(ErrorCards.Get(ErrorCards.ExpectedException), PreviousSessionText(unclean, crashes));
+            ShowStartupNotice(main, crashes, unclean);
             desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    /// <summary>What the start-up notice says about a session that left its marker behind and no crash report.</summary>
-    internal static string PreviousSessionText(PreviousSession previous, CrashReporter crashes)
+    /// <summary>
+    /// What the app says first about how the last session ended, if anything. A fatal crash report from it: "The End
+    /// of Everything", with the report. Only its marker (Services/SessionMarker): something the crash handlers could
+    /// not see, or the system ending the app; not known to be a fault, so the mild card and no claim that it was one.
+    /// </summary>
+    internal static void ShowStartupNotice(MainWindowViewModel main, CrashReporter crashes, PreviousSession? unclean)
+    {
+        if (crashes.Log.TakeUnseenFatal() is { } lastCrash)
+            main.ShowNotice(ErrorCards.Get(ErrorCards.CriticalLogic), "Eternities Map closed unexpectedly last time.", lastCrash,
+                fingerprint: CrashLog.ReadFingerprint(lastCrash));
+        else if (unclean is not null)
+            main.ShowNotice(ErrorCards.Get(ErrorCards.ExpectedException), PreviousSessionText(unclean), logFolder: crashes.Log.Folder);
+    }
+
+    /// <summary>What the start-up notice says about a session that left its marker behind and no fatal crash report.</summary>
+    internal static string PreviousSessionText(PreviousSession previous)
     {
         var when = previous.StartedUtc is { } started
             ? $" (the session started {started.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)})"
             : "";
-        return $"Eternities Map may not have closed properly last time{when}. No crash report was written: the system may have "
+        return $"Eternities Map may not have closed properly last time{when}. The app did not record a crash: the system may have "
             + "ended it (a shutdown, a forced quit), or it failed in a way the app could not record. Nothing needs doing. "
-            + $"If you see this often, the app log may show what led up to it: {crashes.Clean(Path.Combine(crashes.Log.Folder, AppLog.FileName))}";
+            + $"If you see this often, {AppLog.FileName} in the log folder may show what led up to it.";
     }
 }

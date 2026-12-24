@@ -163,16 +163,31 @@ public sealed class SessionMarkerTests : IDisposable
     }
 
     [Fact]
-    public void RealProcessCheck_ThisProcessIsRunning_AndAGoneOneIsNot()
+    public void RealProcessCheck_ThisProcessIsThisAppRunning_AndANumberNothingHasIsNot()
     {
-        // The public constructor uses the real check: this test process's own marker under another instance's eyes.
-        var mine = new SessionMarker(_dir);
-        mine.Begin("v");
-        Assert.Single(Markers());
-        var other = new SessionMarker(_dir, Environment.ProcessId + 1, _ => false, () => _now);
-        // A marker whose process is gone is told; ours (really running) would be left alone by the real check:
-        var real = new SessionMarker(_dir, int.MaxValue, id => id == Environment.ProcessId, () => _now);
-        Assert.Null(real.Begin("v"));
-        Assert.NotNull(other.Begin("v")); // sees ours and the one above as gone
+        Assert.True(SessionMarker.IsThisAppRunning(Environment.ProcessId));
+        Assert.False(SessionMarker.IsThisAppRunning(int.MaxValue));
+    }
+
+    [Fact]
+    public void RealProcessCheck_AnotherProgramWearingTheNumber_IsNotThisApp()
+    {
+        // Any other live process will do: its name is not this test host's.
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        var other = System.Diagnostics.Process.GetProcesses()
+            .FirstOrDefault(p => { try { return p.Id != self.Id && !p.HasExited && p.ProcessName != self.ProcessName; } catch (Exception) { return false; } });
+        if (other is null) return; // nothing else visible (a locked-down sandbox): nothing to check
+        Assert.False(SessionMarker.IsThisAppRunning(other.Id));
+    }
+
+    [Fact]
+    public void PublicConstructor_UsesTheRealCheck_SoAMarkerOfThisLiveProcessIsLeftForAnotherInstance()
+    {
+        new SessionMarker(_dir).Begin("mine"); // this test process, really running
+        var other = new SessionMarker(_dir, int.MaxValue, SessionMarker.IsThisAppRunning, () => _now);
+
+        Assert.Null(other.Begin("other"));
+
+        Assert.Equal(2, Markers().Length);
     }
 }

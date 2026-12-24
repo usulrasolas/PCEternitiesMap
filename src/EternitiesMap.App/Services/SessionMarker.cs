@@ -117,14 +117,16 @@ public sealed class SessionMarker
     }
 
     /// <summary>True when a process with this id is alive and is this app (the id may have been given to something else since).</summary>
-    private static bool IsThisAppRunning(int processId)
+    internal static bool IsThisAppRunning(int processId)
     {
         try
         {
             using var process = Process.GetProcessById(processId);
-            if (process.HasExited) return false;
             using var self = Process.GetCurrentProcess();
-            return string.Equals(process.ProcessName, self.ProcessName, StringComparison.OrdinalIgnoreCase);
+            // The name first: it can be read of a process this one may not otherwise look into, and a number now
+            // worn by something else settles the matter without asking more.
+            if (!string.Equals(process.ProcessName, self.ProcessName, StringComparison.OrdinalIgnoreCase)) return false;
+            return !process.HasExited;
         }
         catch (ArgumentException) { return false; } // no such process
         catch (InvalidOperationException) { return false; } // it exited while being looked at

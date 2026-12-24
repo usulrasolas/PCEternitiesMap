@@ -84,6 +84,14 @@ public sealed class CrashReporter(CrashLog log)
     /// <summary>Errors that arrive while a card is up and still get a report of their own.</summary>
     internal const int MaxFollowUpReports = 5;
 
+    /// <summary>
+    /// More errors than this on one card, however slowly they come, and the app gives up: nobody has dismissed the
+    /// card through all of them, so either nobody can (the window is stuck) or something is failing over and over.
+    /// </summary>
+    internal const int MaxErrorsOnOneCard = 10;
+
+    private int _onThisCard;
+
     /// <summary>The clock the loop guard measures with (monotonic); tests replace it.</summary>
     internal TimeProvider Time { get; set; } = TimeProvider.System;
 
@@ -102,6 +110,9 @@ public sealed class CrashReporter(CrashLog log)
                 _lastFatal = exception;
             }
         }
+        // Remembered, so the same exception coming round again as an unobserved task is not written a second time.
+        try { _reported.AddOrUpdate(exception, Marker); }
+        catch (Exception) { /* remembering is a nicety */ }
         string context;
         try { context = Context?.Invoke() ?? ""; }
         catch (Exception ex) { context = $"(state unavailable: {ex.GetType().Name}: {ex.Message})"; }
@@ -177,12 +188,33 @@ public sealed class CrashReporter(CrashLog log)
             OnProcessCrash(e.ExceptionObject as Exception ?? new InvalidOperationException(e.ExceptionObject?.ToString()));
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
-            Report(e.Exception, fatal: false);
+            OnUnobservedTask(e.Exception);
             e.SetObserved();
         };
     }
 
     internal void OnProcessCrash(Exception exception) => Report(exception, fatal: true);
+
+    /// <summary>
+    /// A task's exception nobody looked at. An error thrown from a dispatcher job is raised as a card and then, once
+    /// the job's task is collected, turns up here as well: that second coming is not reported again, or a run of
+    /// errors would fill the folder with copies and push the first report out.
+    /// </summary>
+    internal void OnUnobservedTask(AggregateException exception)
+    {
+        try
+        {
+            var inner = exception.Flatten().InnerExceptions;
+            if (inner.Count > 0 && inner.All(AlreadyReported)) return;
+        }
+        catch (Exception) { /* can't tell: report it */ }
+        Report(exception, fatal: false);
+    }
+
+    private bool AlreadyReported(Exception exception) => _reported.TryGetValue(exception, out _);
+
+    private static readonly object Marker = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Exception, object> _reported = [];
 
     /// <summary>
     /// UI-thread exceptions: logged and shown as an error card — "Something Has Gone Wrong" unless <see cref="Raise"/>
@@ -195,6 +227,7 @@ public sealed class CrashReporter(CrashLog log)
         _quit = quit;
         _burst.Clear();
         _followUpReports = 0;
+        _onThisCard = 0;
         _shown = null;
         Dispatcher.UIThread.UnhandledException += OnUiException;
         return new Unsubscribe(() => Dispatcher.UIThread.UnhandledException -= OnUiException);
@@ -212,8 +245,9 @@ public sealed class CrashReporter(CrashLog log)
     /// While a card raised here is still up, a further error does not replace it: it is counted on that card
     /// ("+1 more"), unless it is more severe, in which case it takes the card's place.
     /// False (leave it unhandled: the process ends, reported as fatal) when no window is being watched, or when
-    /// <see cref="LoopCount"/> errors arrive within <see cref="LoopWindow"/> while a card raised here is up — e.g.
-    /// one thrown each time the card is drawn — so the app can't loop.
+    /// the exception came from laying out or drawing the window (which stops painting after it), or when
+    /// <see cref="LoopCount"/> errors arrive within <see cref="LoopWindow"/> while a card raised here is up, or more
+    /// than <see cref="MaxErrorsOnOneCard"/> in all on one card — so the app can't loop or sit frozen.
     /// </summary>
     public bool Raise(string cardId, Exception exception, string? details)
     {
@@ -223,16 +257,29 @@ public sealed class CrashReporter(CrashLog log)
             Report(exception, fatal: false, card);
             return false;
         }
+        // A failure while the window was being laid out or drawn: it stops painting after that, so a card would be
+        // set but never seen and the app would sit there frozen. Not handled: the process ends, and the desktop
+        // host's own message box says so, with the report.
+        if (ErrorFingerprint.IsLayoutOrRenderFailure(exception))
+        {
+            Report(exception, fatal: true, card);
+            return false;
+        }
         // A card raised here that is still up: this error comes on top of it.
         var shown = _shown is not null && ReferenceEquals(main.Notice, _shown) ? _shown : null;
         if (shown is null)
         {
             _burst.Clear();
             _followUpReports = 0;
+            _onThisCard = 0;
         }
+        _onThisCard++;
         _burst.Add(Time.GetTimestamp());
         if (_burst.Count > LoopCount) _burst.RemoveAt(0);
-        if (shown is not null && _burst.Count == LoopCount && Time.GetElapsedTime(_burst[0], _burst[^1]) <= LoopWindow)
+        // Two ways to call it a loop: errors coming fast, or simply too many on one card however slowly (a loop
+        // whose every round takes seconds, or a window that no longer shows the card to be dismissed).
+        var fast = _burst.Count == LoopCount && Time.GetElapsedTime(_burst[0], _burst[^1]) <= LoopWindow;
+        if (shown is not null && (fast || _onThisCard > MaxErrorsOnOneCard))
         {
             // Leave it unhandled (the process ends): record it as fatal now so the process handler's
             // duplicate for the same exception is suppressed.
@@ -244,13 +291,26 @@ public sealed class CrashReporter(CrashLog log)
             // The first error stays on screen: it is the one closest to the cause, and its report is the one the
             // buttons copy. Later ones are counted beside it. Only so many get a report of their own, so a slow
             // stream of them cannot push the first report out of the folder (only the newest reports are kept).
+            var code = ErrorFingerprint.Of(exception);
+            var reported = false;
             if (_followUpReports < MaxFollowUpReports)
             {
                 _followUpReports++;
-                Report(exception, fatal: false, card);
+                reported = Report(exception, fatal: false, card) is not null;
             }
-            try { shown.AddFollowUp(card, ErrorFingerprint.Of(exception)); }
-            catch (Exception counting) { Report(counting, fatal: false, card); }
+            else
+            {
+                // No report of its own, but not without trace.
+                try { AppLog.Write($"Error with no report of its own (too many on one card): card {card.Id}; fingerprint {code}"); }
+                catch (Exception) { }
+            }
+            try { shown.AddFollowUp(card, code, reported); }
+            catch (Exception counting)
+            {
+                // A subscriber to the count threw. Logged, not reported: a report per error here would have no cap.
+                try { AppLog.Write($"Counting an error on the card failed: {counting.GetType().Name}"); }
+                catch (Exception) { }
+            }
             return true;
         }
         var earlier = shown is null ? 0 : shown.EarlierErrors + shown.MoreErrors + 1;
@@ -270,6 +330,8 @@ public sealed class CrashReporter(CrashLog log)
         }
         catch (Exception showing) { Report(showing, fatal: false, card); }
         _shown = main.Notice;
+        // The card's Copy button reads this file: later reports must not tidy it away.
+        Log.Pin(_shown?.LogPath);
         return _shown is not null;
     }
 
