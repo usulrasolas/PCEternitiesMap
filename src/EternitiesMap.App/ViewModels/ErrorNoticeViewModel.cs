@@ -20,8 +20,9 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
 
     public ErrorNoticeViewModel(ErrorCard card, string? details, string? logPath, Action dismiss, Action? quit,
         Func<string, Task<bool>>? openFolder, Func<string, Task<bool>>? copy = null, Func<Uri, Task<bool>>? open = null,
-        string? fingerprint = null)
+        string? fingerprint = null, int earlierErrors = 0)
     {
+        EarlierErrors = Math.Max(0, earlierErrors);
         Fingerprint = string.IsNullOrWhiteSpace(fingerprint) ? null : fingerprint.Trim();
         Card = card;
         Details = details;
@@ -46,7 +47,38 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
     public string FingerprintText => Fingerprint is null ? "" : $"Error code {Fingerprint}";
 
     /// <summary>The panel under the card has something to say: where the report is, the error's code, or both.</summary>
-    public bool HasReportInfo => HasLog || HasFingerprint;
+    public bool HasReportInfo => HasLog || HasFingerprint || HasMore;
+
+    /// <summary>Errors that were on screen or counted before this one took their place (it is more severe).</summary>
+    public int EarlierErrors { get; }
+
+    /// <summary>Errors that arrived while this card was up; they are counted here and do not replace it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMore), nameof(MoreText), nameof(HasReportInfo))]
+    private int _moreErrors;
+
+    private string? _latest;
+
+    public bool HasMore => MoreErrors > 0 || EarlierErrors > 0;
+
+    /// <summary>"+2 more errors since this one (latest: …)" and/or "1 error before this one"; empty when there are none.</summary>
+    public string MoreText
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (EarlierErrors > 0) parts.Add($"{EarlierErrors} less serious {(EarlierErrors == 1 ? "error" : "errors")} came before this one");
+            if (MoreErrors > 0) parts.Add($"+{MoreErrors} more {(MoreErrors == 1 ? "error" : "errors")} since this one (latest: {_latest})");
+            return parts.Count == 0 ? "" : string.Join("; ", parts) + ". Their reports are in the log folder.";
+        }
+    }
+
+    /// <summary>Counts an error that arrived while this card is up.</summary>
+    public void AddFollowUp(ErrorCard card, string? fingerprint)
+    {
+        _latest = string.IsNullOrWhiteSpace(fingerprint) ? card.Name : $"{card.Name}, error code {fingerprint}";
+        MoreErrors++;
+    }
     public bool CanQuit { get; }
     /// <summary>Shown on screen (and so in screenshots): the path with the home folder and user name taken out.</summary>
     public string LogText => LogPath is null ? "" : $"Crash report saved to {Redactor.Machine.Redact(LogPath)}";

@@ -73,8 +73,19 @@ public sealed class CrashReporter(CrashLog log)
     private Exception? _lastFatal;
     private MainWindowViewModel? _main;
     private Action? _quit;
-    private int _repeats;
     private ErrorNoticeViewModel? _shown;
+    private readonly List<long> _burst = [];
+    private int _followUpReports;
+
+    /// <summary>This many errors within <see cref="LoopWindow"/>, with a card up, is a loop and not a run of bad luck.</summary>
+    internal const int LoopCount = 3;
+    internal static readonly TimeSpan LoopWindow = TimeSpan.FromSeconds(2);
+
+    /// <summary>Errors that arrive while a card is up and still get a report of their own.</summary>
+    internal const int MaxFollowUpReports = 5;
+
+    /// <summary>The clock the loop guard measures with (monotonic); tests replace it.</summary>
+    internal TimeProvider Time { get; set; } = TimeProvider.System;
 
     /// <summary>
     /// Writes a report; null when it couldn't be written. A fatal exception already reported is not written again.
@@ -182,7 +193,8 @@ public sealed class CrashReporter(CrashLog log)
     {
         _main = main;
         _quit = quit;
-        _repeats = 0;
+        _burst.Clear();
+        _followUpReports = 0;
         _shown = null;
         Dispatcher.UIThread.UnhandledException += OnUiException;
         return new Unsubscribe(() => Dispatcher.UIThread.UnhandledException -= OnUiException);
@@ -197,9 +209,11 @@ public sealed class CrashReporter(CrashLog log)
     /// The one way an exception becomes an error card: writes the report, then shows the card
     /// <paramref name="cardId"/> with <paramref name="details"/>, the report and what to do next (Quit is offered
     /// from <see cref="ErrorSeverity.Degraded"/> up). True when the exception is dealt with. Never throws.
+    /// While a card raised here is still up, a further error does not replace it: it is counted on that card
+    /// ("+1 more"), unless it is more severe, in which case it takes the card's place.
     /// False (leave it unhandled: the process ends, reported as fatal) when no window is being watched, or when
-    /// errors keep coming while a card raised here is already up — e.g. one thrown while drawing it — so the app
-    /// can't loop.
+    /// <see cref="LoopCount"/> errors arrive within <see cref="LoopWindow"/> while a card raised here is up — e.g.
+    /// one thrown each time the card is drawn — so the app can't loop.
     /// </summary>
     public bool Raise(string cardId, Exception exception, string? details)
     {
@@ -209,14 +223,37 @@ public sealed class CrashReporter(CrashLog log)
             Report(exception, fatal: false, card);
             return false;
         }
-        _repeats = _shown is not null && ReferenceEquals(main.Notice, _shown) ? _repeats + 1 : 0;
-        if (_repeats >= 2)
+        // A card raised here that is still up: this error comes on top of it.
+        var shown = _shown is not null && ReferenceEquals(main.Notice, _shown) ? _shown : null;
+        if (shown is null)
+        {
+            _burst.Clear();
+            _followUpReports = 0;
+        }
+        _burst.Add(Time.GetTimestamp());
+        if (_burst.Count > LoopCount) _burst.RemoveAt(0);
+        if (shown is not null && _burst.Count == LoopCount && Time.GetElapsedTime(_burst[0], _burst[^1]) <= LoopWindow)
         {
             // Leave it unhandled (the process ends): record it as fatal now so the process handler's
             // duplicate for the same exception is suppressed.
             Report(exception, fatal: true, card);
             return false;
         }
+        if (shown is not null && card.Severity <= shown.Card.Severity)
+        {
+            // The first error stays on screen: it is the one closest to the cause, and its report is the one the
+            // buttons copy. Later ones are counted beside it. Only so many get a report of their own, so a slow
+            // stream of them cannot push the first report out of the folder (only the newest reports are kept).
+            if (_followUpReports < MaxFollowUpReports)
+            {
+                _followUpReports++;
+                Report(exception, fatal: false, card);
+            }
+            try { shown.AddFollowUp(card, ErrorFingerprint.Of(exception)); }
+            catch (Exception counting) { Report(counting, fatal: false, card); }
+            return true;
+        }
+        var earlier = shown is null ? 0 : shown.EarlierErrors + shown.MoreErrors + 1;
         var path = Report(exception, fatal: false, card);
         // Raise is called from exception filters, where anything thrown is swallowed and read as "not handled": the
         // original exception would then travel on and be raised a second time, under the wrong card. So a failure
@@ -225,7 +262,12 @@ public sealed class CrashReporter(CrashLog log)
         // loop the guard exists for.
         // What is shown is cleaned like the report: the details are an exception message (paths, names), they are
         // screenshotted, and they become the title of a public GitHub issue.
-        try { main.ShowNotice(card, Clean(details), path, card.Severity >= ErrorSeverity.Degraded ? _quit : null, ErrorFingerprint.Of(exception)); }
+        try
+        {
+            // A worse error than the one on screen takes its place (it may need Quit), and says what came before it.
+            main.ShowNotice(card, Clean(details), path, card.Severity >= ErrorSeverity.Degraded ? _quit : null,
+                ErrorFingerprint.Of(exception), earlier);
+        }
         catch (Exception showing) { Report(showing, fatal: false, card); }
         _shown = main.Notice;
         return _shown is not null;

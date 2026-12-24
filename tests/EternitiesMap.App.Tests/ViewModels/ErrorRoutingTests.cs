@@ -524,6 +524,27 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.Equal("Couldn't open the crash report folder", withError.Toasts.Log[0].Text);
     }
 
+    [Fact]
+    public void ReloadingCardSets_WritesItsWarningsToTheAppLog()
+    {
+        var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        _f.WritePack(_f.BuiltIn, "one", StartMenuFixture.Pack("one"));
+        var vm = _f.Menu();
+        Assert.DoesNotContain(reporter.AppLog.Tail(50), l => l.Contains("reload", StringComparison.OrdinalIgnoreCase));
+
+        _f.WritePack(_f.BuiltIn, "broken", "{ not json");
+        vm.ReloadPacksCommand.Execute(null);
+
+        var lines = reporter.AppLog.Tail(50);
+        Assert.Contains(lines, l => l.EndsWith("Card sets reloaded: 1 warning(s)"));
+        Assert.Contains(lines, l => l.Contains("Reload warning: ") && l.Contains("broken"));
+
+        // A clean reload says so too.
+        Directory.Delete(Path.Combine(_f.BuiltIn, "broken"), true);
+        vm.ReloadPacksCommand.Execute(null);
+        Assert.EndsWith("Card sets reloaded: 0 warning(s)", reporter.AppLog.Tail(1)[0]);
+    }
+
     private sealed record UnmappedEvent : GameEvent;
     private sealed record OtherUnmappedEvent : GameEvent;
 

@@ -73,4 +73,38 @@ public sealed class ErrorLayerTests : IDisposable
         Assert.False(Text(window, "ErrorFingerprint").IsEffectivelyVisible);
         Assert.False(Text(window, "ErrorLogPath").IsEffectivelyVisible);
     }
+    [AvaloniaFact]
+    public void MoreErrors_AppearOnThePanel_WhenOneIsCounted_AndNotBefore()
+    {
+        var (window, main) = Show();
+        main.ShowNotice(ErrorCards.Get(ErrorCards.MajorLogic), "boom", "/tmp/crash.txt", null, "1a2b3c4d");
+        TextBlock More()
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            return window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ErrorMore");
+        }
+        Assert.False(More().IsEffectivelyVisible);
+
+        main.Notice!.AddFollowUp(ErrorCards.Get(ErrorCards.Unhandled), "deadbeef");
+
+        var more = More();
+        Assert.True(more.IsEffectivelyVisible);
+        Assert.Equal("+1 more error since this one (latest: Something Has Gone Wrong, error code deadbeef). Their reports are in the log folder.", more.Text);
+        var panel = more.GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("panel"));
+        Assert.Contains(panel, Text(window, "ErrorFingerprint").GetVisualAncestors());
+    }
+
+    [AvaloniaFact]
+    public void MoreErrors_OnACardWithNoReportOrCode_StillShowThePanel()
+    {
+        var (window, main) = Show();
+        main.ShowNotice(ErrorCards.Get(ErrorCards.NoPlanes), "nothing enabled");
+        main.Notice!.AddFollowUp(ErrorCards.Get(ErrorCards.Unhandled), null);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var more = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ErrorMore");
+        Assert.True(more.IsEffectivelyVisible);
+        Assert.Contains("(latest: Something Has Gone Wrong)", more.Text);
+    }
 }

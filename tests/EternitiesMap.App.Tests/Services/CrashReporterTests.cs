@@ -323,6 +323,153 @@ public sealed class CrashReporterTests : IDisposable
         Assert.Contains("Error card (shown, or only named): (none)", File.ReadAllText(path));
     }
 
+    /// <summary>A monotonic clock the test moves by hand.</summary>
+    private sealed class ManualTime : TimeProvider
+    {
+        private long _ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _ticks;
+        public void Advance(TimeSpan by) => _ticks += by.Ticks;
+    }
+
+    [AvaloniaFact]
+    public void Raise_WhileACardIsUp_LaterErrorsAreCountedOnIt_AndTheFirstStaysOnScreen()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("first"), "first"));
+        var first = main.Notice!;
+        Assert.False(first.HasMore);
+        Assert.Equal("", first.MoreText);
+        var changed = new List<string?>();
+        first.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        // Slowly: bad luck, not a loop.
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("second"), "second"));
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.MinorLogic, Thrown("third"), "third"));
+
+        Assert.Same(first, main.Notice);
+        Assert.Equal("first", first.Details);
+        Assert.Equal(2, first.MoreErrors);
+        Assert.True(first.HasMore);
+        Assert.StartsWith("+2 more errors since this one (latest: Minor Universal Correction, error code ", first.MoreText);
+        Assert.EndsWith("Their reports are in the log folder.", first.MoreText);
+        Assert.Contains(nameof(ErrorNoticeViewModel.MoreText), changed);
+        Assert.Contains(nameof(ErrorNoticeViewModel.HasMore), changed);
+        Assert.Equal(3, Directory.GetFiles(_dir, "crash-*.txt").Length);
+        Assert.Empty(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
+    }
+
+    [AvaloniaFact]
+    public void Raise_WhileACardIsUp_OnlySoManyLaterErrorsGetAReport_SoTheFirstReportIsNotPushedOut()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("first"), null));
+        var firstReport = main.Notice!.LogPath!;
+
+        for (var i = 0; i < CrashLog.KeepReports + 10; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(10));
+            Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("later " + i), null));
+        }
+
+        Assert.Equal(CrashLog.KeepReports + 10, main.Notice!.MoreErrors);
+        Assert.Equal(1 + CrashReporter.MaxFollowUpReports, Directory.GetFiles(_dir, "crash-*.txt").Length);
+        Assert.True(File.Exists(firstReport));
+    }
+
+    [AvaloniaFact]
+    public void Raise_WhileACardIsUp_AWorseErrorTakesItsPlace_WithQuit_AndSaysWhatCameBefore()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+        Assert.True(reporter.Raise(ErrorCards.MinorLogic, Thrown("small"), "small"));
+        Assert.False(main.Notice!.CanQuit);
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.MinorLogic, Thrown("small again"), "small again"));
+        Assert.Equal(1, main.Notice.MoreErrors);
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("big"), "big"));
+
+        Assert.Equal(ErrorCards.MajorLogic, main.Notice!.Card.Id);
+        Assert.Equal("big", main.Notice.Details);
+        Assert.True(main.Notice.CanQuit);
+        Assert.Equal(2, main.Notice.EarlierErrors);
+        Assert.Equal(0, main.Notice.MoreErrors);
+        Assert.Equal("2 less serious errors came before this one. Their reports are in the log folder.", main.Notice.MoreText);
+
+        // An equally severe one after that is counted on the worse card.
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("same"), "same"));
+        Assert.Equal(ErrorCards.MajorLogic, main.Notice.Card.Id);
+        Assert.StartsWith("2 less serious errors came before this one; +1 more error since this one (latest: Something Has Gone Wrong", main.Notice.MoreText);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0.0, false)]  // three at once: a loop
+    [InlineData(0.9, false)]  // three inside the window
+    [InlineData(1.5, true)]   // the third falls outside the window: counted, not fatal
+    public void Raise_LoopGuard_IsAboutHowFastErrorsCome_NotHowMany(double secondsBetween, bool thirdIsHandled)
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("1"), null));
+        time.Advance(TimeSpan.FromSeconds(secondsBetween));
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("2"), null));
+        time.Advance(TimeSpan.FromSeconds(secondsBetween));
+        Assert.Equal(thirdIsHandled, reporter.Raise(ErrorCards.Unhandled, Thrown("3"), null));
+
+        Assert.Equal(thirdIsHandled ? 0 : 1, Directory.GetFiles(_dir, "crash-*-fatal.txt").Length);
+    }
+
+    [AvaloniaFact]
+    public void Raise_AfterTheCardIsDismissed_TheNextErrorGetsItsOwnCard_AndTheCountsStartAgain()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var time = new ManualTime();
+        var reporter = new CrashReporter(new CrashLog(_dir)) { Time = time };
+        using var watch = reporter.WatchUiThread(main, () => { });
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("1"), "one"));
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("2"), "two"));
+        main.Notice!.DismissCommand.Execute(null);
+
+        // At once, but with no card up: not a loop.
+        Assert.True(reporter.Raise(ErrorCards.Unhandled, Thrown("3"), "three"));
+
+        Assert.Equal("three", main.Notice!.Details);
+        Assert.False(main.Notice.HasMore);
+    }
+
+    [Fact]
+    public void PreviousSessionText_SaysItMayNotHaveClosed_WithoutClaimingAFault_AndWithACleanedPath()
+    {
+        var reporter = new CrashReporter(new CrashLog(_dir, () => DateTime.UtcNow, new Redactor(Path.GetDirectoryName(_dir), "nobody-here", false)));
+        var started = new DateTime(2026, 12, 24, 20, 0, 0, DateTimeKind.Utc);
+
+        var text = EternitiesMap.App.App.PreviousSessionText(new PreviousSession(1, started, "v"), reporter);
+
+        Assert.StartsWith("Eternities Map may not have closed properly last time (the session started " +
+            started.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ").", text);
+        Assert.Contains("No crash report was written", text);
+        Assert.Contains("Nothing needs doing", text);
+        Assert.EndsWith("~" + Path.DirectorySeparatorChar + Path.GetFileName(_dir) + Path.DirectorySeparatorChar + "app.log", text);
+        Assert.DoesNotContain("(the session started", EternitiesMap.App.App.PreviousSessionText(new PreviousSession(1, null, null), reporter));
+    }
+
     [Fact]
     public void EnsureInstalled_SetsCurrentAndInstallsProcessHandlersExactlyOnce()
     {

@@ -40,7 +40,7 @@ Each archive is self-contained (no .NET install required), works offline with th
 - Named counters with automatic upkeep/chaos/enter/threshold behaviours where packs declare them.
 - Optional 2–12 player turn tracker with upkeep triggers, extra turns, active-player overrides, and player removal.
 - Bundled card images, plus an opt-in Scryfall high-resolution image downloader/cache (the game never waits for the network).
-- 12 themed error cards bundled with the app: 9 are wired into the UI: `NoPlanes`, `Unhandled`, `CriticalLogic`, `MajorLogic`, `MinorLogic`, and four stand-ins (`InvalidPlane`, `InvalidPhenomenon`, `CriticalPlanar`, `CriticalPhenomenon`) that take the place of a card whose behaviour failed, so the game can go on without it; the other 3 are data/gallery-only for now. Local crash reports are written under the user data folder.
+- 12 themed error cards bundled with the app: 10 are wired into the UI: `NoPlanes`, `Unhandled`, `CriticalLogic`, `MajorLogic`, `MinorLogic`, `ExpectedException` (the last session may not have closed properly), and four stand-ins (`InvalidPlane`, `InvalidPhenomenon`, `CriticalPlanar`, `CriticalPhenomenon`) that take the place of a card whose behaviour failed, so the game can go on without it; the other 2 are data/gallery-only for now. Local crash reports are written under the user data folder.
 
 ## Run from source, build and test
 
