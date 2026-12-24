@@ -44,7 +44,8 @@ public sealed class Game
             {
                 if (!registry.TryCreate(def, out var behaviour, out var error))
                     throw new GameSetupException($"Card \"{card.Id}\": {error}");
-                list.Add(behaviour!);
+                // Guarded: a behaviour that throws names its card, and a card switched off stops running (see Quarantined).
+                list.Add(new GuardedBehaviour(card, behaviour!, () => _quarantinedIds.Contains(card.Id)));
             }
             built[card.Id] = list;
         }
@@ -67,18 +68,43 @@ public sealed class Game
         _walk = new WalkEngine(State, settings, random, Behaviours, CreateContext, _phenomena);
     }
 
+    private readonly HashSet<string> _quarantinedIds = new(StringComparer.Ordinal);
+    private readonly List<CardDef> _quarantined = [];
+
+    /// <summary>
+    /// Cards whose behaviour threw, in the order it happened. Each stays where it is (deck, map, pool) but its
+    /// behaviours no longer run, for the rest of the game: undo does not bring them back, because the bug would
+    /// come back with them.
+    /// </summary>
+    public IReadOnlyList<CardDef> Quarantined => _quarantined.AsReadOnly();
+
+    public bool IsQuarantined(CardDef card) => _quarantinedIds.Contains(card.Id);
+
+    /// <summary>Puts the state back as it was and switches the failing card off, so the action can be tried again.</summary>
+    private void RecoverFrom(BehaviourFailedException failure, GameState before)
+    {
+        State.RestoreFrom(before);
+        if (_quarantinedIds.Add(failure.Card.Id)) _quarantined.Add(failure.Card);
+    }
+
     private const int UndoDepth = 20;
     private readonly List<(GameState State, string Description)> _undo = [];
 
     /// <summary>
     /// Runs <paramref name="action"/>; when it succeeds, the state from before it ran becomes an undo snapshot.
-    /// When it throws, the state is put back as it was and the exception propagates.
+    /// When it throws, the state is put back as it was and the exception propagates; when a card's behaviour threw
+    /// (<see cref="BehaviourFailedException"/>), that card is also switched off first.
     /// </summary>
     private ActionResult Undoable(string description, Func<ActionResult> action)
     {
         var before = State.Clone();
         ActionResult result;
         try { result = action(); }
+        catch (BehaviourFailedException failure)
+        {
+            RecoverFrom(failure, before);
+            throw;
+        }
         catch
         {
             State.RestoreFrom(before);
@@ -150,6 +176,11 @@ public sealed class Game
                 result = result with { Events = events };
             }
         }
+        catch (BehaviourFailedException failure)
+        {
+            RecoverFrom(failure, before);
+            throw;
+        }
         catch
         {
             State.RestoreFrom(before);
@@ -190,8 +221,21 @@ public sealed class Game
     internal BehaviourContext CreateContext(List<GameEvent> events) =>
         new(State, events, _packSettings, Behaviours, State.Turns?.Active);
 
-    /// <summary>Null when <see cref="RollChaos"/> is allowed.</summary>
+    /// <summary>
+    /// Null when <see cref="RollChaos"/> is allowed. Never throws: this is read to draw the Chaos button, outside any
+    /// action, where a card's failing requirement could not be put right. Such a card leaves the button enabled, so
+    /// that rolling chaos meets the failure inside an action, which switches the card off.
+    /// </summary>
     public string? ChaosBlockedReason
+    {
+        get
+        {
+            try { return ChaosBlocked; }
+            catch (BehaviourFailedException) { return null; }
+        }
+    }
+
+    private string? ChaosBlocked
     {
         get
         {
@@ -213,7 +257,7 @@ public sealed class Game
 
     private ActionResult RollChaosCore()
     {
-        var blocked = ChaosBlockedReason;
+        var blocked = ChaosBlocked;
         if (blocked is not null) return ActionResult.Refused(blocked);
 
         var events = new List<GameEvent>();

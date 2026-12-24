@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:auto="using:Avalonia.Automation"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
+             xmlns:p="using:EternitiesMap.App.Presentation"
              xmlns:controls="using:EternitiesMap.App.Controls"
              x:Class="EternitiesMap.App.Controls.CardView"
              x:DataType="vm:CellViewModel"
@@ -30,8 +31,15 @@
           <DataTemplate x:DataType="vm:CardTile">
             <Border Name="Tile" ClipToBounds="True">
               <Panel>
-                <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
-                <Border Name="NameBackdrop" Classes="nameplate" IsVisible="{Binding IsPlaceholder}"
+                <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform"
+                       IsVisible="{Binding ShowsImage}" />
+                <!-- A card the engine switched off (its behaviour threw) is drawn as its stand-in error card. -->
+                <ContentControl Name="StandIn" Content="{Binding StandIn}" IsVisible="{Binding IsStandIn}">
+                  <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="p:ErrorCard"><controls:ErrorCardView /></DataTemplate>
+                  </ContentControl.ContentTemplate>
+                </ContentControl>
+                <Border Name="NameBackdrop" Classes="nameplate" IsVisible="{Binding ShowsName}"
                         VerticalAlignment="Center" Padding="{DynamicResource Pad.Nameplate}">
                   <TextBlock Name="PlaceholderName" Text="{Binding Name}" FontSize="{DynamicResource CardFontSize}"
                              TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
