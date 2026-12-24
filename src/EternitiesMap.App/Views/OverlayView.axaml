@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:app="using:EternitiesMap.App"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:auto="using:Avalonia.Automation"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
@@ -102,7 +103,7 @@
                               ToolTip.Tip="{Binding Counter.DisabledReason}" ToolTip.ShowOnDisabled="True" />
                     </Border>
                   </StackPanel>
-                  <Button Content="Card details" Command="{Binding CardDetailsCommand}" IsVisible="{Binding HasCardDetails}" />
+                  <Button Content="{x:Static app:Strings.Overlay_CardDetails}" Command="{Binding CardDetailsCommand}" IsVisible="{Binding HasCardDetails}" />
                 </StackPanel>
               </StackPanel>
             </DataTemplate>

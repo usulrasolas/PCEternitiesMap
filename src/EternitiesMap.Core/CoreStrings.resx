@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Undo_BeginWalk" xml:space="preserve"><value>Begin planeswalk</value></data>
+  <data name="Undo_CancelWalk" xml:space="preserve"><value>Cancel planeswalk</value></data>
+  <data name="Undo_Walk" xml:space="preserve"><value>Planeswalk</value></data>
+  <data name="Undo_Counter" xml:space="preserve"><value>Counter change</value></data>
+  <data name="Undo_Chaos" xml:space="preserve"><value>Chaos</value></data>
+  <data name="Undo_Choice" xml:space="preserve"><value>Choice</value></data>
+  <data name="Undo_NextTurn" xml:space="preserve"><value>Next turn</value></data>
+  <data name="Undo_ExtraTurn" xml:space="preserve"><value>Extra turn</value></data>
+  <data name="Undo_SetActive" xml:space="preserve"><value>Set active player</value></data>
+  <data name="Undo_RemovePlayer" xml:space="preserve"><value>Remove player</value></data>
+  <data name="Game_FinishStep" xml:space="preserve"><value>Finish the current step first</value></data>
+  <data name="Game_CardNotOnMap" xml:space="preserve"><value>That card isn't on the map</value></data>
+  <data name="Game_DeckTooSmallForChaos" xml:space="preserve"><value>The planar deck has too few cards for this chaos ability</value></data>
+  <data name="Undo_Nothing" xml:space="preserve"><value>Nothing to undo</value></data>
+  <data name="Game_InvalidChoice" xml:space="preserve"><value>That isn't one of the choices</value></data>
+  <data name="Game_NothingToChoose" xml:space="preserve"><value>Nothing to choose right now</value></data>
+  <data name="Turns_Off" xml:space="preserve"><value>Turn tracking is off</value></data>
+  <data name="Turns_NoPlayer" xml:space="preserve"><value>No player named {0}</value></data>
+  <data name="Turns_ExtraAlreadySet" xml:space="preserve"><value>An extra turn is already set for {0}</value></data>
+  <data name="Turns_LastPlayer" xml:space="preserve"><value>Can't remove the last player</value></data>
+  <data name="Turns_BlankName" xml:space="preserve"><value>Player names can't be blank.</value></data>
+  <data name="Turns_DuplicateName" xml:space="preserve"><value>Player names must be distinct.</value></data>
+  <data name="Turns_PlayerCount" xml:space="preserve"><value>A game needs 2 to 12 players.</value></data>
+  <data name="Walk_NotStarted" xml:space="preserve"><value>The game has not started</value></data>
+  <data name="Walk_AlreadyStarted" xml:space="preserve"><value>The game has already started</value></data>
+  <data name="Walk_NoPlanesInDeck" xml:space="preserve"><value>No plane could be placed — the deck has no planes</value></data>
+  <data name="Walk_Unreachable" xml:space="preserve"><value>No plane can be reached</value></data>
+  <data name="Walk_NothingToCancel" xml:space="preserve"><value>No planeswalk to cancel</value></data>
+  <data name="Walk_StartFirst" xml:space="preserve"><value>Start a planeswalk first</value></data>
+  <data name="Walk_NotFromHere" xml:space="preserve"><value>That plane can't be reached from here</value></data>
+  <data name="Reset_Walk" xml:space="preserve"><value>Planeswalk</value></data>
+  <data name="Reset_TooFar" xml:space="preserve"><value>Too far away</value></data>
+  <data name="Reset_Returned" xml:space="preserve"><value>Returned to the deck</value></data>
+  <data name="Walk_NoPlaneDrawn" xml:space="preserve"><value>No plane could be drawn — the planeswalk is cancelled</value></data>
+  <data name="Reset_WalkedAway" xml:space="preserve"><value>Planeswalked away</value></data>
+  <data name="Pick_ToTop" xml:space="preserve"><value>Choose the plane to put on top of the planar deck</value></data>
+  <data name="Forced_Unnamed" xml:space="preserve"><value>{0} has {1} counters — planeswalk now</value></data>
+  <data name="Forced_Named" xml:space="preserve"><value>{0} has {1} {2} counters — planeswalk now</value></data>
+  <data name="Text_Counters" xml:space="preserve"><value>counters</value></data>
+  <data name="Text_ActivePlayer" xml:space="preserve"><value>the active player</value></data>
+</root>

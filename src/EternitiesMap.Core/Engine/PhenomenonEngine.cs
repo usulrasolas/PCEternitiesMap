@@ -20,8 +20,8 @@ internal sealed class PhenomenonEngine(
     Func<List<GameEvent>, BehaviourContext> createContext,
     Action<Coord, bool, List<GameEvent>> completeWalk)
 {
-    private const string Invalid = "That isn't one of the choices";
-    private const string NoPlane = "No plane could be drawn — the planeswalk is cancelled";
+    private static string Invalid => CoreStrings.Game_InvalidChoice;
+    private static string NoPlane => CoreStrings.Walk_NoPlaneDrawn;
 
     /// <summary>Walks to a validated target, unless a phenomenon is met first (then the walk is suspended).</summary>
     public void Walk(Coord target, bool hellride, List<GameEvent> events)

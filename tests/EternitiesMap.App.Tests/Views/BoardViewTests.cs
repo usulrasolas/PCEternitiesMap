@@ -2305,6 +2305,40 @@ public class BoardViewTests
         Assert.Equal(bCard.Id, ((ZoomCard)focused.DataContext!).Card.Id);
     }
 
+    [AvaloniaFact]
+    public void PlaneswalkSymbol_FollowsTheState_NotTheLabelText()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        var button = Named<Button>(view, "PlaneswalkButton");
+
+        vm.PlaneswalkLabel = "Cancel"; // as a translation might read while nothing is being chosen
+        window.UpdateLayout();
+
+        Assert.True(button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().IsVisible);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("stay")]
+    [InlineData("close")]
+    public void Overlay_DefaultButton_IsChosenById_NotByLabel(string expected)
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        vm.Overlay = expected == "stay"
+            ? new ConfirmOverlay("?", [new OverlayButton("leave", "x", vm.UndoCommand), new OverlayButton("stay", "y", vm.ToggleLogCommand)])
+            : new ZoomOverlay("?", [], [new OverlayButton("other", "x", vm.ToggleLogCommand), new OverlayButton("close", "y", vm.ToggleLogCommand)]);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var overlay = view.GetVisualDescendants().OfType<OverlayView>().Single();
+        overlay.FocusDefault();
+        Dispatcher.UIThread.RunJobs();
+
+        var focused = Assert.IsType<Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Equal(expected, ((OverlayButton)focused.DataContext!).Id);
+    }
+
     [AvaloniaTheory]
     [InlineData(1280, 720)]
     [InlineData(1920, 1080)]
@@ -2319,7 +2353,7 @@ public class BoardViewTests
             var cards = Enumerable.Range(0, count)
                 .Select(i => new OverlayCard(Plane($"Card {i}"), $"img:{i}")).ToList();
             vm.Overlay = new PickOverlay("Choose the plane to put on top of the planar deck", cards,
-                [new OverlayButton("Undo", vm.UndoCommand)]);
+                [new OverlayButton("undo", "Undo", vm.UndoCommand)]);
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();

@@ -30,16 +30,18 @@ internal sealed class ThresholdPlaneswalk(BehaviourParams p) : IBehaviour
         var card = ctx.Format("{card}", self);
         var counters = ctx.Format("{counters}", self);
         var counterName = ctx.Format("{counterName}", self);
-        var label = string.Equals(counterName, "counters", StringComparison.OrdinalIgnoreCase) ? counterName
-            : string.Equals(counterName, "counter", StringComparison.OrdinalIgnoreCase) ? "counters"
-            : $"{counterName} counters";
-        return $"{card} has {counters} {label} — planeswalk now";
+        var unnamed = string.IsNullOrWhiteSpace(self.CounterName)
+            || counterName.Equals("counter", StringComparison.OrdinalIgnoreCase)
+            || counterName.Equals("counters", StringComparison.OrdinalIgnoreCase);
+        return unnamed
+            ? string.Format(CoreStrings.Forced_Unnamed, card, counters)
+            : string.Format(CoreStrings.Forced_Named, card, counters, counterName);
     }
 
     public void OnLeaveActive(IBehaviourContext ctx, CardDef self)
     {
         var count = ctx.SettingInt(self, _count);
         if (count > 0 && ctx.GetCounters(self) >= count && ctx.Setting(self, _resetAfter))
-            ctx.SetCounters(self, 0, "Planeswalked away");
+            ctx.SetCounters(self, 0, CoreStrings.Reset_WalkedAway);
     }
 }

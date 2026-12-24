@@ -9,8 +9,8 @@ public sealed record AssembledDeck(IReadOnlyList<CardDef> Cards, string? Reason)
 
 public static class DeckAssembler
 {
-    private const string NothingEnabled = "No cards are enabled — turn on at least one card set";
-    private const string NoPlanes = "No planes are enabled — turn on at least one card set with planes";
+    private static string NothingEnabled => PackStrings.Deck_NothingEnabled;
+    private static string NoPlanes => PackStrings.Deck_NoPlanes;
 
     /// <summary>
     /// Cards of enabled packs in catalog order, without those whose required option or standard kind toggle

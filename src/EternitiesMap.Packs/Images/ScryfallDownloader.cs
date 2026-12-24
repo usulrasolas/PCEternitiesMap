@@ -27,14 +27,12 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
     /// <summary>Ids whose last answer cannot change by asking again soon.</summary>
     private readonly HashSet<string> _refusedIds = new(StringComparer.Ordinal);
 
-    private const string Unreachable = "Scryfall couldn't be reached";
-    private const string RateLimited = "Scryfall asked us to slow down";
-    private const string UnreachableMessage = "Scryfall couldn't be reached — using bundled images";
-    private const string RateLimitedMessage = "Scryfall asked us to slow down — using bundled images";
-    private const string TooManyImagesMessage = "Too many images to download at once — using bundled images";
-    private const string CouldNotSave = "couldn't save image";
-    private const string CouldNotSaveMessage = "Downloaded images couldn't be saved — using bundled images";
-    private const string RefusedMessage = "Scryfall refused these images — using bundled images";
+    private static string UnreachableMessage => PackStrings.Scryfall_UnreachableFallback;
+    private static string RateLimitedMessage => PackStrings.Scryfall_RateLimitedFallback;
+    private static string TooManyImagesMessage => PackStrings.Scryfall_TooMany;
+    private static string CouldNotSave => PackStrings.Scryfall_CouldNotSave;
+    private static string CouldNotSaveMessage => PackStrings.Scryfall_CouldNotSaveFallback;
+    private static string RefusedMessage => PackStrings.Scryfall_RefusedFallback;
     private const int MaxConsecutiveUnreachable = 5;
     /// <summary>Consecutive permanent refusals (e.g. a pack full of ids Scryfall doesn't know) before giving up.</summary>
     private const int MaxConsecutiveRefused = 20;
@@ -54,12 +52,13 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
     }
 
     /// <summary>Server-side trouble (unreachable, timeout, 5xx): worth retrying later, and a streak of it ends the run.</summary>
-    private static bool IsUnreachable(string error) =>
-        error == Unreachable || error.StartsWith("Scryfall returned 5", StringComparison.Ordinal);
+    internal static bool IsUnreachable(ScryfallErrorKind kind, int? status) =>
+        kind == ScryfallErrorKind.Unreachable || (kind == ScryfallErrorKind.HttpStatus && status is >= 500 and < 600);
 
     /// <summary>An answer about this id that asking again will not change.</summary>
-    private static bool IsRefused(string error) =>
-        !IsUnreachable(error) && error != RateLimited && error != CouldNotSave;
+    private static bool IsRefused(ScryfallErrorKind kind, int? status) =>
+        kind is not (ScryfallErrorKind.None or ScryfallErrorKind.RateLimited or ScryfallErrorKind.CouldNotSave)
+        && !IsUnreachable(kind, status);
 
     /// <summary>
     /// Upper bound on distinct valid Scryfall ids accepted in one run. Larger requests (e.g. a malformed or hostile
@@ -129,6 +128,8 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
             }
 
             string? error;
+            ScryfallErrorKind kind;
+            int? status;
             try
             {
                 if (cache.PathFor(id) is not null) { cached++; done++; Report(); continue; }
@@ -143,20 +144,20 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
                     return new DownloadSummary(downloaded, cached, failed, true, message);
                 }
 
-                error = result.Error;
-                if (error == RateLimited)
+                (error, kind, status) = (result.Error, result.Kind, result.Status);
+                if (kind == ScryfallErrorKind.RateLimited)
                 {
                     var hold = result.RetryAfter ?? ScryfallClient.MaxRateLimitHold;
                     lock (_memoryLock)
                         _rateLimitedUntil = _time.GetTimestamp() + (long)Math.Ceiling(hold.TotalSeconds * _time.TimestampFrequency);
                 }
-                else if (error is not null && IsRefused(error))
+                else if (IsRefused(kind, status))
                 {
                     lock (_memoryLock) _refusedIds.Add(id);
                 }
                 if (error is null)
                 {
-                    if (cache.Store(id, result.Bytes!) is null) error = CouldNotSave;
+                    if (cache.Store(id, result.Bytes!) is null) (error, kind) = (CouldNotSave, ScryfallErrorKind.CouldNotSave);
                     else
                     {
                         downloaded++;
@@ -176,16 +177,16 @@ public sealed class ScryfallDownloader(ScryfallClient client, ScryfallDiskCache 
             {
                 failed++;
                 lastError = error;
-                unreachableStreak = IsUnreachable(error) ? unreachableStreak + 1 : 0;
-                refusedStreak = IsRefused(error) ? refusedStreak + 1 : 0;
+                unreachableStreak = IsUnreachable(kind, status) ? unreachableStreak + 1 : 0;
+                refusedStreak = IsRefused(kind, status) ? refusedStreak + 1 : 0;
             }
             Report();
 
             // A 429 ends the run at once (asking again is what it told us not to do); a failed save would fail
             // for every image, so downloading the rest only to discard it is pointless.
             string? stopMessage = null;
-            if (error == RateLimited) stopMessage = RateLimitedMessage;
-            else if (error == CouldNotSave) stopMessage = CouldNotSaveMessage;
+            if (error is not null && kind == ScryfallErrorKind.RateLimited) stopMessage = RateLimitedMessage;
+            else if (error is not null && kind == ScryfallErrorKind.CouldNotSave) stopMessage = CouldNotSaveMessage;
             else if (unreachableStreak >= MaxConsecutiveUnreachable) stopMessage = UnreachableMessage;
             else if (refusedStreak >= MaxConsecutiveRefused) stopMessage = RefusedMessage;
             if (stopMessage is not null)

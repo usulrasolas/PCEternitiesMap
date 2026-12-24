@@ -12,6 +12,6 @@ internal sealed class OnLeaveReminder(BehaviourParams p) : IBehaviour
     {
         if (ctx.GetCounters(self) > 0 || !ctx.Setting(self, _onlyIfCounters))
             ctx.Emit(new Events.Reminder(self, ctx.Format(_message, self), true));
-        if (ctx.Setting(self, _resetAfter)) ctx.SetCounters(self, 0, "Planeswalked away");
+        if (ctx.Setting(self, _resetAfter)) ctx.SetCounters(self, 0, CoreStrings.Reset_WalkedAway);
     }
 }

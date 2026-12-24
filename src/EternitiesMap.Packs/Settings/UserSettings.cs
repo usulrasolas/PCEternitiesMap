@@ -6,6 +6,9 @@ public sealed record UserSettings
 {
     public GameSettings Game { get; init; } = new();
 
+    /// <summary>Two-letter interface language; empty (the default) follows the operating system.</summary>
+    public string Language { get; init; } = "";
+
     /// <summary>Spec §9 phase 1: off by default.</summary>
     public bool UseScryfallImages { get; init; }
 

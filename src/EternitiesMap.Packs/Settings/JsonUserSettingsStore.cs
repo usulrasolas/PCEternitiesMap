@@ -15,8 +15,8 @@ namespace EternitiesMap.Packs.Settings;
 public sealed class JsonUserSettingsStore : IUserSettingsStore
 {
     internal const int MaxSettingsBytes = 1024 * 1024;
-    private const string ResetWarning = "Your settings file couldn't be read and was reset to defaults";
-    private const string FieldWarning = "Some settings were reset to defaults";
+    private static string ResetWarning => PackStrings.Settings_Reset;
+    private static string FieldWarning => PackStrings.Settings_FieldsReset;
 
     private static readonly JsonDocumentOptions ReadOptions = new()
     {
@@ -56,7 +56,7 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
         try
         {
             if (Directory.Exists(_path))
-                return (new UserSettings(), $"{Path.GetFileName(_path)} is a folder, so settings can't be saved; remove or rename it");
+                return (new UserSettings(), string.Format(PackStrings.Settings_IsFolder, Path.GetFileName(_path)));
             if (!File.Exists(_path)) return (new UserSettings(), null);
             if (new FileInfo(_path).Length > MaxSettingsBytes) return Unreadable();
             text = _readAllText(_path);
@@ -76,6 +76,7 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
             var settings = new UserSettings
             {
                 Game = ReadGame(root, ref bad),
+                Language = ReadString(root, "language", ref bad),
                 UseScryfallImages = ReadBool(root, "useScryfallImages", false, ref bad),
                 PackEnabled = ReadBoolMap(root, "packEnabled", AsBool, ref bad),
                 Options = ReadBoolMap(root, "options", AsBool, ref bad),
@@ -114,7 +115,7 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
         {
             _copyFile(_path, badPath, true);
             _protectExisting = false;
-            return (new UserSettings(), $"{ResetWarning} (your old file was saved as {Path.GetFileName(badPath)})");
+            return (new UserSettings(), string.Format(PackStrings.Settings_ResetWithBackup, ResetWarning, Path.GetFileName(badPath)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -139,7 +140,7 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
-                    throw new IOException("Your settings file couldn't be backed up, so it wasn't overwritten", e);
+                    throw new IOException(PackStrings.Settings_NotBackedUp, e);
                 }
             }
             _protectExisting = false;
@@ -188,6 +189,15 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
             PhenomenonWalkChance = ReadPercent(g, "phenomenonWalkChance", d.PhenomenonWalkChance, ref bad),
             PhenomenonHellrideChance = ReadPercent(g, "phenomenonHellrideChance", d.PhenomenonHellrideChance, ref bad),
         };
+    }
+
+    /// <summary>The text value of <paramref name="name"/>; "" when absent, or (marked bad) when it isn't text.</summary>
+    private static string ReadString(JsonElement parent, string name, ref bool bad)
+    {
+        if (!parent.TryGetProperty(name, out var e)) return "";
+        if (e.ValueKind == JsonValueKind.String) return e.GetString() ?? "";
+        bad = true;
+        return "";
     }
 
     private static bool ReadBool(JsonElement parent, string name, bool fallback, ref bool bad)

@@ -147,7 +147,7 @@ public sealed class Game
             : result;
 
     /// <summary>Null when <see cref="Undo"/> is allowed.</summary>
-    public string? UndoBlockedReason => _undo.Count == 0 ? "Nothing to undo" : null;
+    public string? UndoBlockedReason => _undo.Count == 0 ? CoreStrings.Undo_Nothing : null;
 
     /// <summary>Restores the state from before the last successful action.</summary>
     public ActionResult Undo()
@@ -190,25 +190,25 @@ public sealed class Game
     }
 
     /// <summary>Sets Pending = ChoosingWalkTarget.</summary>
-    public ActionResult BeginWalk() => Undoable("Begin planeswalk", _walk.BeginWalk);
+    public ActionResult BeginWalk() => Undoable(CoreStrings.Undo_BeginWalk, _walk.BeginWalk);
 
     /// <summary>Cancels a planeswalk being chosen; chaos abilities queued behind it then run.</summary>
-    public ActionResult CancelWalk() => Undoable("Cancel planeswalk", () => ContinueChaos(_walk.CancelWalk()));
+    public ActionResult CancelWalk() => Undoable(CoreStrings.Undo_CancelWalk, () => ContinueChaos(_walk.CancelWalk()));
 
-    public ActionResult WalkTo(Coord target) => Undoable("Planeswalk", () => ContinueChaos(_walk.WalkTo(target)));
+    public ActionResult WalkTo(Coord target) => Undoable(CoreStrings.Undo_Walk, () => ContinueChaos(_walk.WalkTo(target)));
 
     /// <summary>Null when <see cref="BeginWalk"/> is allowed.</summary>
     public string? WalkBlockedReason => _walk.WalkBlockedReason;
 
     /// <summary>Manual counter adjustment for any card on the map; negative totals are allowed.</summary>
     public ActionResult AdjustCounter(string cardId, int delta) =>
-        delta == 0 ? AdjustCounterCore(cardId, delta) : Undoable("Counter change", () => AdjustCounterCore(cardId, delta));
+        delta == 0 ? AdjustCounterCore(cardId, delta) : Undoable(CoreStrings.Undo_Counter, () => AdjustCounterCore(cardId, delta));
 
     private ActionResult AdjustCounterCore(string cardId, int delta)
     {
-        if (State.Pending is not null) return ActionResult.Refused("Finish the current step first");
+        if (State.Pending is not null) return ActionResult.Refused(CoreStrings.Game_FinishStep);
         var card = State.Cells.SelectMany(kv => kv.Value).FirstOrDefault(c => c.Id == cardId);
-        if (card is null) return ActionResult.Refused("That card isn't on the map");
+        if (card is null) return ActionResult.Refused(CoreStrings.Game_CardNotOnMap);
 
         if (delta == 0) return new ActionResult(true, null, []);
 
@@ -239,12 +239,12 @@ public sealed class Game
     {
         get
         {
-            if (State.Pending is not null) return "Finish the current step first";
+            if (State.Pending is not null) return CoreStrings.Game_FinishStep;
             if (State.Active.Count == 0) return WalkEngine.NotStarted;
             // Merged planes resolve one after the other: a pending ability's held-out cards return to the deck
             // before the next card runs, so the largest single card requirement is enough.
             var needed = State.Active.Max(c => Behaviours.For(c).Select(b => b.RequiredDeckCardsForChaos).DefaultIfEmpty(0).Max());
-            return needed > State.Deck.Count ? "The planar deck has too few cards for this chaos ability" : null;
+            return needed > State.Deck.Count ? CoreStrings.Game_DeckTooSmallForChaos : null;
         }
     }
 
@@ -253,7 +253,7 @@ public sealed class Game
     /// emitted an event or set a Pending; otherwise the UI is told to zoom the card so the players can read it.
     /// When a card sets a Pending, the cards after it wait in <see cref="GameState.ChaosQueue"/> until it resolves.
     /// </summary>
-    public ActionResult RollChaos() => Undoable("Chaos", RollChaosCore);
+    public ActionResult RollChaos() => Undoable(CoreStrings.Undo_Chaos, RollChaosCore);
 
     private ActionResult RollChaosCore()
     {
@@ -300,14 +300,14 @@ public sealed class Game
     }
 
     /// <summary>Resolves the current Pending choice; each Pending type accepts its own ids.</summary>
-    public ActionResult Choose(string choiceId) => Undoable("Choice", () => ContinueChaos(ChooseCore(choiceId)));
+    public ActionResult Choose(string choiceId) => Undoable(CoreStrings.Undo_Choice, () => ContinueChaos(ChooseCore(choiceId)));
 
     private ActionResult ChooseCore(string choiceId)
     {
-        const string invalid = "That isn't one of the choices";
+        var invalid = CoreStrings.Game_InvalidChoice;
         return State.Pending switch
         {
-            null => ActionResult.Refused("Nothing to choose right now"),
+            null => ActionResult.Refused(CoreStrings.Game_NothingToChoose),
             RevealResolve reveal when choiceId == "done" => ResolveReveal(reveal),
             ScryTop scry when choiceId == "top" => FinishChoice(new CardMovedInDeck(scry.Card, true)),
             ScryTop when choiceId == "bottom" => ResolveScryBottom(),
@@ -340,13 +340,13 @@ public sealed class Game
 
     /// <summary>Null when a turn action is allowed.</summary>
     public string? NextTurnBlockedReason =>
-        State.Turns is null ? "Turn tracking is off"
+        State.Turns is null ? CoreStrings.Turns_Off
         : State.Active.Count == 0 ? WalkEngine.NotStarted
-        : State.Pending is not null ? "Finish the current step first"
+        : State.Pending is not null ? CoreStrings.Game_FinishStep
         : null;
 
     /// <summary>Advances to the next player (or the extra-turn override) and runs upkeep for every active card.</summary>
-    public ActionResult NextTurn() => Undoable("Next turn", NextTurnCore);
+    public ActionResult NextTurn() => Undoable(CoreStrings.Undo_NextTurn, NextTurnCore);
 
     private ActionResult NextTurnCore()
     {
@@ -368,7 +368,7 @@ public sealed class Game
     }
 
     /// <summary>Gives <paramref name="player"/> (default: the current active player) the next turn.</summary>
-    public ActionResult ExtraTurn(string? player = null) => Undoable("Extra turn", () => ExtraTurnCore(player));
+    public ActionResult ExtraTurn(string? player = null) => Undoable(CoreStrings.Undo_ExtraTurn, () => ExtraTurnCore(player));
 
     private ActionResult ExtraTurnCore(string? player)
     {
@@ -376,15 +376,15 @@ public sealed class Game
         var turns = State.Turns!;
         var requested = player?.Trim() ?? turns.Active;
         var canonical = turns.Resolve(requested);
-        if (canonical is null) return ActionResult.Refused($"No player named {requested}");
+        if (canonical is null) return ActionResult.Refused(string.Format(CoreStrings.Turns_NoPlayer, requested));
         if (turns.NextOverride is { } pending)
-            return ActionResult.Refused($"An extra turn is already set for {pending}");
+            return ActionResult.Refused(string.Format(CoreStrings.Turns_ExtraAlreadySet, pending));
         turns.SetOverride(canonical);
         return new ActionResult(true, null, [new ExtraTurnGranted(canonical)]);
     }
 
     /// <summary>Makes <paramref name="player"/> active without running upkeep.</summary>
-    public ActionResult SetActivePlayer(string player) => Undoable("Set active player", () => SetActivePlayerCore(player));
+    public ActionResult SetActivePlayer(string player) => Undoable(CoreStrings.Undo_SetActive, () => SetActivePlayerCore(player));
 
     private ActionResult SetActivePlayerCore(string player)
     {
@@ -392,13 +392,13 @@ public sealed class Game
         var turns = State.Turns!;
         var requested = player?.Trim() ?? "";
         var canonical = turns.Resolve(requested);
-        if (canonical is null) return ActionResult.Refused($"No player named {requested}");
+        if (canonical is null) return ActionResult.Refused(string.Format(CoreStrings.Turns_NoPlayer, requested));
         turns.SetActive(canonical);
         return new ActionResult(true, null, [new ActivePlayerSet(canonical)]);
     }
 
     /// <summary>Removes a player; removing the active player starts the next turn (upkeep runs).</summary>
-    public ActionResult RemovePlayer(string player) => Undoable("Remove player", () => RemovePlayerCore(player));
+    public ActionResult RemovePlayer(string player) => Undoable(CoreStrings.Undo_RemovePlayer, () => RemovePlayerCore(player));
 
     private ActionResult RemovePlayerCore(string player)
     {
@@ -406,8 +406,8 @@ public sealed class Game
         var turns = State.Turns!;
         var requested = player?.Trim() ?? "";
         var canonical = turns.Resolve(requested);
-        if (canonical is null) return ActionResult.Refused($"No player named {requested}");
-        if (turns.Players.Count == 1) return ActionResult.Refused("Can't remove the last player");
+        if (canonical is null) return ActionResult.Refused(string.Format(CoreStrings.Turns_NoPlayer, requested));
+        if (turns.Players.Count == 1) return ActionResult.Refused(CoreStrings.Turns_LastPlayer);
         var (turnStarted, extra) = turns.Remove(canonical);
         var events = new List<GameEvent> { new PlayerRemoved(canonical) };
         // Ruling 10: removing the active player starts the next player's turn, upkeep included.
@@ -418,12 +418,12 @@ public sealed class Game
     private static TurnTracker CreateTracker(IReadOnlyList<string> players)
     {
         if (players.Count is < 2 or > 12)
-            throw new GameSetupException("A game needs 2 to 12 players.");
+            throw new GameSetupException(CoreStrings.Turns_PlayerCount);
         var names = players.Select(p => p?.Trim() ?? "").ToList();
         if (names.Any(n => n.Length == 0))
-            throw new GameSetupException("Player names can't be blank.");
+            throw new GameSetupException(CoreStrings.Turns_BlankName);
         if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
-            throw new GameSetupException("Player names must be distinct.");
+            throw new GameSetupException(CoreStrings.Turns_DuplicateName);
         return new TurnTracker(names);
     }
 }

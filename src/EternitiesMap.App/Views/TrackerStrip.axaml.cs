@@ -67,8 +67,8 @@ public partial class TrackerStrip : UserControl
     {
         PlayerMenu?.Close();
         var menu = new ContextMenu();
-        var extraTurn = new MenuItem { Header = "Takes the next turn", Command = vm.ExtraTurnCommand, CommandParameter = player.Name };
-        var remove = new MenuItem { Header = "Remove from the game", Command = vm.RemoveCommand, CommandParameter = player.Name };
+        var extraTurn = new MenuItem { Header = Strings.Tracker_TakesNextTurn, Command = vm.ExtraTurnCommand, CommandParameter = player.Name };
+        var remove = new MenuItem { Header = Strings.Tracker_Remove, Command = vm.RemoveCommand, CommandParameter = player.Name };
         menu.Items.Add(extraTurn);
         menu.Items.Add(remove);
         // Not assigned to button.ContextMenu: that would make the button open this stale menu itself next time.

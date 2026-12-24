@@ -21,9 +21,9 @@ namespace EternitiesMap.App.ViewModels;
 /// </summary>
 public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 {
-    public const string AcknowledgeFirst = "Acknowledge the message first";
-    public const string AnswerFirst = "Choose Leave or Stay first";
-    public const string LeaveQuestion = "Leave this game? It can't be resumed.";
+    public static string AcknowledgeFirst => Strings.Board_AcknowledgeFirst;
+    public static string AnswerFirst => Strings.Board_AnswerFirst;
+    public static string LeaveQuestion => Strings.Board_LeaveQuestion;
 
     private static readonly TimeSpan AcknowledgeGuard = TimeSpan.FromMilliseconds(300);
 
@@ -148,7 +148,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private IReadOnlyList<CounterPanelItem> _activeCounters = [];
 
     /// <summary>"Planeswalk", or "Cancel" while a planeswalk target is being chosen.</summary>
-    [ObservableProperty] private string _planeswalkLabel = "Planeswalk";
+    [ObservableProperty] private string _planeswalkLabel = Strings.Board_Planeswalk;
 
     [ObservableProperty] private string? _planeswalkDisabledReason;
     [ObservableProperty] private string? _chaosDisabledReason;
@@ -224,7 +224,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         {
             var result = action();
             acted = true;
-            if (!result.Ok) ShowReason(result.Reason ?? "That can't be done right now");
+            if (!result.Ok) ShowReason(result.Reason ?? Strings.Board_CantDoThat);
             // The engine has already changed: whatever happens while announcing it, the board must show the new state.
             try { Show(result.Events); }
             finally { Refresh(); }
@@ -289,7 +289,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     {
         // Chaos on a card the engine switched off: there is no ability of the card's own left to resolve.
         if (e is ChaosRolled { Automated: false } chaos && StandIns.For(_game, chaos.Card) is { } standIn)
-            return new PlayerMessage($"Chaos on {standIn.Name} (in place of {chaos.Card.Name}) — it has no chaos ability of its own; read the card", MessageKind.Info);
+            return new PlayerMessage(string.Format(Strings.Board_ChaosStandIn, standIn.Name, chaos.Card.Name), MessageKind.Info);
         try { return EventText.For(e); }
         catch (Exception ex)
         {
@@ -297,8 +297,12 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             var card = ErrorCards.Get(ErrorCards.MinorLogic);
             var report = _undescribed.Add(name) ? CrashReporter.Current?.Report(ex, fatal: false, card) : null;
             if (report is not null && Path.GetDirectoryName(report) is { Length: > 0 } folder) ReportFolder = folder;
-            return new PlayerMessage($"{card.Name}: something happened that couldn't be described ({name}) — check the board"
-                + (report is null ? "" : HasReports ? ". A crash report was saved; the Log has a button for the folder" : ". A crash report was saved"),
+            var text = report is null
+                ? Strings.Board_Undescribed
+                : HasReports
+                    ? Strings.Board_UndescribedWithButton
+                    : Strings.Board_UndescribedSaved;
+            return new PlayerMessage(string.Format(text, card.Name, name),
                 MessageKind.Warning);
         }
     }
@@ -318,7 +322,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         bool opened;
         try { opened = await _links.OpenFolderAsync(folder); }
         catch (Exception) { opened = false; } // a link opener that throws must not fault the command silently
-        if (!opened) ShowReason("Couldn't open the crash report folder");
+        if (!opened) ShowReason(Strings.Board_CantOpenReports);
     }
 
     private void Planeswalk() =>
@@ -420,7 +424,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         ActiveCounters = state.Active.Where(c => ShowsCounters(state, c)).Select(c => CounterItem(state, c)).ToList();
 
         IsChoosingWalkTarget = walk is not null;
-        PlaneswalkLabel = walk is null ? "Planeswalk" : "Cancel";
+        PlaneswalkLabel = walk is null ? Strings.Board_Planeswalk : Strings.Common_Cancel;
         PlaneswalkDisabledReason = BlockReason ?? (walk is null ? _game.WalkBlockedReason : null);
         ChaosDisabledReason = BlockReason ?? _game.ChaosBlockedReason;
         UndoDisabledReason = BlockReason ?? _game.UndoBlockedReason;
@@ -449,13 +453,18 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         _images.ReleaseUnused(keep);
     }
 
+    /// <summary>False for a card whose counters have no name of their own (none, "counter" or "counters").</summary>
+    internal static bool IsNamedCounter(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && !name.Equals("counter", StringComparison.OrdinalIgnoreCase)
+        && !name.Equals("counters", StringComparison.OrdinalIgnoreCase);
+
     private static string CounterName(CardDef card) =>
-        string.IsNullOrWhiteSpace(card.CounterName) ? "counters" : card.CounterName;
+        string.IsNullOrWhiteSpace(card.CounterName) ? Strings.Common_Counters : card.CounterName;
 
     private static string? Badge(GameState state, IReadOnlyList<CardDef> cards)
     {
         var parts = cards.Where(c => state.GetCounters(c) != 0)
-            .Select(c => $"{state.GetCounters(c)} {CounterName(c)}").ToList();
+            .Select(c => string.Format(Strings.Board_Badge, state.GetCounters(c), CounterName(c))).ToList();
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
@@ -463,13 +472,13 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private static bool ShowsCounters(GameState state, CardDef card) => card.UsesCounters || state.GetCounters(card) != 0;
 
     private CounterPanelItem CounterItem(GameState state, CardDef card) => new(
-        card.Name, CounterName(card), state.GetCounters(card),
+        card.Name, CounterName(card), IsNamedCounter(card.CounterName), state.GetCounters(card),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, 1)), CanAdjust),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, -1)), CanAdjust),
         AdjustBlockedReason);
 
     /// <summary>Same wording as the engine's refusal of a counter change during a pending step.</summary>
-    private const string FinishStepFirst = "Finish the current step first";
+    private static string FinishStepFirst => Strings.Board_FinishStepFirst;
 
     private string? AdjustBlockedReason => BlockReason ?? (_game.State.Pending is null ? null : FinishStepFirst);
     private bool CanAdjust() => AdjustBlockedReason is null;
@@ -478,7 +487,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private OverlayViewModel? BuildOverlay(GameState state)
     {
         if (_confirmingLeave)
-            return new ConfirmOverlay(LeaveQuestion, [new("Leave", _leaveCommand), new("Stay", _stayCommand)]);
+            return new ConfirmOverlay(LeaveQuestion, [new("leave", Strings.Board_Leave, _leaveCommand), new("stay", Strings.Board_Stay, _stayCommand)]);
         if (state.Pending is not null)
         {
             _zoomed = null;
@@ -497,12 +506,12 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             // A phenomenon the engine switched off does nothing: the players read its stand-in and go on.
             AcknowledgePhenomenon a => new AcknowledgeOverlay(
                 StandIns.For(_game, a.Phenomenon) is { } standIn
-                    ? $"{standIn.Name} (in place of {a.Phenomenon.Name}) — read it, then tap Continue"
+                    ? string.Format(Strings.Board_ReadStandIn, standIn.Name, a.Phenomenon.Name)
                     : Status,
-                Shown([a.Phenomenon, .. a.Revealed]), [Choice("Continue", "continue"), UndoButton]),
+                Shown([a.Phenomenon, .. a.Revealed]), [Choice(Strings.Board_Continue, "continue"), UndoButton]),
             PickOne p => new PickOverlay(Status, p.Options.Select(c => Shown(c) with { Command = ChooseCommand, Parameter = c.Id }).ToList(), [UndoButton]),
-            RevealResolve r => new RevealOverlay(Status, Shown(r.Cards), [Choice("Done", "done"), UndoButton]),
-            ScryTop s => new ScryOverlay(Status, Shown([s.Card]), [Choice("Keep on top", "top"), Choice("Put on bottom", "bottom"), UndoButton]),
+            RevealResolve r => new RevealOverlay(Status, Shown(r.Cards), [Choice(Strings.Board_Done, "done"), UndoButton]),
+            ScryTop s => new ScryOverlay(Status, Shown([s.Card]), [Choice(Strings.Board_KeepOnTop, "top"), Choice(Strings.Board_PutOnBottom, "bottom"), UndoButton]),
             _ => throw new ArgumentOutOfRangeException(nameof(state), state.Pending, "Unmapped Pending type"),
         };
     }
@@ -515,10 +524,10 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         return new OverlayCard(card, image) { IsPlaceholder = _images.IsPlaceholder(image), StandIn = StandIns.For(_game, card) };
     }
 
-    private OverlayButton Choice(string label, string id) => new(label, ChooseCommand, id);
+    private OverlayButton Choice(string label, string id) => new(id, label, ChooseCommand, id);
 
     /// <summary>Pending choices cover the side panel, so they carry their own Undo (back to before the action that asked).</summary>
-    private OverlayButton UndoButton => new("Undo", UndoCommand);
+    private OverlayButton UndoButton => new("undo", Strings.Common_Undo, UndoCommand);
 
     /// <summary>The zoomed cards that are still on the map (undo may have removed them); null when none.</summary>
     private ZoomOverlay? ZoomOverlay(GameState state)
@@ -537,8 +546,8 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             var counter = ShowsCounters(state, c) ? CounterItem(state, c) : null;
             return new ZoomCard(c, image, counter, details) { IsPlaceholder = _images.IsPlaceholder(image), StandIn = StandIns.For(_game, c) };
         }).ToList();
-        var title = string.Join(" and ", items.Select(i => i.StandIn is { } s ? $"{s.Name} (in place of {i.Card.Name})" : i.Card.Name));
-        return new ZoomOverlay(title, items, [new("Close", _closeZoomCommand)]);
+        var title = Lists.And(items.Select(i => i.StandIn is { } s ? string.Format(Strings.Common_InPlaceOf, s.Name, i.Card.Name) : i.Card.Name));
+        return new ZoomOverlay(title, items, [new("close", Strings.Common_Close, _closeZoomCommand)]);
     }
 
     /// <summary>Opens the card on Scryfall; says so when the browser couldn't be launched.</summary>
@@ -554,7 +563,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             opened = false;
         }
         if (_disposed) return;
-        if (!opened) ShowReason($"Couldn't open {card.Name} on Scryfall");
+        if (!opened) ShowReason(string.Format(Strings.Board_CantOpenScryfall, card.Name));
     }
 
     /// <summary>Scryfall's exact-name search for the card (issue #6).</summary>

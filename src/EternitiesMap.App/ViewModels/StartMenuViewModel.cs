@@ -24,8 +24,11 @@ public sealed record PhenomenonModeOption(PhenomenonMode Mode, string Label);
 /// </summary>
 public sealed partial class StartMenuViewModel : ViewModelBase
 {
-    public static IReadOnlyList<string> TabNames { get; } =
-        ["Game modes", "Settings", "Phenomena", "Card sets", "Players", "Credits"];
+    public static IReadOnlyList<string> TabNames =>
+    [
+        Strings.StartMenu_TabGameModes, Strings.StartMenu_TabSettings, Strings.StartMenu_TabPhenomena,
+        Strings.StartMenu_TabCardSets, Strings.StartMenu_TabPlayers, Strings.StartMenu_TabCredits,
+    ];
 
     private readonly AppServices _services;
     private readonly ILinkOpener _links;
@@ -71,10 +74,10 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         RefreshImageCacheText();
         PhenomenonModes =
         [
-            new(PhenomenonMode.Off, "Off"),
-            new(PhenomenonMode.Classic, "Random chance (classic)"),
-            new(PhenomenonMode.Official, "In the deck (official)"),
-            new(PhenomenonMode.OnMap, "On the map (visible)"),
+            new(PhenomenonMode.Off, Strings.Phenomena_Off),
+            new(PhenomenonMode.Classic, Strings.Phenomena_Classic),
+            new(PhenomenonMode.Official, Strings.Phenomena_Official),
+            new(PhenomenonMode.OnMap, Strings.Phenomena_OnMap),
         ];
 
         _loading = true;
@@ -168,10 +171,10 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         var bytes = _downloader.Cache.SizeBytes();
         var megabytes = bytes / (1024.0 * 1024.0);
         var limit = ScryfallDiskCache.DefaultMaxBytes / (1024 * 1024);
-        var size = megabytes < 0.1 ? "less than 0.1 MB" : string.Create(CultureInfo.InvariantCulture, $"{megabytes:0.#} MB");
+        var size = megabytes < 0.1 ? Strings.Cache_UnderSize : string.Format(CultureInfo.InvariantCulture, Strings.Cache_Megabytes, megabytes);
         ImageCacheText = bytes == 0
-            ? "No downloaded images on this computer"
-            : $"Downloaded images: {size} (kept under {limit} MB; the oldest are removed first)";
+            ? Strings.Cache_None
+            : string.Format(Strings.Cache_Size, size, limit);
         ClearImageCacheCommand.NotifyCanExecuteChanged();
     }
 
@@ -185,13 +188,17 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     {
         if (_downloader is null || IsDownloading) return;
         var removed = _downloader.Cache.Clear();
-        DownloadMessage = removed == 1 ? "Removed 1 downloaded image" : $"Removed {removed} downloaded images";
+        DownloadMessage = Plural.Format(removed, Strings.Cache_Removed_One, Strings.Cache_Removed_Other);
         RefreshImageCacheText();
     }
 
-    public string DownloadProgressText => $"{DownloadDone} / {DownloadTotal} · {DownloadFailed} failed{LastErrorSuffix(DownloadFailed)}";
+    public string DownloadProgressText => DownloadFailed > 0 && DownloadLastError is { } last
+        ? string.Format(Strings.Download_ProgressLast, DownloadDone, DownloadTotal, DownloadFailed, last)
+        : string.Format(Strings.Download_Progress, DownloadDone, DownloadTotal, DownloadFailed);
 
-    private string LastErrorSuffix(int failed) => failed > 0 && DownloadLastError is { } last ? $" (last: {last})" : "";
+    private string Outcome(DownloadSummary summary) => summary.Failed > 0 && DownloadLastError is { } last
+        ? string.Format(Strings.Download_DoneLast, summary.Downloaded, summary.AlreadyCached, summary.Failed, last)
+        : string.Format(Strings.Download_Done, summary.Downloaded, summary.AlreadyCached, summary.Failed);
 
     private CancellationTokenSource? _downloadCts;
 
@@ -231,14 +238,13 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         catch (Exception ex)
         {
             // The downloader itself never throws, but a progress subscriber can; the menu must not stay "downloading".
-            crash = $"Download failed: {ex.Message}";
+            crash = string.Format(Strings.Download_Crashed, ex.Message);
         }
         finally
         {
             await FinalizeDownloadAsync(cts, crash ?? summary!.Message ?? (summary.Cancelled
-                ? "Download cancelled"
-                : $"Done: {summary.Downloaded} downloaded, {summary.AlreadyCached} already saved, {summary.Failed} failed"
-                  + LastErrorSuffix(summary.Failed)));
+                ? Strings.Download_Cancelled
+                : Outcome(summary)));
         }
     }
 
@@ -340,8 +346,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     public bool HasFailures => Failures.Count > 0;
 
     public bool ShowChanceSliders => PhenomenonMode == PhenomenonMode.Classic;
-    public string WalkChanceText => $"{WalkChance}% chance of a random phenomenon when planeswalking";
-    public string HellrideChanceText => $"{HellrideChance}% chance of a random phenomenon when hellriding";
+    public string WalkChanceText => string.Format(Strings.Phenomena_WalkChance, WalkChance);
+    public string HellrideChanceText => string.Format(Strings.Phenomena_HellrideChance, HellrideChance);
 
     public IReadOnlyList<PhenomenonModeOption> PhenomenonModes { get; }
 
@@ -461,12 +467,12 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         // Only what the engine itself calls a setup problem; any other exception is a bug and goes to the crash reporter.
         catch (GameSetupException ex)
         {
-            SetBanner($"Couldn't start the game: {ex.Message}");
+            SetBanner(string.Format(Strings.StartMenu_CantStartBecause, ex.Message));
             return false;
         }
         if (!start.Ok)
         {
-            SetBanner(start.Reason ?? "Couldn't start the game");
+            SetBanner(start.Reason ?? Strings.StartMenu_CantStart);
             return false;
         }
         // Started: a refusal or startup summary is stale when the players come back; a failed save still matters.
@@ -525,12 +531,12 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            SetBanner($"Couldn't open the mods folder: {ex.Message}");
+            SetBanner(string.Format(Strings.StartMenu_CantOpenModsBecause, ex.Message));
             return;
         }
         var bannerVersion = _bannerVersion;
         if (!await _links.OpenFolderAsync(path) && bannerVersion == _bannerVersion)
-            SetBanner("Couldn't open the mods folder");
+            SetBanner(Strings.StartMenu_CantOpenMods);
     }
 
     [RelayCommand]
@@ -563,7 +569,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     {
         0 => null,
         1 => warnings[0],
-        _ => $"{warnings[0]} (+{warnings.Count - 1} more — see Card sets)",
+        _ => string.Format(Strings.StartMenu_MoreWarnings, warnings[0], warnings.Count - 1),
     };
 
     private static string ReadCredits()

@@ -9,16 +9,16 @@ public static class StatusText
 
     public static string For(Pending? pending, string? activePlayer) => pending switch
     {
-        null when activePlayer is not null => $"{activePlayer}'s turn — Planeswalk, roll Chaos, or Next turn (tap a card to see it larger)",
-        null => "Planeswalk or roll Chaos (tap a card to see it larger)",
-        ChoosingWalkTarget { HellrideTargets.Count: 0 } => "Planeswalk: tap a glowing plane",
-        ChoosingWalkTarget => "Planeswalk: tap a glowing plane (diagonals = hellride)",
-        AcknowledgePhenomenon { Revealed.Count: > 0 } a => $"{a.Phenomenon.Name}: both planes will be active — tap Continue",
-        AcknowledgePhenomenon a => $"Phenomenon: {a.Phenomenon.Name} — resolve it, then tap Continue",
-        PickOne p => $"{p.Source.Name}: {p.Purpose}",
-        RevealResolve { Cards.Count: 1 } r => $"{r.Source.Name}: resolve the revealed card's chaos ability, then tap Done",
-        RevealResolve r => $"{r.Source.Name}: resolve all {r.Cards.Count} chaos abilities in any order, then tap Done",
-        ScryTop s => $"{s.Source.Name}: keep {s.Card.Name} on top or put it on the bottom?",
+        null when activePlayer is not null => string.Format(Strings.Status_TurnIdle, activePlayer),
+        null => Strings.Status_Idle,
+        ChoosingWalkTarget { HellrideTargets.Count: 0 } => Strings.Status_WalkTarget,
+        ChoosingWalkTarget => Strings.Status_WalkTargetHellride,
+        AcknowledgePhenomenon { Revealed.Count: > 0 } a => string.Format(Strings.Status_Merge, a.Phenomenon.Name),
+        AcknowledgePhenomenon a => string.Format(Strings.Status_Phenomenon, a.Phenomenon.Name),
+        PickOne p => string.Format(Strings.Status_Pick, p.Source.Name, p.Purpose),
+        RevealResolve { Cards.Count: 1 } r => string.Format(Strings.Status_RevealOne, r.Source.Name),
+        RevealResolve r => string.Format(Strings.Status_RevealAll, r.Source.Name, r.Cards.Count),
+        ScryTop s => string.Format(Strings.Status_Scry, s.Source.Name, s.Card.Name),
         _ => throw new ArgumentOutOfRangeException(nameof(pending), pending, "Unmapped Pending type"),
     };
 }

@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:app="using:EternitiesMap.App"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EternitiesMap.App.ViewModels"
              xmlns:p="using:EternitiesMap.App.Presentation"
@@ -9,11 +10,11 @@
   <Border Classes="panel" Padding="{DynamicResource Pad.Drawer}">
     <DockPanel>
       <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Margin.DrawerHeader}">
-        <Button Name="CloseLogButton" DockPanel.Dock="Right" Content="Close" Command="{Binding ToggleLogCommand}" />
+        <Button Name="CloseLogButton" DockPanel.Dock="Right" Content="{x:Static app:Strings.Common_Close}" Command="{Binding ToggleLogCommand}" />
         <!-- Only once an error that showed no card saved a report: the way from its toast to the file. -->
-        <Button Name="OpenReportsButton" DockPanel.Dock="Right" Margin="{DynamicResource Margin.SideItem}" Content="Crash reports"
+        <Button Name="OpenReportsButton" DockPanel.Dock="Right" Margin="{DynamicResource Margin.SideItem}" Content="{x:Static app:Strings.Log_CrashReports}"
                 Command="{Binding OpenReportsCommand}" IsVisible="{Binding HasReports}" />
-        <TextBlock Text="Log" Classes="title" FontSize="{DynamicResource StatusFontSize}" VerticalAlignment="Center" />
+        <TextBlock Text="{x:Static app:Strings.Log_Title}" Classes="title" FontSize="{DynamicResource StatusFontSize}" VerticalAlignment="Center" />
       </DockPanel>
       <ScrollViewer>
         <ItemsControl ItemsSource="{Binding Toasts.Log}">

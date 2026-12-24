@@ -44,8 +44,12 @@ public partial class App : Application
             if (unclean is not null)
                 appLog.Write($"The previous session did not close properly (process {unclean.ProcessId}, started "
                     + $"{unclean.StartedUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"}, version {unclean.Version ?? "unknown"})");
+            // The interface language, before any text is produced: the system's until the settings have been read.
+            var system = System.Globalization.CultureInfo.CurrentUICulture;
+            UiLanguage.Apply(UiLanguage.Resolve("", system));
             var services = AppServices.Load(AppPaths.BuiltInPacks(AppContext.BaseDirectory), AppPaths.UserPacks(),
-                new JsonUserSettingsStore(AppPaths.SettingsFile()));
+                new JsonUserSettingsStore(AppPaths.SettingsFile()),
+                settings => UiLanguage.Apply(UiLanguage.Resolve(settings.Language, system)));
             foreach (var warning in services.StartupWarnings) appLog.Write("Startup warning: " + warning);
             MainWindow? window = null;
             IDisposable? uiThreadWatch = null;

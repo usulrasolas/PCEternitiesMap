@@ -12,12 +12,13 @@ public sealed class AppServices
     private readonly IUserSettingsStore _store;
     private string? _settingsWarning;
 
-    private AppServices(string builtInDir, string userDir, IUserSettingsStore store)
+    private AppServices(string builtInDir, string userDir, IUserSettingsStore store, Action<UserSettings>? settingsLoaded)
     {
         _builtInDir = builtInDir;
         _userDir = userDir;
         _store = store;
         (Settings, _settingsWarning) = store.Load();
+        settingsLoaded?.Invoke(Settings);
         (Catalog, StartupWarnings) = Scan();
     }
 
@@ -27,8 +28,10 @@ public sealed class AppServices
     /// <summary>Settings-store warning, then one line per pack failure and per pack warning.</summary>
     public IReadOnlyList<string> StartupWarnings { get; private set; }
 
-    public static AppServices Load(string builtInPacksDir, string userPacksDir, IUserSettingsStore store) =>
-        new(builtInPacksDir, userPacksDir, store);
+    /// <param name="settingsLoaded">Runs before the packs are scanned, so their messages can use the chosen language.</param>
+    public static AppServices Load(string builtInPacksDir, string userPacksDir, IUserSettingsStore store,
+        Action<UserSettings>? settingsLoaded = null) =>
+        new(builtInPacksDir, userPacksDir, store, settingsLoaded);
 
     /// <summary>Null on success, otherwise the reason. Settings stay in memory either way.</summary>
     public string? Save(UserSettings settings)
@@ -42,7 +45,7 @@ public sealed class AppServices
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return $"Settings couldn't be saved: {ex.Message}";
+            return string.Format(Strings.StartMenu_SettingsNotSaved, ex.Message);
         }
     }
 

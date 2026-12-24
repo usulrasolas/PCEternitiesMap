@@ -1,3 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Player-facing text (docs/superpowers/specs/2026-12-24-localization-design.md); MSBuild generates CoreStrings. -->
+  <ItemGroup>
+    <EmbeddedResource Update="CoreStrings.resx">
+      <Generator>MSBuild:Compile</Generator>
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>EternitiesMap.Core</StronglyTypedNamespace>
+      <StronglyTypedClassName>CoreStrings</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)CoreStrings.g.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+    </EmbeddedResource>
+  </ItemGroup>
+
 </Project>
