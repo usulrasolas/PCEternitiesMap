@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -67,6 +68,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         _downloader = downloader;
         _dispatcher = dispatcher ?? new AvaloniaUiDispatcher();
         Players = new PlayerSetupViewModel(random);
+        RefreshImageCacheText();
         PhenomenonModes =
         [
             new(PhenomenonMode.Off, "Off"),
@@ -153,15 +155,54 @@ public sealed partial class StartMenuViewModel : ViewModelBase
 
     public bool HasDownloadMessage => DownloadMessage is not null;
 
+    /// <summary>"Downloaded images: 17 MB" — what the Scryfall cache holds on disk; null without a downloader.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImageCache))]
+    private string? _imageCacheText;
+
+    public bool HasImageCache => ImageCacheText is not null;
+
+    private void RefreshImageCacheText()
+    {
+        if (_downloader is null) return;
+        var bytes = _downloader.Cache.SizeBytes();
+        var megabytes = bytes / (1024.0 * 1024.0);
+        var limit = ScryfallDiskCache.DefaultMaxBytes / (1024 * 1024);
+        var size = megabytes < 0.1 ? "less than 0.1 MB" : string.Create(CultureInfo.InvariantCulture, $"{megabytes:0.#} MB");
+        ImageCacheText = bytes == 0
+            ? "No downloaded images on this computer"
+            : $"Downloaded images: {size} (kept under {limit} MB; the oldest are removed first)";
+        ClearImageCacheCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsDownloadingChanged(bool value) => RefreshImageCacheText();
+
+    private bool CanClearImageCache() => _downloader is not null && !IsDownloading && _downloader.Cache.SizeBytes() > 0;
+
+    /// <summary>Deletes the downloaded Scryfall images; bundled images are untouched and anything needed is fetched again.</summary>
+    [RelayCommand(CanExecute = nameof(CanClearImageCache))]
+    private void ClearImageCache()
+    {
+        if (_downloader is null || IsDownloading) return;
+        var removed = _downloader.Cache.Clear();
+        DownloadMessage = removed == 1 ? "Removed 1 downloaded image" : $"Removed {removed} downloaded images";
+        RefreshImageCacheText();
+    }
+
     public string DownloadProgressText => $"{DownloadDone} / {DownloadTotal} · {DownloadFailed} failed{LastErrorSuffix(DownloadFailed)}";
 
     private string LastErrorSuffix(int failed) => failed > 0 && DownloadLastError is { } last ? $" (last: {last})" : "";
 
     private CancellationTokenSource? _downloadCts;
 
-    partial void OnUseScryfallImagesChanged(bool value) => Update(s => s with { UseScryfallImages = value });
+    partial void OnUseScryfallImagesChanged(bool value)
+    {
+        Update(s => s with { UseScryfallImages = value });
+        DownloadImagesCommand.NotifyCanExecuteChanged();
+    }
 
-    private bool CanDownloadImages() => _downloader is not null && !IsDownloading;
+    /// <summary>Downloading is part of the Scryfall opt-in: nothing is fetched while the setting is off.</summary>
+    private bool CanDownloadImages() => _downloader is not null && !IsDownloading && UseScryfallImages;
 
     /// <summary>
     /// Fetches the missing Scryfall images of every card in the enabled card sets (planes and phenomena, option-gated
@@ -170,7 +211,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanDownloadImages))]
     private async Task DownloadImages()
     {
-        if (_downloader is null || IsDownloading) return;
+        if (_downloader is null || IsDownloading || !UseScryfallImages) return;
         var cards = DeckAssembler.EnabledCards(_services.Catalog, _services.Resolve());
         var cts = _downloadCts = new CancellationTokenSource();
         IsDownloading = true;

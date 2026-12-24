@@ -78,7 +78,9 @@ and the gold ring for focus. Do not reuse them for decoration. A new state that 
 | `Shadow.Panel` / `Toast` / `OverlayCard` | 0 8 28 / 0 4 16 / 0 10 30 + faint gold halo | depth |
 | `Space.XS … XL` | 4 / 6 / 8 / 12 / 16 | stack and wrap spacing |
 | `Space.Outer` | 12 (scaled; `Margin.Outer` at runtime) | window margin for the board, panels and log drawer |
-| `Pad.*` | Panel 8, Dialog 20, Tile 16×12, Button 16×8, Toast 14×10, Pill 12×2, Drawer 12 | insets |
+| `Pad.*` | Panel 8, Dialog 20, Tile 16×12, Button 16×8, Toast 14×10, Pill 12×2, Drawer 12, Strip 8×4, Nameplate 4×2, OverlayNameplate 6 | insets |
+| `Margin.BadgeBottom` / `DrawerHeader` | 0,0,0,4 / 0,0,0,8 | counter badge above the card edge; log drawer header |
+| `Size.ErrorCardMaxWidth` / `DialogButtonMinWidth` | 900 / 120 | error card column; OK / Quit style buttons |
 | `Gap.TopBars` / `LeftPanel` / `RightPanel` | 6 toward the neighbour | gap between a panel and the board |
 
 **Layers, back to front:** void backdrop, then the board cells and panels (`DiamondPanel`), then the overlay with
@@ -160,12 +162,38 @@ already applied. On top of that the board scales to the *window*:
 
 - **UI sizes** (fonts, `TouchTarget` 48, `Size.Symbol`, glow blur and spread, `Radius.Card`, `Space.Outer`) are
   multiplied by `windowHeight / 1080`. `BoardView.ApplyScale` rebuilds them whenever the layout changes.
+  `TouchTarget` never goes below 40 px (`BoardView.MinTouchTarget`), so buttons stay tappable on small laptops.
+- **Start menu and error card:** their content has fixed sizes, so above 1920×1080 each is scaled as a whole by
+  min(width / 1920, height / 1080), capped at 3 (`Layout/UiScale`, applied through a `LayoutTransformControl` so
+  content reflows). At or below 1080p, and in portrait, the scale is 1 and the content scrolls.
 - **Cells:** the cell width is w = min(W, r·H) / (7 + 6k), with r = 88/63 (card aspect) and k = 0.04 (gap).
   W × H is the board area inside the outer margin and panels. This is the largest grid that fits, and it is
   centred (proof in `BoardLayout.cs`).
 - **Orientation:** if the window is taller than it is wide, the side panels move to a bottom bar.
 - **Glows and shadows** can't be bound to a multiplier. They are built from the `Glow.*` and `Shadow.*` tokens in
   code, never from literals.
+
+### Keyboard and assistive technology
+
+| Key | Action |
+|---|---|
+| Space | Planeswalk / Cancel (or presses the focused button) |
+| Arrows, then Enter | pick a walk target while choosing; Enter also walks to a Tab-focused target |
+| `+` / `-` | zoom the board in / out about its centre |
+| Arrows (while zoomed in, not choosing) | pan the board |
+| `R` | reset zoom and pan |
+| `C` / `N` / Ctrl+Z | Chaos / Next turn / Undo |
+| `L` / `M` | log / menu |
+| Esc | close the zoom, cancel the walk, or close the log |
+| F11 | full screen |
+
+Rules that keep this safe on a TV with a remote or a keyboard resting on a key:
+
+- The action keys (Space, Enter, `C`, `N`, `L`, `M`, `R`, F11) ignore auto-repeat while held.
+- While an overlay or a modal is open, everything behind it is disabled, so Tab cannot leave it.
+- Every card announces its name plus what the glow and badge show: "current plane", "walk target",
+  "hellride target", "phenomenon", and its counters. Counter buttons and tracker player buttons are named
+  ("Add a scroll counter to …"), not read as a bare sign.
 
 ## 7. Components
 

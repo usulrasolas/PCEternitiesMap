@@ -81,7 +81,6 @@ public sealed class ScryfallDiskCache
             try
             {
                 Directory.CreateDirectory(_directory);
-                SweepTempFiles();
                 _writeTemp(temp, bytes);
                 File.Move(temp, final, overwrite: true);
                 // Keep one file per id: drop a stale copy with the other extension (best effort; never fails the store).
@@ -113,14 +112,68 @@ public sealed class ScryfallDiskCache
         }
     }
 
-    /// <summary>Deletes leftover temp files from crashed/failed stores (best effort, never throws).</summary>
+    /// <summary>Size the cache is trimmed back to after a download (oldest images go first).</summary>
+    public const long DefaultMaxBytes = 512L * 1024 * 1024;
+
+    private IEnumerable<FileInfo> ImageFiles() =>
+        !Directory.Exists(_directory)
+            ? []
+            : new DirectoryInfo(_directory).EnumerateFiles("*", SearchOption.TopDirectoryOnly)
+                .Where(f => f.Extension is ".jpg" or ".png");
+
+    /// <summary>Total size of the cached images in bytes; 0 when the folder is missing or unreadable. Never throws.</summary>
+    public long SizeBytes()
+    {
+        lock (_gate)
+        {
+            try { return ImageFiles().Sum(f => f.Length); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return 0; }
+        }
+    }
+
+    /// <summary>Deletes every cached image; returns how many were removed. Never throws.</summary>
+    public int Clear() => Trim(0);
+
+    /// <summary>
+    /// Deletes the least recently written images until the cache is at most <paramref name="maxBytes"/>; returns
+    /// how many were removed. The cache only holds copies that can be downloaded again. Never throws.
+    /// </summary>
+    public int Trim(long maxBytes = DefaultMaxBytes)
+    {
+        lock (_gate)
+        {
+            try
+            {
+                var files = ImageFiles().OrderByDescending(f => f.LastWriteTimeUtc).ToList();
+                long kept = 0;
+                var removed = 0;
+                foreach (var file in files)
+                {
+                    if (kept + file.Length <= maxBytes) { kept += file.Length; continue; }
+                    if (TryDelete(file.FullName)) removed++;
+                }
+                return removed;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return 0; }
+        }
+    }
+
+    /// <summary>A temp file older than this was left by a crash, not by a store still in progress.</summary>
+    internal static readonly TimeSpan StaleTempAge = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Deletes temp files left by crashed stores, once when the cache is opened (best effort, never throws).
+    /// A failed store removes its own temp file.
+    /// </summary>
     private void SweepTempFiles()
     {
         try
         {
             if (!Directory.Exists(_directory)) return;
+            // Only stale ones: a fresh temp file may be another running instance's download in flight.
+            var cutoff = DateTime.UtcNow - StaleTempAge;
             foreach (var temp in Directory.EnumerateFiles(_directory, "*.tmp", SearchOption.TopDirectoryOnly))
-                TryDelete(temp);
+                if (File.GetLastWriteTimeUtc(temp) < cutoff) TryDelete(temp);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }

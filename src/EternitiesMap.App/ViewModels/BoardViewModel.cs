@@ -280,6 +280,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         if (_confirmingLeave) SetConfirming(false);
         else if (Overlay is ZoomOverlay) Zoom(null);
         else if (_game.State.Pending is ChoosingWalkTarget) Run(_game.CancelWalk);
+        else if (IsLogOpen) IsLogOpen = false;
     }
 
     private void SetConfirming(bool value)
@@ -332,7 +333,14 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
         Status = StatusText.For(state);
         PersistentPhenomena = state.PersistentPhenomena.ToList();
-        CardsLeft = DeckPreview.CardsLeft(state.Deck.Count);
+        // Cards a pending reveal or pick holds out go back to the deck, so they still count (as the engine counts them).
+        var heldOut = state.Pending switch
+        {
+            RevealResolve reveal => reveal.Cards.Count,
+            PickOne pick => pick.Options.Count,
+            _ => 0,
+        };
+        CardsLeft = DeckPreview.CardsLeft(state.Deck.Count + heldOut);
         ActiveCounters = state.Active.Where(c => ShowsCounters(state, c)).Select(c => CounterItem(state, c)).ToList();
 
         IsChoosingWalkTarget = walk is not null;

@@ -140,6 +140,25 @@ public class GameStartTests
         Assert.Throws<NotSupportedException>(() => map[new Coord(9, 9)] = []);
     }
 
+    // Pending records are shared by reference between the live state and undo snapshots, so their lists
+    // must not be mutable through a downcast.
+    [Fact]
+    public void PendingLists_AreReadOnly()
+    {
+        var reveal = TestCards.B("chaosRevealResolve", ("count", "2"));
+        var game = GameFactory.Create(Enumerable.Range(1, 14).Select(i => TestCards.Plane($"p{i}", null, reveal)));
+        Assert.True(game.Start().Ok);
+
+        Assert.True(game.BeginWalk().Ok);
+        var choosing = Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        AssertReadOnlyList(choosing.Targets, new Coord(9, 9));
+        AssertReadOnlyList(choosing.HellrideTargets, new Coord(9, 9));
+        Assert.True(game.CancelWalk().Ok);
+
+        Assert.True(game.RollChaos().Ok);
+        AssertReadOnlyList(Assert.IsType<RevealResolve>(game.State.Pending).Cards, TestCards.Plane("x"));
+    }
+
     [Fact]
     public void Snapshots_AreDetachedFromLaterStateChanges()
     {

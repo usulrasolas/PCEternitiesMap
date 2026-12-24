@@ -4,8 +4,8 @@
              x:Class="EternitiesMap.App.Views.TrackerStrip"
              x:DataType="vm:TrackerViewModel">
   <!-- Player strip (spec §13): tap a name to make them active; right-click / long-press for extra turn or remove (code-behind). -->
-  <DockPanel Margin="8,4">
-    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+  <DockPanel Margin="{DynamicResource Pad.Strip}">
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
       <Border Classes="explain">
         <Button Name="NextTurnButton" Content="Next turn" Command="{Binding NextTurnCommand}"
                 ToolTip.Tip="{Binding TurnDisabledReason}" ToolTip.ShowOnDisabled="True" />
@@ -19,7 +19,7 @@
       <ItemsControl Name="PlayerList" ItemsSource="{Binding Players}" ContextRequested="OnPlayerMenu">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" Spacing="6" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
@@ -31,7 +31,7 @@
                       AutomationProperties.Name="{Binding Name}">
                 <!-- Label text keeps the button's own foreground (Text.Primary, Text.Hover on hover, Text.Primary when
                      pressed) so it stays >= 7:1 on every button fill; only the active border is gold. -->
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
                   <TextBlock Text="▶" IsVisible="{Binding IsActive}" />
                   <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource TitleFont}" />
                   <TextBlock Text="(next)" IsVisible="{Binding TakesNextTurn}" />

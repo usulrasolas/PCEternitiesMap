@@ -57,8 +57,49 @@ public sealed class ScryfallIntegrationTests : IDisposable
         File.WriteAllText(Path.Combine(_f.BuiltIn, id, "c.jpg"), "x");
     }
 
+    /// <summary>A start menu with the Scryfall setting on: downloading is only offered then.</summary>
     private StartMenuViewModel Menu(IUiDispatcher? ui = null, Action<Core.Game, AppServices, IReadOnlyList<Core.Events.GameEvent>>? onStart = null) =>
-        new(_f.Services(), _f.Links, onStart ?? ((_, _, _) => { }), _f.User, new SystemRandom(1), _downloader, ui ?? new InlineDispatcher());
+        new(_f.Services(), _f.Links, onStart ?? ((_, _, _) => { }), _f.User, new SystemRandom(1), _downloader, ui ?? new InlineDispatcher())
+        {
+            UseScryfallImages = true,
+        };
+
+    [Fact]
+    public async Task StartMenu_ClearDownloadedImages_EmptiesTheCache()
+    {
+        var ids = NewIds(2);
+        WritePack("one", ids);
+        foreach (var id in ids) _handler.Serve(id);
+        var menu = Menu();
+        Assert.Equal("No downloaded images on this computer", menu.ImageCacheText);
+        Assert.False(menu.ClearImageCacheCommand.CanExecute(null));
+
+        await menu.DownloadImagesCommand.ExecuteAsync(null);
+        Assert.StartsWith("Downloaded images: ", menu.ImageCacheText);
+        Assert.True(menu.ClearImageCacheCommand.CanExecute(null));
+
+        menu.ClearImageCacheCommand.Execute(null);
+        Assert.Equal("Removed 2 downloaded images", menu.DownloadMessage);
+        Assert.Equal("No downloaded images on this computer", menu.ImageCacheText);
+        Assert.Null(_cache.PathFor(ids[0]));
+        Assert.False(menu.ClearImageCacheCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task StartMenu_Download_IsOnlyOfferedWhileTheScryfallSettingIsOn()
+    {
+        var id = NewIds(1)[0];
+        WritePack("one", [id]);
+        var menu = Menu();
+        menu.UseScryfallImages = false;
+        Assert.False(menu.DownloadImagesCommand.CanExecute(null));
+        await menu.DownloadImagesCommand.ExecuteAsync(null);
+        Assert.Empty(_handler.Requests);
+        Assert.False(menu.HasDownloadProgress);
+
+        menu.UseScryfallImages = true;
+        Assert.True(menu.DownloadImagesCommand.CanExecute(null));
+    }
 
     private sealed class FakeBitmap(string path) : IDisposable
     {
@@ -79,7 +120,8 @@ public sealed class ScryfallIntegrationTests : IDisposable
     {
         WritePack("one", NewIds(2));
         var menu = Menu();
-        Assert.False(menu.UseScryfallImages);
+        menu.UseScryfallImages = false; // the helper turns it on; start from the default
+        Assert.False(_f.Store.Saved!.UseScryfallImages);
 
         menu.UseScryfallImages = true;
 

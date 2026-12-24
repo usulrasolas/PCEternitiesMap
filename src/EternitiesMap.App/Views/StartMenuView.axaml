@@ -25,6 +25,8 @@
 
   <Panel>
   <controls:VoidBackdrop />
+  <!-- Scaled as a whole above 1920×1080 (Layout/UiScale), so the fixed sizes below stay readable on a 4K TV. -->
+  <LayoutTransformControl Name="Scaler">
   <Grid RowDefinitions="Auto,*,Auto">
     <Border Grid.Row="0" Classes="banner" Margin="16,16,16,0"
             IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -79,7 +81,8 @@
               <CheckBox Content="Use Scryfall images when available (downloads high-resolution images; needs internet once)"
                         IsChecked="{Binding UseScryfallImages}" />
               <WrapPanel Orientation="Horizontal">
-                <Button Content="Download images now" Command="{Binding DownloadImagesCommand}" Margin="0,0,12,4" />
+                <Button Content="Download images now" Command="{Binding DownloadImagesCommand}" Margin="0,0,12,4"
+                        IsVisible="{Binding UseScryfallImages}" />
                 <ProgressBar Minimum="0" Maximum="{Binding DownloadTotal}" Value="{Binding DownloadDone}" Width="320"
                              VerticalAlignment="Center" Margin="0,0,12,4" IsVisible="{Binding HasDownloadProgress}" />
                 <TextBlock Text="{Binding DownloadProgressText}" VerticalAlignment="Center" Margin="0,0,12,4"
@@ -88,6 +91,10 @@
                         IsVisible="{Binding IsDownloading}" />
               </WrapPanel>
               <TextBlock Text="{Binding DownloadMessage}" TextWrapping="Wrap" IsVisible="{Binding HasDownloadMessage}" />
+              <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasImageCache}">
+                <TextBlock Name="ImageCacheText" Text="{Binding ImageCacheText}" VerticalAlignment="Center" Margin="0,0,12,4" />
+                <Button Content="Clear downloaded images" Command="{Binding ClearImageCacheCommand}" Margin="0,0,0,4" />
+              </WrapPanel>
             </StackPanel>
             <Border Classes="banner" IsVisible="{Binding HasFailures}">
               <StackPanel Spacing="4">
@@ -223,5 +230,6 @@
             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="16,8,16,16"
             MinHeight="64" FontSize="30" FontFamily="{DynamicResource TitleFont}" Classes="accent" />
   </Grid>
+  </LayoutTransformControl>
   </Panel>
 </UserControl>

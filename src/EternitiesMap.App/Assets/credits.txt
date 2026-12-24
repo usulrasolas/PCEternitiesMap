@@ -1,10 +1,13 @@
 Credits
 =======
 
+Eternities Map is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+
 Magic: The Gathering, MTG, and Planechase are Copyright Wizards of the Coast LLC
 All Rights to Cards, Art, and Assets Reserved by Original Owners
-This program is unofficial and is in no way endorsed by Wizards of the Coast LLC
-This software and its code are distributed and licensed GNU GPL v3
+This software and its code are distributed and licensed GNU GPL v3. The card images in the packs are not covered
+by that licence: official cards belong to Wizards of the Coast, and the fan-made sets below belong to their
+creators and are included with their permission.
 
 
 Geekchase created by u/TGIFman

@@ -17,11 +17,22 @@ Download **Eternities Map 2.0.0** from [GitHub Releases](https://github.com/usul
 
 Each archive is self-contained (no .NET install required), works offline with the bundled packs and images, and contains `packs/` plus the licence and notice files. Verify your download against `SHA256SUMS.txt` on the release page.
 
-**Verification and signing status:** 2.0.0 has been smoke-tested on real Windows and Linux machines; real-machine macOS verification is still in progress (CI tests and publishes both macOS architectures). Release binaries are not code-signed or notarized: Windows may show a SmartScreen prompt, and macOS Gatekeeper may warn on launch (macOS binaries are ad-hoc signed only).
+**Verification and signing status:** 2.0.0 has been smoke-tested on real Windows and Linux machines; real-machine macOS verification is still in progress (CI tests and publishes both macOS architectures). Release binaries are not code-signed or notarized (macOS binaries are ad-hoc signed only), so the operating system will ask before the first launch:
+
+- **Windows:** SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+- **macOS** (steps not yet confirmed on a real Mac): the download is a plain executable, not an `.app` bundle, and Gatekeeper blocks it on first launch. Either open **System Settings → Privacy & Security** and choose **Open Anyway** after the first attempt, or clear the download flag in Terminal from the unzipped folder and start it there:
+
+  ```bash
+  xattr -dr com.apple.quarantine .
+  ```
+
+  ```bash
+  ./EternitiesMap
+  ```
 
 ## Features
 
-- Scalable 25-cell Eternities Map board that fits any window (720p to 4K, ultrawide, portrait), with mouse-wheel/pinch zoom, drag pan, and a Reset view control/shortcut.
+- Scalable 25-cell Eternities Map board that fits any window (720p to 4K, ultrawide, portrait), with mouse-wheel/pinch zoom, drag pan, keyboard zoom (`+` / `-`) and pan (arrow keys while zoomed in), and a Reset view control/shortcut (`R`). The start menu scales up on screens larger than 1080p.
 - Card packs loaded at runtime from `packs/` and the user mods folder; no card names or images are baked into code.
 - Per-pack **Include planes** / **Include phenomena** toggles, nested pack options, and pack-declared (pack-scoped) settings.
 - Classic, Official (in-deck) and On-the-map phenomena modes; the classic default is a 25% hellride phenomenon chance (0% on a normal walk).
@@ -51,13 +62,20 @@ The publish output contains the app, the `packs/` folder, and the licence/notice
 
 ## Card packs and mods
 
-Built-in packs live in `packs/<packId>/`; user packs/mods live in the app-data `EternitiesMap/packs/` folder (opened by **Open mods folder** in the start menu). A user pack with the same `id` as a built-in pack replaces it whole.
+Built-in packs live in `packs/<packId>/`; user packs/mods live in the app-data `EternitiesMap/packs/` folder (opened by **Open mods folder** in the start menu). A user pack with the same `id` as a built-in pack replaces it whole (the Card sets tab warns if such a pack loads no cards).
 
 A pack is a folder with `pack.json` and its images. Every pack automatically gets the standard `includePlanes` and `includePhenomena` options (both default on); packs can declare options, nested `parent` options, settings, and cards with behaviours. See the [pack format in the design spec](docs/superpowers/specs/2026-12-19-avalonia-rework-design.md#82-packjson) and the built-in packs for examples.
 
+Things that trip up new packs, all reported on the Card sets tab rather than silently ignored:
+
+- `pack.json` must sit directly inside the pack's folder and be named in lower case. A pack one level too deep (an unzipped archive with a wrapper folder) or a `Pack.json` is skipped with a message saying so.
+- Image paths are case-sensitive on every operating system.
+- Symbolic links and junctions are not followed.
+- **Image orientation:** plane cards are landscape. A portrait image (taller than wide) is turned 90° clockwise when shown, for a pack's own images and for Scryfall's alike, because Scryfall stores Planechase cards on their side. Supply portrait images rotated the way Scryfall does, or simply supply them landscape.
+
 ## Images
 
-Bundled images are used by default and the app works offline. Turning on **Use Scryfall images when available** makes the app prefer cached images from Scryfall, download missing ones in the background at a polite rate, and cache them under the app-data `EternitiesMap/cache/scryfall/` folder. Failures fall back to the bundled image or the card-back placeholder.
+Bundled images are used by default and the app works offline. Turning on **Use Scryfall images when available** makes the app prefer cached images from Scryfall, download missing ones in the background at a polite rate, and cache them under the app-data `EternitiesMap/cache/scryfall/` folder. Failures fall back to the bundled image or the card-back placeholder. Downloading is only offered while the setting is on, stops as soon as Scryfall asks the app to slow down, and keeps the cache under 512 MB (oldest images are removed first); **Clear downloaded images** on the Card sets tab empties it.
 
 ## Settings, mods and logs
 
@@ -67,6 +85,8 @@ Data is stored in the platform's user application-data folder (`%APPDATA%\Eterni
 - `packs/` — user mods
 - `cache/scryfall/` — downloaded Scryfall images
 - `logs/` — local crash reports (`crash-*.txt`); nothing is sent automatically
+
+If the app has to close because of an error it could not recover from, it says so in a message box and names the report it saved.
 
 ## Documentation
 
@@ -78,4 +98,4 @@ Data is stored in the platform's user application-data folder (`%APPDATA%\Eterni
 
 ## License and credits
 
-This project is licensed under the GNU GPL v3 — see [LICENSE](LICENSE). The embedded Planewalker and Planewalker Dings fonts remain separately licensed under the SIL Open Font License 1.1 ([`OFL.txt`](src/EternitiesMap.App/Assets/Fonts/OFL.txt)). It is an unofficial fan project, not endorsed by Wizards of the Coast; Magic: The Gathering, Planechase, and all card art and assets belong to their original owners. Third-party library/font notices are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt); card-set credits, font licences, and symbol provenance are listed in [`src/EternitiesMap.App/Assets/credits.txt`](src/EternitiesMap.App/Assets/credits.txt) and [`docs/design-guide.md`](docs/design-guide.md).
+This project's code is licensed under the GNU GPL v3 — see [LICENSE](LICENSE). The card images under `packs/` are not covered by that licence: official cards belong to Wizards of the Coast, and the fan-made sets belong to their creators and are included with their permission. The embedded Planewalker and Planewalker Dings fonts remain separately licensed under the SIL Open Font License 1.1 ([`OFL.txt`](src/EternitiesMap.App/Assets/Fonts/OFL.txt)). Eternities Map is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Third-party library/font notices are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt); card-set credits, font licences, and symbol provenance are listed in [`src/EternitiesMap.App/Assets/credits.txt`](src/EternitiesMap.App/Assets/credits.txt) and [`docs/design-guide.md`](docs/design-guide.md).

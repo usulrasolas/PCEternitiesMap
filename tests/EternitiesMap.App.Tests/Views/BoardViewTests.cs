@@ -1149,7 +1149,19 @@ public class BoardViewTests
         cell.Cards = [Plane("One"), Plane("Two")];
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
-        Assert.Equal("One, Two", AutomationProperties.GetName(card));
+        Assert.Equal("One and Two", AutomationProperties.GetName(card));
+
+        // What the glow and badge show sighted players is spoken too.
+        cell.IsTarget = true;
+        cell.Badge = "3 scroll";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("One and Two, walk target, 3 scroll", AutomationProperties.GetName(card));
+        cell.IsTarget = false;
+        cell.Badge = null;
+        cell.IsActive = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("One and Two, current plane", AutomationProperties.GetName(card));
+        cell.IsActive = false;
 
         cell.Cards = [];
         Dispatcher.UIThread.RunJobs();
@@ -2018,6 +2030,47 @@ public class BoardViewTests
         Assert.NotNull(window.FocusManager?.GetFocusedElement());
         Key(window, Avalonia.Input.Key.N);
         Assert.Equal("Bob", game.State.Turns!.Active);
+    }
+
+    [AvaloniaFact]
+    public void Board_Keyboard_PlusMinusZoom_ArrowsPanWhileZoomed_EscClosesTheLog()
+    {
+        var game = Started();
+        var vm = Board(game);
+        var (window, view) = Show(vm);
+        var viewport = Named<BoardViewport>(view, "BoardViewport");
+
+        var fit = viewport.Pan;
+        Key(window, Avalonia.Input.Key.Left); // not zoomed in: nothing to pan
+        Assert.Equal(fit, viewport.Pan);
+
+        Key(window, Avalonia.Input.Key.OemPlus);
+        Key(window, Avalonia.Input.Key.Add);
+        Assert.Equal(1.25 * 1.25, viewport.Zoom, 6);
+        var centred = viewport.Pan;
+        Key(window, Avalonia.Input.Key.Left);
+        Assert.True(viewport.Pan.X > centred.X, $"pan {viewport.Pan} should move right of {centred}");
+        Key(window, Avalonia.Input.Key.Down);
+        Assert.True(viewport.Pan.Y < centred.Y);
+
+        Key(window, Avalonia.Input.Key.OemMinus);
+        Key(window, Avalonia.Input.Key.Subtract);
+        Key(window, Avalonia.Input.Key.OemMinus); // clamped at fit-to-window
+        Assert.Equal(BoardViewport.MinZoom, viewport.Zoom);
+        Assert.Null(game.State.Pending); // none of this touched the game
+
+        Key(window, Avalonia.Input.Key.L);
+        Assert.True(vm.IsLogOpen);
+        Key(window, Avalonia.Input.Key.Escape);
+        Assert.False(vm.IsLogOpen);
+    }
+
+    [AvaloniaFact]
+    public void Board_SmallWindow_TouchTargetsKeepTheFloor()
+    {
+        var (_, view) = Show(Board(Started()), 1024, 600);
+        var planeswalk = Named<Button>(view, "PlaneswalkButton");
+        Assert.True(planeswalk.Bounds.Height >= BoardView.MinTouchTarget, $"height {planeswalk.Bounds.Height}");
     }
 
     [AvaloniaFact]

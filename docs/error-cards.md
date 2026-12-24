@@ -109,7 +109,8 @@ Card names are unchanged except the opening quote in “A ‘Minor’ Hole in Sp
 *text*
 
 - before: A multiverse with no planes isn’t a real multiverse at all. Please start a new game of Blind Eternities with at least one card set enabled. Or play in this void, if you really want to.
-- after: A multiverse with no planes isn’t a real multiverse at all. Please start a new game of Blind Eternities Map with at least one card set enabled. Or play in this void, if you really want to.
+- after: A multiverse with no planes isn’t a real multiverse at all. Please start a new game of Blind Eternities Map with at least one card set enabled.
+- note: the closing “Or play in this void, if you really want to.” was dropped. This is an error, not a playable state: New Game refuses to start without planes.
 
 ### A ‘Minor’ Hole in Space-Time
 

@@ -32,7 +32,7 @@
               <Panel>
                 <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
                 <Border Name="NameBackdrop" Classes="nameplate" IsVisible="{Binding IsPlaceholder}"
-                        VerticalAlignment="Center" Padding="4,2">
+                        VerticalAlignment="Center" Padding="{DynamicResource Pad.Nameplate}">
                   <TextBlock Name="PlaceholderName" Text="{Binding Name}" FontSize="{DynamicResource CardFontSize}"
                              TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
                 </Border>
@@ -41,7 +41,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <Border Classes="pill badge" Margin="0,0,0,4"
+      <Border Classes="pill badge" Margin="{DynamicResource Margin.BadgeBottom}"
               HorizontalAlignment="Center" VerticalAlignment="Bottom"
               IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}">
         <TextBlock Name="Badge" Text="{Binding Badge}" FontSize="{DynamicResource CardFontSize}" />

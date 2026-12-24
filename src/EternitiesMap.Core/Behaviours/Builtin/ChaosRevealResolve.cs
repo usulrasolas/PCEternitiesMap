@@ -15,6 +15,6 @@ internal sealed class ChaosRevealResolve(BehaviourParams p) : IBehaviour
     {
         var cards = new List<CardDef>();
         for (var i = 0; i < _count; i++) cards.Add(ctx.State.Deck.Draw());
-        ctx.SetPending(new RevealResolve(self, cards));
+        ctx.SetPending(new RevealResolve(self, cards.AsReadOnly()));
     }
 }

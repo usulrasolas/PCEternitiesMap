@@ -40,7 +40,7 @@
                   <Panel>
                     <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
                     <Border Classes="nameplate" IsVisible="{Binding IsPlaceholder}"
-                            VerticalAlignment="Center" Padding="6">
+                            VerticalAlignment="Center" Padding="{DynamicResource Pad.OverlayNameplate}">
                       <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
                     </Border>
                   </Panel>
@@ -63,7 +63,7 @@
                   <Panel>
                     <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
                     <Border Classes="nameplate" IsVisible="{Binding IsPlaceholder}"
-                            VerticalAlignment="Center" Padding="6">
+                            VerticalAlignment="Center" Padding="{DynamicResource Pad.OverlayNameplate}">
                       <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
                     </Border>
                   </Panel>
@@ -73,7 +73,7 @@
                   <StackPanel Name="ZoomCounterRow" Orientation="Horizontal" Spacing="{DynamicResource Space.M}"
                               VerticalAlignment="Center" IsVisible="{Binding HasCounter}">
                     <Border Classes="explain">
-                      <Button Content="−" Command="{Binding Counter.Minus}"
+                      <Button Content="−" Command="{Binding Counter.Minus}" AutomationProperties.Name="{Binding Counter.MinusName}"
                               ToolTip.Tip="{Binding Counter.DisabledReason}" ToolTip.ShowOnDisabled="True" />
                     </Border>
                     <Border Classes="pill" VerticalAlignment="Center">
@@ -83,7 +83,7 @@
                       </TextBlock>
                     </Border>
                     <Border Classes="explain">
-                      <Button Content="+" Command="{Binding Counter.Plus}"
+                      <Button Content="+" Command="{Binding Counter.Plus}" AutomationProperties.Name="{Binding Counter.PlusName}"
                               ToolTip.Tip="{Binding Counter.DisabledReason}" ToolTip.ShowOnDisabled="True" />
                     </Border>
                   </StackPanel>
@@ -102,7 +102,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:OverlayButton">
-              <Button Content="{Binding Label}" Command="{Binding Command}" CommandParameter="{Binding Parameter}" MinWidth="120" />
+              <Button Content="{Binding Label}" Command="{Binding Command}" CommandParameter="{Binding Parameter}" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

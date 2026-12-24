@@ -168,7 +168,7 @@ How the Plan 1 engine realises the table above:
 
 - Built-in packs: `<app dir>/packs/<packId>/`.
 - User packs/mods: the OS user-data folder, `…/EternitiesMap/packs/<packId>/` (`%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `~/.local/share` on Linux). The start menu has an "Open mods folder" button.
-- A user pack with the same `id` as a built-in pack **replaces it whole** (my call: simplest rule, no merge semantics to validate). The start menu labels it "overridden by user pack". Card-by-card merging can be added in a later `formatVersion` if modders ask.
+- A user pack with the same `id` as a built-in pack **replaces it whole**, even when none of its cards load; the pack then carries a warning that names the built-in it replaced. (My call: simplest rule, no merge semantics to validate.) The start menu labels it "overridden by user pack". Card-by-card merging can be added in a later `formatVersion` if modders ask.
 
 ### 8.2 `pack.json`
 
@@ -214,6 +214,8 @@ Rules:
 - `status: "unsupported"` excludes a card (used for the not-yet-implemented cards so they stay in the data).
 - Unknown behaviour `type`, bad parameters, missing image file, duplicate id → the **card** is skipped and the pack shows a warning in the start menu; a malformed `pack.json` skips the **pack**. Never a crash.
 - `formatVersion` lets the format evolve; the loader rejects versions newer than it knows with a clear message.
+- A folder skipped as a pack says why in the start menu when it looks like a mistake: a wrongly cased `pack.json`, a pack one level too deep, or `:` / `\\` in the folder name. Symbolic links and junctions are never followed; cloud-sync placeholders, which Windows also marks as reparse points, are ordinary files.
+- **Image orientation**: plane cards are landscape. A portrait image is rotated 90° clockwise for display whether it comes from the pack or from Scryfall (Scryfall stores Planechase cards on their side), so packs treat their own images exactly as Scryfall treats its.
 
 ### 8.3 Start menu changes
 
@@ -255,6 +257,7 @@ Resolution order (my call, so the downloader actually gets exercised before phas
 
 - **Phase 1 (2.0)**: built-in official packs ship their current scans **and** carry `scryfallId`. Setting "Use Scryfall images when available" defaults **off**. When on, missing/preferred images are fetched from the Scryfall API (`/cards/{id}`, `image_uris.large`), cached in user-data `cache/scryfall/<id>.jpg`, at ≤ 10 requests/second, with a generic User-Agent, and a progress bar + per-card failure count in the start menu. Failures fall back to the local image or placeholder; never block a game.
 - **Phase 2 (after proven, separate release)**: the setting defaults **on**, official packs drop bundled images, release download shrinks from ~300 MB to a few MB, README changes to "no internet needed after first run". Fan/mod packs always carry their own images.
+- **Politeness and limits** (2.0.1): downloading is offered only while the setting is on. A 429 ends the run at once and nothing is requested again until Scryfall's `Retry-After` has passed (capped at 15 minutes; 60 seconds when it names none), across runs. Server errors (5xx) count as unreachable, and five in a row end the run. A failed save ends the run. Ids Scryfall refuses for good are not asked for again in the same process, and twenty refusals in a row end the run. The cache is trimmed to 512 MB after a download, oldest first, and the start menu can clear it.
 
 ## 10. PackConverter (one-time tool)
 
@@ -302,10 +305,11 @@ Found while reading the code; the new engine's tests cover each.
 - **Scaling**: the diamond is a 7×7 grid with cell aspect = plane-card aspect `r = 88/63 ≈ 1.397` (landscape) and gap fraction `k = 0.04` (gap = k × cell width horizontally and k × cell height vertically, so 7w + 6kw across). Given the board area `W × H` inside the outer margin and panels/top bars, cell width `w = min(W, r·H) / (7 + 6k)` and height `h = w/r`; the grid is centred. UI sizes scale with `windowHeight / 1080`, while card text scales with the cell height (`h / 143`). Side panels collapse into a bottom bar when the window is narrower than it is tall.
 - **Cards**: counter badge on the card shows "7 scroll" (`counterName` or "counters"); tap a card to zoom it (full-screen overlay, counters editable there); a merged cell shows both cards side-by-side, split.
 - **Toasts**: 4–6 s, max 3 stacked, each also written to the Log panel (scrollable, newest first, cleared on New Game).
-- **Zoom & pan**: `BoardViewport` supports pointer-anchored mouse-wheel/pinch zoom, drag pan, clipped board bounds, and a Reset view control/shortcut (issue `#68`).
+- **Zoom & pan**: `BoardViewport` supports pointer-anchored mouse-wheel/pinch zoom, drag pan, keyboard zoom (`+` / `-`) and pan (arrows while zoomed in), clipped board bounds, and a Reset view control/shortcut (issue `#68`).
 - **Counter controls**: counter controls in the side panel and zoom overlay are shown only for cards that declare a counter (`CardDef.UsesCounters`) or currently hold counters (issue `#69`).
 - **Disabled controls** show their reason as a tooltip (and on tap on touch screens).
-- Look: dark theme, high contrast for a TV across the room; minimum touch target 48 px at 1080p-equivalent. Exact colours/visual style left to the builder.
+- Look: dark theme, high contrast for a TV across the room; minimum touch target 48 px at 1080p-equivalent and never below 40 px. The start menu and error card scale as a whole above 1920×1080. Exact colours/visual style left to the builder.
+- **Keyboard and assistive technology**: the shortcut table and the rules (no auto-repeat on action keys, nothing reachable behind an overlay, spoken card state) are in `docs/design-guide.md`.
 
 ## 13. Player tracker
 
@@ -321,7 +325,7 @@ Found while reading the code; the new engine's tests cover each.
 
 - 2.0 publishes self-contained builds for win-x64, osx-arm64, osx-x64, linux-x64 as **zip archives only**, each with `packs/`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` and `OFL.txt`.
 - Mobile/browser later: Core and Packs stay free of direct file-system and threading assumptions — packs are read through an `IPackSource` interface (desktop implementation = folders), images through `IImageStore`. No other porting work now.
-- CI: a GitHub Actions workflow runs `tools/contrast.py` and all tests on Linux, Windows and macOS for pushes and pull requests, and publishes each of the four targets on its native OS/architecture (`win-x64` on Windows, `osx-arm64` on macOS, `osx-x64` on `macos-26-intel`, `linux-x64` on Linux; macOS binaries are ad-hoc signed), verifies the publish layout, smoke-tests `--version`, uploads zipped artifacts and creates a checksummed GitHub release for `v*` tags.
+- CI: a GitHub Actions workflow runs `tools/contrast.py` and all tests on Linux, Windows and macOS for pull requests and for pushes to `master` and tags, and publishes each of the four targets on its native OS/architecture (`win-x64` on Windows, `osx-arm64` on macOS, `osx-x64` on `macos-26-intel`, `linux-x64` on Linux; macOS binaries are ad-hoc signed), verifies the publish layout, smoke-tests `--version`, starts the published app and requires it to stay up for 15 seconds without a crash report, uploads zipped artifacts and creates a checksummed GitHub release for `v*` tags. A published release is never overwritten (only a draft may be refilled). Pushes run CI on `master` and tags; other branches are covered by their pull request.
 - The VB project, `EternitiesMap.sln` and `EternitiesMap/Resources/` are deleted only after the parity checklist (every 1.x setting and special card verified in 2.0) is ticked. Converter-produced packs reuse the same image bytes, so git stores no duplicate blobs.
 
 ## 15. Testing

@@ -19,7 +19,7 @@ internal sealed class PhenomenonMergePlanes : IBehaviour
         // rotates the deck, which would bring them back to the front.
         if (ctx.State.Deck.Cards.Count(c => c.Kind == CardKind.Plane) < 2) return false;
         var planes = ctx.State.Deck.DrawPlanes(2);
-        ctx.SetPending(new AcknowledgePhenomenon(self, planes));
+        ctx.SetPending(new AcknowledgePhenomenon(self, planes.AsReadOnly()));
         return true;
     }
 }

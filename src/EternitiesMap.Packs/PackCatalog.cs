@@ -36,6 +36,14 @@ public sealed class PackCatalog
         foreach (var (id, pack) in builtInPacks.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
             var replacement = userPacks.GetValueOrDefault(id);
+            // A user pack replaces the built-in whole (spec 8.1), even when none of its cards loaded; say so, or
+            // the built-in set just seems to have vanished.
+            if (replacement is { Cards.Count: 0 } && pack.Cards.Count > 0)
+                replacement = replacement with
+                {
+                    Warnings = [.. replacement.Warnings,
+                        $"This user pack replaces the built-in \"{pack.Manifest.Name}\" ({pack.Cards.Count} cards) but none of its own cards loaded; remove or fix the folder \"{replacement.Folder}\" to get the built-in cards back"],
+                };
             entries.Add(replacement is null ? new CatalogEntry(pack, false) : new CatalogEntry(replacement, true));
             sources[id] = replacement is null ? builtIn : user;
         }

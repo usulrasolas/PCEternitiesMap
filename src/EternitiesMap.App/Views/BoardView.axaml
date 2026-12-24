@@ -105,14 +105,14 @@
                   </TextBlock>
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <Border Grid.Column="0" Classes="explain">
-                      <Button Content="−" Command="{Binding Minus}" Focusable="False"
+                      <Button Content="−" Command="{Binding Minus}" Focusable="False" AutomationProperties.Name="{Binding MinusName}"
                               ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
                     </Border>
                     <Border Grid.Column="1" Classes="pill" HorizontalAlignment="Center" VerticalAlignment="Center">
                       <TextBlock Name="CounterValue" Text="{Binding Value}" TextWrapping="NoWrap" />
                     </Border>
                     <Border Grid.Column="2" Classes="explain">
-                      <Button Content="+" Command="{Binding Plus}" Focusable="False"
+                      <Button Content="+" Command="{Binding Plus}" Focusable="False" AutomationProperties.Name="{Binding PlusName}"
                               ToolTip.Tip="{Binding DisabledReason}" ToolTip.ShowOnDisabled="True" />
                     </Border>
                   </Grid>
@@ -143,7 +143,7 @@
               HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="{DynamicResource DrawerWidth}">
         <StackPanel Spacing="{DynamicResource Space.XL}">
           <TextBlock Name="ModalText" Classes="gold" FontWeight="SemiBold" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}" />
-          <Button Name="ModalOkButton" Content="OK" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="120" />
+          <Button Name="ModalOkButton" Content="OK" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
         </StackPanel>
       </Border>
     </Border>

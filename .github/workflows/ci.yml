@@ -1,7 +1,11 @@
 name: CI
 
+# Pushes run CI on master and release tags only; every other branch is covered by its pull request, so a PR
+# branch no longer runs the whole workflow twice (once for the push, once for the pull request).
 on:
   push:
+    branches: [master]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -24,13 +28,13 @@ jobs:
         os: [ubuntu-26.04, windows-2025, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.x
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.x"
 
@@ -42,7 +46,7 @@ jobs:
 
       - name: Screenshots
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: screenshots-${{ matrix.os }}
           path: artifacts/screenshots/
@@ -65,13 +69,13 @@ jobs:
           - rid: linux-x64
             os: ubuntu-26.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.x
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.x"
 
@@ -134,12 +138,47 @@ jobs:
             test -n "$out" || { echo "empty --version output"; exit 1; }
           fi
 
+      # --version returns before the UI starts, so it cannot catch a broken native bundle (Skia, HarfBuzz, ANGLE)
+      # or a startup crash in the single-file build. Start the real app and require it to stay up.
+      - name: Smoke test launch
+        shell: bash
+        run: |
+          bin="src/EternitiesMap.Desktop/bin/publish/${{ matrix.rid }}/EternitiesMap"
+          case "${RUNNER_OS}" in
+            Windows) bin="${bin}.exe"; logs="${APPDATA}/EternitiesMap/logs" ;;
+            macOS) logs="${HOME}/Library/Application Support/EternitiesMap/logs" ;;
+            *) logs="${HOME}/.local/share/EternitiesMap/logs"
+               Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+               export DISPLAY=:99
+               sleep 2 ;;
+          esac
+          rm -rf "$logs"
+          "$bin" > launch.log 2>&1 &
+          pid=$!
+          sleep 15
+          failed=0
+          if kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+          else
+            code=0; wait "$pid" || code=$?
+            echo "the app exited by itself within 15 s (exit code $code)"
+            failed=1
+          fi
+          if ls "$logs"/crash-*.txt >/dev/null 2>&1; then
+            echo "the app wrote a crash report:"
+            cat "$logs"/crash-*.txt
+            failed=1
+          fi
+          if [ "$failed" -ne 0 ]; then cat launch.log || true; exit 1; fi
+          echo "the app stayed up for 15 s without a crash report"
+
       - name: Zip
         shell: bash
         run: |
           python -c "import shutil; shutil.make_archive('EternitiesMap-${{ matrix.rid }}', 'zip', root_dir='src/EternitiesMap.Desktop/bin/publish/${{ matrix.rid }}')"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: EternitiesMap-${{ matrix.rid }}
           path: EternitiesMap-${{ matrix.rid }}.zip
@@ -152,7 +191,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           path: dist
           pattern: EternitiesMap-*
@@ -193,7 +232,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            # Builds are not reproducible: replacing the files of a published release would silently change
+            # binaries and checksums people may already have. Only a draft may be refilled; a published
+            # release needs a new tag (or its assets deleted by hand first).
+            if [ "$draft" != "true" ]; then
+              echo "release $TAG is already published; refusing to replace its files. Cut a new tag instead."
+              exit 1
+            fi
             gh release upload "$TAG" dist/*.zip dist/SHA256SUMS.txt --clobber
           else
             args=(release create "$TAG" dist/*.zip dist/SHA256SUMS.txt --generate-notes --title "Eternities Map ${TAG}" --verify-tag)

@@ -161,7 +161,8 @@ internal sealed class WalkEngine(
         var hellride = state.Deck.Count > 0
             ? Coord.Diagonals.Where(c => state.CellOrNull(c) is null).ToList()
             : [];
-        return (targets, hellride);
+        // Read-only views: Pending records are shared by reference with undo snapshots.
+        return (targets.AsReadOnly(), hellride.AsReadOnly());
     }
 
     private void Fill(List<GameEvent> events)

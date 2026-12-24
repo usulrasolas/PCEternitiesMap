@@ -8,7 +8,7 @@
   <!-- Every message of this game, newest first: the toasts' glass and gold bar, amber for warnings. -->
   <Border Classes="panel" Padding="{DynamicResource Pad.Drawer}">
     <DockPanel>
-      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Margin.DrawerHeader}">
         <Button Name="CloseLogButton" DockPanel.Dock="Right" Content="Close" Command="{Binding ToggleLogCommand}" />
         <TextBlock Text="Log" Classes="title" FontSize="{DynamicResource StatusFontSize}" VerticalAlignment="Center" />
       </DockPanel>

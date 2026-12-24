@@ -25,7 +25,8 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            reporter.Report(ex, fatal: true);
+            var report = reporter.Report(ex, fatal: true) ?? reporter.Log.Folder;
+            StartupFailure.Show(ex, report);
             throw;
         }
     }
