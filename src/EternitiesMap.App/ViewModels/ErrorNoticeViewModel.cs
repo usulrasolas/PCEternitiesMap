@@ -1,6 +1,8 @@
+using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EternitiesMap.App.Presentation;
+using EternitiesMap.App.Services;
 
 namespace EternitiesMap.App.ViewModels;
 
@@ -17,8 +19,10 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
     private readonly Func<string, Task<bool>>? _openFolder;
 
     public ErrorNoticeViewModel(ErrorCard card, string? details, string? logPath, Action dismiss, Action? quit,
-        Func<string, Task<bool>>? openFolder, Func<string, Task<bool>>? copy = null, Func<Uri, Task<bool>>? open = null)
+        Func<string, Task<bool>>? openFolder, Func<string, Task<bool>>? copy = null, Func<Uri, Task<bool>>? open = null,
+        string? fingerprint = null)
     {
+        Fingerprint = string.IsNullOrWhiteSpace(fingerprint) ? null : fingerprint.Trim();
         Card = card;
         Details = details;
         LogPath = logPath;
@@ -35,8 +39,17 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
     public string? LogPath { get; }
     public bool HasDetails => !string.IsNullOrWhiteSpace(Details);
     public bool HasLog => LogPath is not null;
+
+    /// <summary>The error's short code (Services/ErrorFingerprint): the same bug gives the same code on every machine. Null: none.</summary>
+    public string? Fingerprint { get; }
+    public bool HasFingerprint => Fingerprint is not null;
+    public string FingerprintText => Fingerprint is null ? "" : $"Error code {Fingerprint}";
+
+    /// <summary>The panel under the card has something to say: where the report is, the error's code, or both.</summary>
+    public bool HasReportInfo => HasLog || HasFingerprint;
     public bool CanQuit { get; }
-    public string LogText => LogPath is null ? "" : $"Crash report saved to {LogPath}";
+    /// <summary>Shown on screen (and so in screenshots): the path with the home folder and user name taken out.</summary>
+    public string LogText => LogPath is null ? "" : $"Crash report saved to {Redactor.Machine.Redact(LogPath)}";
     public IRelayCommand DismissCommand { get; }
     public IRelayCommand QuitCommand { get; }
 
@@ -78,17 +91,47 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Opens a new GitHub issue titled with the card and the error; the report is pasted or attached by the player.</summary>
+    /// <summary>The bug report form (.github/ISSUE_TEMPLATE); GitHub fills its fields from query parameters named after their ids.</summary>
+    public const string IssueTemplate = "bug_report.yml";
+
+    private const int MaxTitleLength = 120;
+    private const int MaxFieldLength = 200;
+
+    /// <summary>
+    /// The link "Report on GitHub" opens: the bug report form with the title, version, OS, error card and error code
+    /// filled in. The report itself is not in the link (far too long for one): the player pastes it with Copy report.
+    /// </summary>
+    internal Uri IssueUri()
+    {
+        var title = $"{Card.Name}: {Details ?? Card.Meaning}";
+        if (Fingerprint is not null) title = $"[{Fingerprint}] {title}";
+        title = Cut(title.ReplaceLineEndings(" "), MaxTitleLength);
+        string os;
+        try { os = $"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})"; }
+        catch (Exception) { os = ""; }
+        var query = new List<string> { "template=" + IssueTemplate };
+        void Add(string id, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) query.Add($"{id}={Uri.EscapeDataString(Cut(value.Trim(), MaxFieldLength))}");
+        }
+        Add("title", title);
+        Add("version", CrashLog.AppVersion);
+        Add("os", os);
+        Add("error-card", $"{Card.Name} ({Card.Id})");
+        Add("error-code", Fingerprint);
+        return new Uri($"{IssuesUrl}?{string.Join('&', query)}");
+    }
+
+    private static string Cut(string text, int length) => text.Length > length ? text[..(length - 3)] + "..." : text;
+
+    /// <summary>Opens a new GitHub issue titled with the error's code, the card and the error; the report is pasted or attached by the player.</summary>
     [RelayCommand]
     private async Task ReportOnGitHub()
     {
         if (_open is null) return;
-        var title = $"{Card.Name}: {Details ?? Card.Meaning}";
-        if (title.Length > 120) title = title[..117] + "...";
-        var body = "Paste the crash report here (Copy report), and say what you were doing just before it happened.";
         try
         {
-            if (!await _open(new Uri($"{IssuesUrl}?labels=bug&title={Uri.EscapeDataString(title)}&body={Uri.EscapeDataString(body)}")))
+            if (!await _open(IssueUri()))
                 CopyStatus = "Couldn't open GitHub in your browser";
         }
         catch (Exception ex)

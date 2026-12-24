@@ -53,6 +53,22 @@ public sealed class CrashReporter(CrashLog log)
     /// <summary>Describes the app's state for a report; it may throw (the report is written regardless).</summary>
     public Func<string>? Context { get; set; }
 
+    /// <summary>
+    /// The current players' names, which reports replace with "Player 1", "Player 2", …; it may throw (the report is
+    /// written regardless, with the names it has seen before).
+    /// </summary>
+    public Func<IReadOnlyList<string>>? PlayerNames { get; set; }
+
+    /// <summary>The app's running log: its newest lines go into every report, and every report written gets a line in it.</summary>
+    public AppLog AppLog { get; set; } = new(log.Folder);
+
+    /// <summary>How many of the app log's newest lines a report carries.</summary>
+    public const int RecentLogLines = 50;
+
+    // Every name seen during this run, in the order first seen: a player removed from the game is still redacted in
+    // the messages that mention them, and "Player 2" stays the same person from one report to the next.
+    private readonly List<string> _playerNames = [];
+
     private readonly object _gate = new();
     private Exception? _lastFatal;
     private MainWindowViewModel? _main;
@@ -78,7 +94,60 @@ public sealed class CrashReporter(CrashLog log)
         string context;
         try { context = Context?.Invoke() ?? ""; }
         catch (Exception ex) { context = $"(state unavailable: {ex.GetType().Name}: {ex.Message})"; }
-        return Log.Write(exception, fatal, context, card is null ? null : Describe(card));
+        IReadOnlyList<string> recent;
+        try { recent = AppLog.Tail(RecentLogLines); }
+        catch (Exception) { recent = []; }
+        var path = Log.Write(exception, fatal, context, card is null ? null : Describe(card), recent, KnownPlayerNames());
+        // After the report, so the line is in the next report's "Recent log" and never in its own.
+        try
+        {
+            AppLog.Write($"Crash report: {(fatal ? "fatal" : "not fatal")}; card {card?.Id ?? "(none)"}; "
+                + $"fingerprint {ErrorFingerprint.Of(exception)}; {(path is null ? "could not be written" : Path.GetFileName(path))}");
+        }
+        catch (Exception) { }
+        return path;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with the home folder, user name and players' names taken out, as in a report; when that
+    /// can't be done in full, a plain sentence instead of the text. Never throws.
+    /// </summary>
+    public string? Clean(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return text;
+        try
+        {
+            var cleaned = Log.Redactor.Redact(text, KnownPlayerNames());
+            return Redactor.IsIncomplete(cleaned) ? "The details are in the crash report." : cleaned;
+        }
+        catch (Exception)
+        {
+            return "The details are in the crash report.";
+        }
+    }
+
+    /// <summary>The names from <see cref="PlayerNames"/> added to those seen before. Never throws.</summary>
+    private IReadOnlyList<string> KnownPlayerNames()
+    {
+        try
+        {
+            IReadOnlyList<string>? current = null;
+            try { current = PlayerNames?.Invoke(); }
+            catch (Exception) { }
+            lock (_gate)
+            {
+                foreach (var name in current ?? [])
+                {
+                    if (!string.IsNullOrWhiteSpace(name) && !_playerNames.Contains(name, StringComparer.OrdinalIgnoreCase))
+                        _playerNames.Add(name);
+                }
+                return _playerNames.ToList();
+            }
+        }
+        catch (Exception)
+        {
+            return [];
+        }
     }
 
     /// <summary>"major-logic — Multiverse Degradation Detected (degraded)": how a report names the card that was shown.</summary>
@@ -154,7 +223,9 @@ public sealed class CrashReporter(CrashLog log)
         // while showing the card (a subscriber, the view) is reported here and never leaves. The card is up as far
         // as the window's state goes, and it counts towards the loop guard: an error while showing the card is the
         // loop the guard exists for.
-        try { main.ShowNotice(card, details, path, card.Severity >= ErrorSeverity.Degraded ? _quit : null); }
+        // What is shown is cleaned like the report: the details are an exception message (paths, names), they are
+        // screenshotted, and they become the title of a public GitHub issue.
+        try { main.ShowNotice(card, Clean(details), path, card.Severity >= ErrorSeverity.Degraded ? _quit : null, ErrorFingerprint.Of(exception)); }
         catch (Exception showing) { Report(showing, fatal: false, card); }
         _shown = main.Notice;
         return _shown is not null;

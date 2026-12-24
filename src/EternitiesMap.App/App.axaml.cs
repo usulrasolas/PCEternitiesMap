@@ -28,8 +28,14 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // Crash reports (Services/CrashReporter): the host's reporter, or one of our own when started another way,
+            // installing the process handlers if the host hasn't already. Its app log takes the notes below.
+            var crashes = CrashReporter.EnsureInstalled(new CrashLog(AppPaths.Logs()));
+            var appLog = crashes.AppLog;
+            appLog.Write($"Eternities Map {CrashLog.AppVersion} started (session {CrashLog.SessionId})");
             var services = AppServices.Load(AppPaths.BuiltInPacks(AppContext.BaseDirectory), AppPaths.UserPacks(),
                 new JsonUserSettingsStore(AppPaths.SettingsFile()));
+            foreach (var warning in services.StartupWarnings) appLog.Write("Startup warning: " + warning);
             MainWindow? window = null;
             IDisposable? uiThreadWatch = null;
             var links = new LauncherLinkOpener(() => window);
@@ -42,7 +48,11 @@ public partial class App : Application
             var ui = new AvaloniaUiDispatcher();
             var main = new MainWindowViewModel(new DispatcherClock(), links,
                 (catalog, useScryfall) => new ImageCache(catalog, path => BitmapLoader.Load(path, BitmapLoader.MaxCardWidth), cardBack,
-                    message => Logger.TryGet(LogEventLevel.Warning, "Images")?.Log(null, message), scryfallCache, useScryfall),
+                    message =>
+                    {
+                        Logger.TryGet(LogEventLevel.Warning, "Images")?.Log(null, message);
+                        appLog.Write("Images: " + message);
+                    }, scryfallCache, useScryfall),
                 downloader, ui);
             var menu = new StartMenuViewModel(services, links, main.ShowGame, AppPaths.UserPacks(), new SystemRandom(), downloader, ui);
             window = new MainWindow { DataContext = main };
@@ -54,16 +64,15 @@ public partial class App : Application
                 http.Dispose();
             };
             main.ShowMenu(menu);
-            // Crash reports (Services/CrashReporter): the host's reporter, or one of our own when started another way,
-            // installing the process handlers if the host hasn't already.
-            var crashes = CrashReporter.EnsureInstalled(new CrashLog(AppPaths.Logs()));
             crashes.Context = main.DescribeState;
+            crashes.PlayerNames = main.PlayerNames;
             main.CopyText = text => window.Clipboard is { } clipboard
                 ? clipboard.SetTextAsync(text)
                 : Task.FromException(new InvalidOperationException("Clipboard isn't available"));
             uiThreadWatch = crashes.WatchUiThread(main, () => desktop.Shutdown());
             if (crashes.Log.TakeUnseenFatal() is { } lastCrash)
-                main.ShowNotice(ErrorCards.Get(ErrorCards.CriticalLogic), "Eternities Map closed unexpectedly last time.", lastCrash);
+                main.ShowNotice(ErrorCards.Get(ErrorCards.CriticalLogic), "Eternities Map closed unexpectedly last time.", lastCrash,
+                    fingerprint: CrashLog.ReadFingerprint(lastCrash));
             desktop.MainWindow = window;
         }
 
