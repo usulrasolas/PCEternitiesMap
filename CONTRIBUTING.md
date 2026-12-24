@@ -5,9 +5,9 @@ Thanks for helping improve Eternities Map! Below are a few guidelines to keep co
 ## Did you find a bug? (Bug Report)
 
 * Ensure the bug was not already reported by searching on GitHub under Issues.
-* If you're unable to find an open issue addressing the problem, open a new one using the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md).
+* If you're unable to find an open issue addressing the problem, open a new one using the [bug report form](.github/ISSUE_TEMPLATE/bug_report.yml).
 * Include a clear title, reproduction steps, expected behavior, app version (top of the **Credits** tab, or `EternitiesMap --version`), and screenshots if helpful.
-* If the app showed an error card or closed unexpectedly, check `<user data>/EternitiesMap/logs/crash-*.txt` (`%APPDATA%\EternitiesMap\logs` on Windows, `~/Library/Application Support/EternitiesMap/logs` on macOS, `~/.local/share/EternitiesMap/logs` on Linux). Crash reports are local-only; feel free to attach or paste one, and redact any local file paths or usernames you do not want to share.
+* If the app showed an error card or closed unexpectedly, check `<user data>/EternitiesMap/logs/crash-*.txt` (`%APPDATA%\EternitiesMap\logs` on Windows, `~/Library/Application Support/EternitiesMap/logs` on macOS, `~/.local/share/EternitiesMap/logs` on Linux). The app log (`app.log`) is in the same folder. Both are local-only; feel free to attach or paste them. The app takes your home folder and user name out of both as it writes them, and the players' names out of crash reports, but please still read a report through before sharing it: it cannot know about anything else, such as the names of your own card-set folders.
 
 ## Do you have an enhancement/feature you want to suggest? (Feature Request)
 

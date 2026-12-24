@@ -73,16 +73,35 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private ErrorNoticeViewModel? _notice;
 
     /// <summary>Shows an error card (replacing any shown); "OK" closes it, "Quit" (when given) runs <paramref name="quit"/>.</summary>
-    public void ShowNotice(ErrorCard card, string? details, string? logPath = null, Action? quit = null) =>
+    /// <param name="fingerprint">The error's short code (Services/ErrorFingerprint), shown so it can be quoted; null: none.</param>
+    public void ShowNotice(ErrorCard card, string? details, string? logPath = null, Action? quit = null, string? fingerprint = null) =>
         Notice = new ErrorNoticeViewModel(card, details, logPath, () => Notice = null, quit,
             path => _links.OpenFolderAsync(path),
             CopyText is { } copy ? async text => { await copy(text); return true; } : null,
-            uri => _links.OpenAsync(uri));
+            uri => _links.OpenAsync(uri), fingerprint);
 
     /// <summary>Puts text on the clipboard (set by the app once the window exists); null: "Copy report" is unavailable.</summary>
     public Func<string, Task>? CopyText { get; set; }
 
     private AppServices? _services;
+
+    // Every name a game was started with in this run. The tracker only lists who is still playing, and a report
+    // written after the players left the game (a late error from it, say) can still mention them.
+    private readonly List<string> _playedNames = [];
+
+    /// <summary>
+    /// The players' names for crash reports to leave out (Services/Redactor): everyone who played in this run, those
+    /// playing now, and the names typed on the start menu. Empty when turn tracking was never used.
+    /// </summary>
+    public IReadOnlyList<string> PlayerNames()
+    {
+        var now = (Current as BoardViewModel)?.Tracker?.Players.Select(p => p.Name) ?? [];
+        IEnumerable<string> typed = [];
+        try { typed = _menu?.Players.Names.Select(n => n.Name).ToList() ?? []; }
+        catch (InvalidOperationException) { /* read off the UI thread while the list changed: the rest still counts */ }
+        return _playedNames.Concat(now).Concat(typed).Where(n => !string.IsNullOrWhiteSpace(n))
+            .Select(n => n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
     /// <summary>
     /// The app's state for a crash report: the screen, the saved settings, the enabled card sets and, during a game, the
@@ -148,6 +167,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _imagesCatalog = services.Catalog;
         _imagesUseScryfall = useScryfall;
         _services = services;
+        foreach (var name in game.State.Turns?.Players ?? [])
+            if (!_playedNames.Contains(name, StringComparer.OrdinalIgnoreCase)) _playedNames.Add(name);
         Current = board;
         oldBoard?.Dispose();
         if (!ReferenceEquals(oldImages, images)) (oldImages as IDisposable)?.Dispose();
