@@ -11,7 +11,7 @@
     <!-- Symbols go inside each assembly, so crash reports name files and lines without loose .pdb files. Set here and
          not in the publish profiles: a profile only reaches EternitiesMap.Desktop, not the projects it references. -->
     <DebugType>embedded</DebugType>
-    <!-- CI builds record C# source paths as /_/src/..., the same on every OS. (Avalonia still records full .axaml paths.) -->
+    <!-- CI builds record C# source paths as /_/src/... (Avalonia still records full .axaml paths). -->
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 </Project>

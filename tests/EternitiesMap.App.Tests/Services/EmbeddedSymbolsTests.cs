@@ -8,8 +8,8 @@ namespace EternitiesMap.App.Tests.Services;
 
 /// <summary>
 /// The published app ships no loose .pdb files, so a crash report has file names and line numbers only for assemblies
-/// that carry their own symbols. EternitiesMap.Desktop is not referenced here; the CI publish job covers it with a
-/// real crash of the published app.
+/// that carry their own symbols. EternitiesMap.Desktop is not referenced here: its project file refuses to
+/// publish without embedded symbols, and CI also checks a real crash of the published Linux app.
 /// </summary>
 public class EmbeddedSymbolsTests
 {
