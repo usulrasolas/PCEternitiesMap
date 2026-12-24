@@ -230,10 +230,8 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         // crash reporter relies on may never see them; hand the exception over here. Without a reporter (tests,
         // other hosts) or once it gives up, the exception propagates as before. One filter, so one exception is
         // reported once.
-        catch (Exception ex) when (Raise(ex, acted))
-        {
-            if (!acted) Refresh();
-        }
+        // Nothing to redraw when the engine never acted: its state, and so the board, is as it was.
+        catch (Exception ex) when (Raise(ex, acted)) { }
     }
 
     private static bool Raise(Exception ex, bool acted)
@@ -299,7 +297,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         if (ReportFolder is not { } folder) return;
         bool opened;
         try { opened = await _links.OpenFolderAsync(folder); }
-        catch (Exception) { opened = false; }
+        catch (Exception) { opened = false; } // a link opener that throws must not fault the command silently
         if (!opened) ShowReason("Couldn't open the crash report folder");
     }
 

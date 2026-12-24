@@ -54,7 +54,7 @@ public sealed class CrashLog
                     Version: {AppVersion}
                     Time: {utc:O} (UTC; local {utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}), {(DateTime.UtcNow - Started).TotalMinutes:0} min after start
                     Fatal: {(fatal ? "yes, the app closed" : "no, the app kept running")}
-                    Error card: {(string.IsNullOrWhiteSpace(card) ? "(none)" : card)}
+                    Error card (shown, or only named): {(string.IsNullOrWhiteSpace(card) ? "(none)" : card)}
                     OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})
                     Runtime: {RuntimeInformation.FrameworkDescription}, culture {CultureInfo.CurrentCulture.Name}
 

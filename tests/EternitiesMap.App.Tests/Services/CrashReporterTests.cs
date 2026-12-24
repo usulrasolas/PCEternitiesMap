@@ -122,7 +122,7 @@ public sealed class CrashReporterTests : IDisposable
         Assert.Equal("what happened", main.Notice!.Details);
         Assert.True(main.Notice.CanQuit); // degraded: the players may want out
         var text = File.ReadAllText(main.Notice.LogPath!);
-        Assert.Contains("Error card: major-logic — Multiverse Degradation Detected (degraded)", text);
+        Assert.Contains("Error card (shown, or only named): major-logic — Multiverse Degradation Detected (degraded)", text);
         Assert.Contains("engine boom", text);
     }
 
@@ -145,7 +145,7 @@ public sealed class CrashReporterTests : IDisposable
     {
         var reporter = new CrashReporter(new CrashLog(_dir));
         Assert.False(reporter.Raise(ErrorCards.MajorLogic, Thrown(), "x"));
-        Assert.Contains("Error card: major-logic", File.ReadAllText(Assert.Single(Directory.GetFiles(_dir, "crash-*.txt"))));
+        Assert.Contains("Error card (shown, or only named): major-logic", File.ReadAllText(Assert.Single(Directory.GetFiles(_dir, "crash-*.txt"))));
     }
 
     [AvaloniaFact]
@@ -169,11 +169,11 @@ public sealed class CrashReporterTests : IDisposable
         Assert.False(reporter.Raise(ErrorCards.MajorLogic, Thrown("7"), null));
 
         Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
-        Assert.Contains("Error card: major-logic", File.ReadAllText(Directory.GetFiles(_dir, "crash-*-fatal.txt")[0]));
+        Assert.Contains("Error card (shown, or only named): major-logic", File.ReadAllText(Directory.GetFiles(_dir, "crash-*-fatal.txt")[0]));
     }
 
     [AvaloniaFact]
-    public void Raise_ShowingTheCardThrows_StillCountsTowardsTheLoopGuard()
+    public void Raise_ShowingTheCardThrows_NeverThrows_ReportsThatToo_AndStillCountsTowardsTheLoopGuard()
     {
         var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
         var reporter = new CrashReporter(new CrashLog(_dir));
@@ -184,10 +184,17 @@ public sealed class CrashReporterTests : IDisposable
                 throw new InvalidOperationException("the view threw while showing the card");
         };
 
-        Assert.Throws<InvalidOperationException>(() => reporter.Raise(ErrorCards.Unhandled, Thrown("1"), null));
-        Assert.Throws<InvalidOperationException>(() => reporter.Raise(ErrorCards.Unhandled, Thrown("2"), null));
+        // Handled: the card is up as far as the window's state goes. Throwing here would be swallowed by the
+        // exception filter Raise is called from, and the original exception raised again under another card.
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("1"), null));
+        Assert.Equal(ErrorCards.MajorLogic, main.Notice?.Card.Id);
+        var reports = Directory.GetFiles(_dir, "crash-*.txt").Select(File.ReadAllText).ToList();
+        Assert.Equal(2, reports.Count); // the error, and the failure to show it
+        Assert.Single(reports, r => r.Contains("the view threw while showing the card"));
+
+        Assert.True(reporter.Raise(ErrorCards.MajorLogic, Thrown("2"), null));
         // Third while the card is up: given up on, not shown again.
-        Assert.False(reporter.Raise(ErrorCards.Unhandled, Thrown("3"), null));
+        Assert.False(reporter.Raise(ErrorCards.MajorLogic, Thrown("3"), null));
         Assert.Single(Directory.GetFiles(_dir, "crash-*-fatal.txt"));
     }
 
@@ -195,7 +202,7 @@ public sealed class CrashReporterTests : IDisposable
     public void Report_WithoutACard_SaysNoneWasShown()
     {
         var path = new CrashReporter(new CrashLog(_dir)).Report(Thrown(), fatal: false)!;
-        Assert.Contains("Error card: (none)", File.ReadAllText(path));
+        Assert.Contains("Error card (shown, or only named): (none)", File.ReadAllText(path));
     }
 
     [Fact]

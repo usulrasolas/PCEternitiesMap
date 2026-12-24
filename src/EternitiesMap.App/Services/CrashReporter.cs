@@ -127,7 +127,7 @@ public sealed class CrashReporter(CrashLog log)
     /// <summary>
     /// The one way an exception becomes an error card: writes the report, then shows the card
     /// <paramref name="cardId"/> with <paramref name="details"/>, the report and what to do next (Quit is offered
-    /// from <see cref="ErrorSeverity.Degraded"/> up). True when the exception is dealt with.
+    /// from <see cref="ErrorSeverity.Degraded"/> up). True when the exception is dealt with. Never throws.
     /// False (leave it unhandled: the process ends, reported as fatal) when no window is being watched, or when
     /// errors keep coming while a card raised here is already up — e.g. one thrown while drawing it — so the app
     /// can't loop.
@@ -149,11 +149,15 @@ public sealed class CrashReporter(CrashLog log)
             return false;
         }
         var path = Report(exception, fatal: false, card);
-        // finally: when showing the card itself throws (a subscriber, the view), the card is still up and must count
-        // towards the loop guard — an error while showing the card is the loop the guard exists for.
+        // Raise is called from exception filters, where anything thrown is swallowed and read as "not handled": the
+        // original exception would then travel on and be raised a second time, under the wrong card. So a failure
+        // while showing the card (a subscriber, the view) is reported here and never leaves. The card is up as far
+        // as the window's state goes, and it counts towards the loop guard: an error while showing the card is the
+        // loop the guard exists for.
         try { main.ShowNotice(card, details, path, card.Severity >= ErrorSeverity.Degraded ? _quit : null); }
-        finally { _shown = main.Notice; }
-        return true;
+        catch (Exception showing) { Report(showing, fatal: false, card); }
+        _shown = main.Notice;
+        return _shown is not null;
     }
 
     private sealed class Unsubscribe(Action action) : IDisposable

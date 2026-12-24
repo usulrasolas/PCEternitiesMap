@@ -408,7 +408,10 @@ public sealed partial class StartMenuViewModel : ViewModelBase
             started = TryStartGame();
         }
         // See BoardViewModel.Run: a click-driven command may bypass the dispatcher's unhandled-exception event.
-        catch (Exception ex) when (CrashReporter.Current?.HandleUiException(ex) == true) { }
+        // Whatever failed, no game was started (the engine puts a failed start back, and the board replaces the menu
+        // only once it is built), so this is "Multiverse Degradation Detected" on the menu, not a broken game.
+        catch (Exception ex) when (CrashReporter.Current?.Raise(ErrorCards.MajorLogic, ex,
+            $"{ex.Message} — the game couldn't be started, and nothing was changed. You can try again; if it keeps failing, turning card sets off one at a time may show which one causes it. Please report it.") == true) { }
         finally
         {
             // After a successful start this menu is being replaced; it stays disabled so a second click can't start another game.

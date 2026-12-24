@@ -11,7 +11,7 @@ The app bundles all 12 texts in `src/EternitiesMap.App/Assets/error-cards.json` 
 | An Empty World (`no-planes`) | `ErrorCards.NoPlanes` in `StartMenuViewModel` | New Game with no usable cards enabled |
 | Something Has Gone Wrong (`unhandled-exception`) | `ErrorCards.Unhandled` in `CrashReporter` | An error on the UI thread: the app keeps running; OK, Copy report, Report on GitHub, Open log folder, Quit |
 | The End of Everything (`critical-logic`) | `ErrorCards.CriticalLogic` in `App` startup | On the next start after a crash that closed the app |
-| Multiverse Degradation Detected (`major-logic`) | `ErrorCards.MajorLogic` in `BoardViewModel.Run` | A game action threw inside the engine. The engine put its state back, so the details say the action was cancelled and play can go on; same buttons as above. A failure after the engine acted (announcing or drawing the result) is still "Something Has Gone Wrong" |
+| Multiverse Degradation Detected (`major-logic`) | `ErrorCards.MajorLogic` in `BoardViewModel.Run` and `StartMenuViewModel.NewGame` | New Game failed with a bug (nothing was started), or a game action threw inside the engine. The engine put its state back, so the details say the action was cancelled and play can go on; same buttons as above. A failure after the engine acted (announcing or drawing the result) is still "Something Has Gone Wrong" |
 | Minor Universal Correction (`minor-logic`) | `ErrorCards.MinorLogic` in `BoardViewModel` | A game event the app has no text for. No card over the window: a warning toast carrying the card's name, and a "Crash reports" button in the Log |
 | The other 7 (`unknown-plane`, `invalid-plane`, `critical-planar`, `unknown-phenomenon`, `invalid-phenomenon`, `expected-exception`, `critical-phenomenon`) | — | Data/gallery-only: bundled and testable (`ErrorCards.Get`, `ErrorCards.All`) but not triggered by the app yet. `ErrorCards.ExpectedException` is a named constant for `expected-exception` but is not wired either. |
 
@@ -28,17 +28,17 @@ Each card in `error-cards.json` has a `severity`; a card that states none, or on
 | `degraded` | A bug that may affect this game | `major-logic`, `unhandled-exception`, `invalid-plane` |
 | `fatal` | End the game or restart | `critical-logic`, `critical-planar`, `critical-phenomenon` |
 
-`CrashReporter.Raise(cardId, exception, details)` is the one way an exception becomes a card: it writes the report (which names the card and its severity), shows the card, and offers Quit from `degraded` up. If two more errors arrive while a card it raised is still up, the third is left unhandled and the app closes, so it can't loop.
+`CrashReporter.Raise(cardId, exception, details)` is the one way an exception becomes a card: it writes the report (which names the card and its severity), shows the card, and offers Quit from `degraded` up. It never throws: a failure while showing the card gets a report of its own. If two more errors arrive while a card it raised is still up, the third is left unhandled and the app closes, so it can't loop.
 
 Two cases deliberately show no card over the window:
 
-- A game that cannot be set up (`GameSetupException`: settings out of range, duplicate or invalid cards, bad player names) shows its reason in the start menu banner. Any other exception while starting a game is a bug and gets the "Something Has Gone Wrong" card and a report.
+- A game that cannot be set up (`GameSetupException`: settings out of range, duplicate or invalid cards, bad player names) shows its reason in the start menu banner. Any other exception while starting a game is a bug and gets the "Multiverse Degradation Detected" card and a report: no game was started and the player is still on the start menu.
 - A game event the app has no text for (`minor-logic`) shows a warning toast, writes one non-fatal report per event type per board, and the events after it are still announced.
 
 ## Crash reports
 
 Written to `<user data>/EternitiesMap/logs/crash-*.txt` (Linux `~/.local/share`, Windows/macOS the roaming app-data folder); the newest 20 are kept.
-Each holds: version and git commit, time (UTC, and the local time with its UTC offset), whether the app closed, the error card shown, OS and runtime, the enabled card sets and any that failed to load, the saved settings,
+Each holds: version and git commit, time (UTC, and the local time with its UTC offset), whether the app closed, the error card the error stands under (also when only a toast named it, or no window was up to show it), OS and runtime, the enabled card sets and any that failed to load, the saved settings,
 and during a game the map, deck, pending step, players and the last 30 messages, then the full exception with inner exceptions.
 Reports are local only: nothing is sent anywhere unless the player copies one into a bug report. They can contain file paths with the user name, which the report says.
 
