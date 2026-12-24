@@ -50,7 +50,7 @@ public partial class App : Application
             var services = AppServices.Load(AppPaths.BuiltInPacks(AppContext.BaseDirectory), AppPaths.UserPacks(),
                 new JsonUserSettingsStore(AppPaths.SettingsFile()),
                 settings => UiLanguage.Apply(UiLanguage.Resolve(settings.Language, system)));
-            foreach (var warning in services.StartupWarnings) appLog.Write("Startup warning: " + warning);
+            foreach (var warning in services.LogWarnings) appLog.Write("Startup warning: " + warning);
             MainWindow? window = null;
             IDisposable? uiThreadWatch = null;
             var links = new LauncherLinkOpener(() => window);

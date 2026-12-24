@@ -547,7 +547,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         if (CrashReporter.Current?.AppLog is { } appLog)
         {
             appLog.Write($"Card sets reloaded: {_services.StartupWarnings.Count} warning(s)");
-            foreach (var warning in _services.StartupWarnings) appLog.Write("Reload warning: " + warning);
+            foreach (var warning in _services.LogWarnings) appLog.Write("Reload warning: " + warning);
         }
         LoadPacks();
         _startupBanner = StartupSummary(_services.StartupWarnings);

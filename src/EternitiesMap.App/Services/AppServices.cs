@@ -1,3 +1,4 @@
+using System.Globalization;
 using EternitiesMap.Core.Behaviours;
 using EternitiesMap.Packs;
 using EternitiesMap.Packs.Loading;
@@ -11,6 +12,7 @@ public sealed class AppServices
     private readonly string _userDir;
     private readonly IUserSettingsStore _store;
     private string? _settingsWarning;
+    private string? _settingsLogWarning;
 
     private AppServices(string builtInDir, string userDir, IUserSettingsStore store, Action<UserSettings>? settingsLoaded)
     {
@@ -19,6 +21,9 @@ public sealed class AppServices
         _store = store;
         (Settings, _settingsWarning) = store.Load();
         settingsLoaded?.Invoke(Settings);
+        // Built after the callback, so it is in the language the settings ask for.
+        _settingsLogWarning = store.WarningIn(CultureInfo.GetCultureInfo("en")) ?? _settingsWarning;
+        _settingsWarning = store.WarningIn(CultureInfo.CurrentUICulture) ?? _settingsWarning;
         (Catalog, StartupWarnings) = Scan();
     }
 
@@ -29,6 +34,9 @@ public sealed class AppServices
     public IReadOnlyList<string> StartupWarnings { get; private set; }
 
     /// <param name="settingsLoaded">Runs before the packs are scanned, so their messages can use the chosen language.</param>
+    /// <summary><see cref="StartupWarnings"/> as the app log records them: in English.</summary>
+    public IReadOnlyList<string> LogWarnings { get; private set; } = [];
+
     public static AppServices Load(string builtInPacksDir, string userPacksDir, IUserSettingsStore store,
         Action<UserSettings>? settingsLoaded = null) =>
         new(builtInPacksDir, userPacksDir, store, settingsLoaded);
@@ -54,6 +62,7 @@ public sealed class AppServices
     /// <summary>Re-scans the pack folders (e.g. after the user adds a mod).</summary>
     public void Reload() => (Catalog, StartupWarnings) = Scan();
 
+    /// <summary>The catalog and the warnings to show; sets <see cref="LogWarnings"/> to the same list in English.</summary>
     private (PackCatalog, IReadOnlyList<string>) Scan()
     {
         var catalog = PackCatalog.Load(new FolderPackSource(_builtInDir, "built-in"),
@@ -66,6 +75,7 @@ public sealed class AppServices
             var id = entry.Pack.Manifest.Id;
             warnings.AddRange(entry.Pack.Warnings.Select(w => QualifyWarning(id, w)));
         }
+        LogWarnings = _settingsWarning is null ? warnings : [_settingsLogWarning!, .. warnings.Skip(1)];
         return (catalog, warnings);
     }
 
