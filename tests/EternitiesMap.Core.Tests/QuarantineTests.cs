@@ -162,9 +162,16 @@ public class QuarantineTests
         var game = Create([Plane("p1", null, B("boom-required")), .. Plain(2, 12)]);
         Assert.True(game.Start().Ok);
 
+        // Read to draw the Chaos button, outside any action: it must not throw, and must leave the button enabled,
+        // or the roll that switches the card off could never be made.
+        Assert.Null(game.ChaosBlockedReason);
+        Assert.Empty(game.Quarantined);
+
         var ex = Assert.Throws<BehaviourFailedException>(() => game.RollChaos());
 
-        Assert.Equal("RequiredDeckCardsForChaos", ex.Hook); // what rolling chaos asks; it reads RequiredDeckCards by default
+        Assert.Equal("RequiredDeckCardsForChaos", ex.Hook);
+        Assert.Equal(["test:p1"], game.Quarantined.Select(c => c.Id));
+        Assert.Null(game.ChaosBlockedReason); // what rolling chaos asks; it reads RequiredDeckCards by default
         Assert.True(game.RollChaos().Ok);
     }
 

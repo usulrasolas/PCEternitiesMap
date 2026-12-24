@@ -221,8 +221,21 @@ public sealed class Game
     internal BehaviourContext CreateContext(List<GameEvent> events) =>
         new(State, events, _packSettings, Behaviours, State.Turns?.Active);
 
-    /// <summary>Null when <see cref="RollChaos"/> is allowed.</summary>
+    /// <summary>
+    /// Null when <see cref="RollChaos"/> is allowed. Never throws: this is read to draw the Chaos button, outside any
+    /// action, where a card's failing requirement could not be put right. Such a card leaves the button enabled, so
+    /// that rolling chaos meets the failure inside an action, which switches the card off.
+    /// </summary>
     public string? ChaosBlockedReason
+    {
+        get
+        {
+            try { return ChaosBlocked; }
+            catch (BehaviourFailedException) { return null; }
+        }
+    }
+
+    private string? ChaosBlocked
     {
         get
         {
@@ -244,7 +257,7 @@ public sealed class Game
 
     private ActionResult RollChaosCore()
     {
-        var blocked = ChaosBlockedReason;
+        var blocked = ChaosBlocked;
         if (blocked is not null) return ActionResult.Refused(blocked);
 
         var events = new List<GameEvent>();

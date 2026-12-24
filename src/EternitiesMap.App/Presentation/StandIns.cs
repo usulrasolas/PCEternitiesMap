@@ -30,19 +30,26 @@ public static class StandIns
         _ => ErrorCards.CriticalPlanar,
     };
 
-    /// <summary>What the error notice says when <paramref name="failure"/>'s card has just been switched off.</summary>
-    public static string Details(BehaviourFailedException failure, ErrorCard standIn, bool starting = false)
+    /// <summary>
+    /// What the error notice says when <paramref name="failure"/>'s card has just been switched off.
+    /// <paramref name="alsoFailed"/>: other cards switched off in the same start, which have no notice of their own.
+    /// </summary>
+    public static string Details(BehaviourFailedException failure, ErrorCard standIn, bool starting = false,
+        IReadOnlyList<CardDef>? alsoFailed = null)
     {
         var name = failure.Card.Name;
         var what = failure.InnerException?.Message ?? failure.Message;
         var undone = starting
             ? "the game was started again without its abilities"
             : "the action was cancelled and the game was put back as it was before it";
+        var others = alsoFailed is { Count: > 0 }
+            ? $" Also switched off while starting: {string.Join(", ", alsoFailed.Select(c => c.Name))}."
+            : "";
         var next = standIn.Severity >= ErrorSeverity.Fatal
             ? "This is not the first card to fail in this game: please end the game and report it."
             : "You can keep playing and try the action again. Please report it.";
         // The error first: it becomes the title of a bug report.
-        return $"{name} failed ({failure.Hook}): {what} — {undone}. {name} is replaced by “{standIn.Name}” for the rest "
-            + $"of this game: it stays where it is, but its abilities no longer run. {next}";
+        return $"{name} failed ({failure.Hook}): {what} — {undone}. Wherever {name} turns up in this game it is shown as "
+            + $"“{standIn.Name}” and its abilities do not run.{others} {next}";
     }
 }

@@ -472,10 +472,17 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         // Started: a refusal or startup summary is stale when the players come back; a failed save still matters.
         _startupBanner = null;
         SetBanner(_saveError);
-        _startGame(game, _services, start.Events);
-        // The game is on the board with the failed card's stand-in in its place: say so over it.
+        try { _startGame(game, _services, start.Events); }
+        catch when (failedCard is not null)
+        {
+            // Showing the board failed too: that error is reported by whoever catches it, so the card's must be here.
+            CrashReporter.Current?.Report(failedCard, fatal: false);
+            throw;
+        }
+        // The game is on the board, the failed card switched off wherever the shuffle put it: say so over the board.
         if (failedCard is not null && StandIns.For(game, failedCard.Card) is { } standIn)
-            CrashReporter.Current?.Raise(standIn.Id, failedCard, StandIns.Details(failedCard, standIn, starting: true));
+            CrashReporter.Current?.Raise(standIn.Id, failedCard,
+                StandIns.Details(failedCard, standIn, starting: true, alsoFailed: game.Quarantined.Where(c => c.Id != failedCard.Card.Id).ToList()));
         return true;
     }
 
@@ -491,7 +498,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     private static ActionResult StartSwitchingOffFailingCards(Game game, out BehaviourFailedException? lastFailure)
     {
         lastFailure = null;
-        while (true)
+        // Bounded by its own count, not only by the engine's list of switched-off cards: this runs on the UI thread.
+        for (var attempt = 0; ; attempt++)
         {
             try { return game.Start(); }
             catch (BehaviourFailedException failure)
@@ -500,7 +508,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
                 // (its stand-in, see TryStartGame; or, when giving up, by whoever catches it).
                 if (lastFailure is not null) CrashReporter.Current?.Report(lastFailure, fatal: false);
                 lastFailure = failure;
-                if (game.Quarantined.Count > MaxFailedCardsAtStart) throw;
+                if (attempt >= MaxFailedCardsAtStart || game.Quarantined.Count > MaxFailedCardsAtStart) throw;
             }
         }
     }

@@ -35,12 +35,19 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:OverlayCard">
               <Button Classes="card" Command="{Binding Command}" CommandParameter="{Binding Parameter}"
-                      auto:AutomationProperties.Name="{Binding Name}"
+                      auto:AutomationProperties.Name="{Binding SpokenName}"
                       IsHitTestVisible="{Binding IsPickable}" Focusable="{Binding IsPickable}">
                 <Border Classes="cardshadow"><Border Name="OverlayCardFrame" Classes="cardframe">
                   <Panel>
-                    <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform" />
-                    <Border Classes="nameplate" IsVisible="{Binding IsPlaceholder}"
+                    <Image Source="{Binding Image, Converter={x:Static controls:Converters.AsImage}}" Stretch="Uniform"
+                           IsVisible="{Binding ShowsImage}" />
+                    <!-- A card the engine switched off, in a choice or phenomenon overlay: its stand-in error card. -->
+                    <ContentControl Name="OverlayStandIn" Content="{Binding StandIn}" IsVisible="{Binding IsStandIn}">
+                      <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="p:ErrorCard"><controls:ErrorCardView /></DataTemplate>
+                      </ContentControl.ContentTemplate>
+                    </ContentControl>
+                    <Border Classes="nameplate" IsVisible="{Binding ShowsName}"
                             VerticalAlignment="Center" Padding="{DynamicResource Pad.OverlayNameplate}">
                       <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center" FontWeight="SemiBold" />
                     </Border>

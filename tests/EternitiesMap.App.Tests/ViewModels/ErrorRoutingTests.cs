@@ -167,6 +167,7 @@ public sealed class ErrorRoutingTests : IDisposable
         Assert.Equal(["t:P0"], game.Quarantined.Select(c => c.Id));
         Assert.Equal(ErrorCards.InvalidPlane, main.Notice?.Card.Id);
         Assert.StartsWith("P0 failed (OnEnterActive): enter bug — the game was started again without its abilities", main.Notice!.Details);
+        Assert.DoesNotContain("Also switched off", main.Notice.Details);
         Assert.Contains("Error card (shown, or only named): invalid-plane", File.ReadAllText(Assert.Single(Reports())));
     }
 
@@ -317,6 +318,78 @@ public sealed class ErrorRoutingTests : IDisposable
         var zoom = Assert.IsType<ZoomOverlay>(board.Overlay);
         Assert.Equal("Betwixt The Aether Itself (in place of P0)", zoom.Title);
         Assert.Equal(ErrorCards.InvalidPlane, zoom.Items[0].StandIn?.Id);
+        Assert.Equal("Chaos on Betwixt The Aether Itself (in place of P0) — it has no chaos ability of its own; read the card",
+            board.Toasts.Log[0].Text);
+    }
+
+    [Theory]
+    [InlineData(CardKind.Plane, 0, ErrorCards.InvalidPlane)]
+    [InlineData(CardKind.Plane, 1, ErrorCards.CriticalPlanar)]
+    [InlineData(CardKind.Plane, 5, ErrorCards.CriticalPlanar)]
+    [InlineData(CardKind.Phenomenon, 0, ErrorCards.InvalidPhenomenon)]
+    [InlineData(CardKind.Phenomenon, 1, ErrorCards.CriticalPhenomenon)]
+    [InlineData(CardKind.Phenomenon, 5, ErrorCards.CriticalPhenomenon)]
+    public void StandIn_ByKindAndOrderOfFailure(CardKind kind, int order, string cardId) =>
+        Assert.Equal(cardId, StandIns.CardId(kind, order));
+
+    [Fact]
+    public void StandIn_Tile_NeverDrawsThePlaceholderNameOverTheErrorCard()
+    {
+        var card = Plane("P0");
+        var plain = new CardTile(card, "img", IsPlaceholder: true);
+        Assert.True(plain.ShowsName && plain.ShowsImage && !plain.IsStandIn);
+        var standIn = plain with { StandIn = ErrorCards.Get(ErrorCards.InvalidPlane) };
+        Assert.True(standIn.IsStandIn);
+        Assert.False(standIn.ShowsName);
+        Assert.False(standIn.ShowsImage);
+        var overlay = new OverlayCard(card, "img") { IsPlaceholder = true, StandIn = ErrorCards.Get(ErrorCards.InvalidPlane) };
+        Assert.False(overlay.ShowsName);
+        Assert.False(overlay.ShowsImage);
+        Assert.Equal("Betwixt The Aether Itself, error card replacing P0", overlay.SpokenName);
+    }
+
+    /// <summary>A phenomenon whose own behaviour has a bug.</summary>
+    private sealed class BrokenPhenomenon : IBehaviour
+    {
+        public bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self) => throw new InvalidOperationException("phenomenon bug");
+    }
+
+    [Fact]
+    public void Board_PhenomenonBehaviourThrows_ItsStandInIsWhatThePlayersAreShownToResolve()
+    {
+        var reporter = CrashReporter.Current = new CrashReporter(new CrashLog(_logs));
+        var registry = BehaviourRegistry.CreateDefault();
+        registry.Register("brokenPhenomenon", _ => new BrokenPhenomenon());
+        // Classic phenomena at 100%: the next planeswalk meets X. In this mode a phenomenon never sits in a map
+        // cell, so the overlay is the only place the players see it.
+        var game = new Game([.. Planes(9), Phen("X", B("brokenPhenomenon"))],
+            new GameSettings { PhenomenonMode = PhenomenonMode.Classic, PhenomenonWalkChance = 100 }, new StableRandom(),
+            registry, new NoPackSettings());
+        Assert.True(game.Start().Ok);
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        using var watch = reporter.WatchUiThread(main, () => { });
+        using var board = new BoardViewModel(game, new FakeImages(), new FakeClock(), _f.Links, () => { });
+        var target = game.State.Map.Keys.First(k => k != EternitiesMap.Core.Geometry.Coord.Origin);
+        board.PlaneswalkCommand.Execute(null);
+
+        board.CellCommand.Execute(target);
+
+        Assert.Equal(ErrorCards.InvalidPhenomenon, main.Notice?.Card.Id);
+        Assert.StartsWith("X failed (OnEncounteredAsPhenomenon): phenomenon bug — the action was cancelled", main.Notice!.Details);
+        Assert.Equal(["t:X"], game.Quarantined.Select(c => c.Id));
+
+        // The same walk again meets X again, now as its stand-in.
+        main.Notice.DismissCommand.Execute(null);
+        board.CellCommand.Execute(target);
+        Assert.Null(main.Notice);
+        var overlay = Assert.IsType<AcknowledgeOverlay>(board.Overlay);
+        Assert.Equal("A Tree Falls, and Leaves No Trace (in place of X) — read it, then tap Continue", overlay.Title);
+        Assert.Equal(ErrorCards.InvalidPhenomenon, overlay.Cards[0].StandIn?.Id);
+        Assert.Equal("A Tree Falls, and Leaves No Trace, error card replacing X", overlay.Cards[0].SpokenName);
+        Assert.False(overlay.Cards[0].ShowsImage);
+
+        board.ChooseCommand.Execute("continue");
+        Assert.Null(game.State.Pending);
     }
 
     [Fact]

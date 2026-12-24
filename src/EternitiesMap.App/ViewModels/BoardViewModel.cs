@@ -287,6 +287,9 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     /// </summary>
     private PlayerMessage? Describe(GameEvent e)
     {
+        // Chaos on a card the engine switched off: there is no ability of the card's own left to resolve.
+        if (e is ChaosRolled { Automated: false } chaos && StandIns.For(_game, chaos.Card) is { } standIn)
+            return new PlayerMessage($"Chaos on {standIn.Name} (in place of {chaos.Card.Name}) — it has no chaos ability of its own; read the card", MessageKind.Info);
         try { return EventText.For(e); }
         catch (Exception ex)
         {
@@ -491,7 +494,12 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         {
             null => ZoomOverlay(state),
             ChoosingWalkTarget => null,
-            AcknowledgePhenomenon a => new AcknowledgeOverlay(Status, Shown([a.Phenomenon, .. a.Revealed]), [Choice("Continue", "continue"), UndoButton]),
+            // A phenomenon the engine switched off does nothing: the players read its stand-in and go on.
+            AcknowledgePhenomenon a => new AcknowledgeOverlay(
+                StandIns.For(_game, a.Phenomenon) is { } standIn
+                    ? $"{standIn.Name} (in place of {a.Phenomenon.Name}) — read it, then tap Continue"
+                    : Status,
+                Shown([a.Phenomenon, .. a.Revealed]), [Choice("Continue", "continue"), UndoButton]),
             PickOne p => new PickOverlay(Status, p.Options.Select(c => Shown(c) with { Command = ChooseCommand, Parameter = c.Id }).ToList(), [UndoButton]),
             RevealResolve r => new RevealOverlay(Status, Shown(r.Cards), [Choice("Done", "done"), UndoButton]),
             ScryTop s => new ScryOverlay(Status, Shown([s.Card]), [Choice("Keep on top", "top"), Choice("Put on bottom", "bottom"), UndoButton]),
@@ -504,7 +512,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private OverlayCard Shown(CardDef card)
     {
         var image = _images.Get(card);
-        return new OverlayCard(card, image) { IsPlaceholder = _images.IsPlaceholder(image) };
+        return new OverlayCard(card, image) { IsPlaceholder = _images.IsPlaceholder(image), StandIn = StandIns.For(_game, card) };
     }
 
     private OverlayButton Choice(string label, string id) => new(label, ChooseCommand, id);

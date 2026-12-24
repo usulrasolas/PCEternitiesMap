@@ -28,9 +28,9 @@ When a card's own behaviour throws (`BehaviourFailedException`, which names the 
 
 The app then draws the card as an error card, in its cell and when zoomed, and shows the same error card as the notice, with the report. The first card to fail in a game gets `invalid-plane` or `invalid-phenomenon` (by the card's kind) and the game can go on: the same action now works. Any later card gets `critical-planar` or `critical-phenomenon`, and the notice says to end the game. A card keeps the stand-in it was given.
 
-The stand-in's rules text is shown for the players to read; the app does not carry it out.
+The stand-in's rules text is shown for the players to read; the app does not carry it out. A switched-off card is drawn as its stand-in everywhere a card is drawn: its map cell, the zoom, and the overlays for a phenomenon, a reveal, a pick or a scry. Rolling chaos on one says it has no chaos ability of its own.
 
-A card that fails while a game is starting is switched off and the start is tried again, up to 3 such cards; the game then opens with the stand-in in place and the notice over it. After that New Game gives up with "Multiverse Degradation Detected".
+A card that fails while a game is starting is switched off and the start is tried again, up to 3 such cards; the game then opens with the notice over it, naming every card that was switched off (the shuffle decides whether any of them is on the map yet). After that New Game gives up with "Multiverse Degradation Detected".
 
 A failure with no card to blame (the engine itself) is still `major-logic`, and switches nothing off.
 
