@@ -39,8 +39,50 @@ Two cases deliberately show no card over the window:
 
 Written to `<user data>/EternitiesMap/logs/crash-*.txt` (Linux `~/.local/share`, Windows/macOS the roaming app-data folder); the newest 20 are kept.
 Each holds: version and git commit, time (UTC, and the local time with its UTC offset), whether the app closed, the error card the error stands under (also when only a toast named it, or no window was up to show it), OS and runtime, the enabled card sets and any that failed to load, the saved settings,
-and during a game the map, deck, pending step, players and the last 30 messages, then the full exception with inner exceptions.
-Reports are local only: nothing is sent anywhere unless the player copies one into a bug report. They can contain file paths with the user name, which the report says.
+and during a game the map, deck, pending step, players and the last 30 messages, then the newest lines of the app log, then the full exception with inner exceptions.
+Reports are local only: nothing is sent anywhere unless the player copies one into a bug report.
+
+### Format 2
+
+The header starts with three lines that format 1 did not have (`CrashLog`):
+
+| Line | What it is |
+|---|---|
+| `Report-Format: 2` | First line after the title. Raised when the layout changes in a way a reader has to care about. |
+| `Session: 1a2b3c4d` | Eight hex characters made once per run of the app: reports with the same session came from the same run. |
+| `Fingerprint: 1a2b3c4d` | Eight hex characters that stand for "this bug" (`ErrorFingerprint`). |
+
+The other header lines are as before, `Error card (shown, or only named): …` included. The body has three sections, in this order: `===== State =====`, `===== Recent log =====` (the newest 50 lines of the app log, oldest first), `===== Exception =====`.
+
+The fingerprint is the first 8 hex characters of the SHA-256 of: the full type name of the root-cause exception, then its top 5 stack frames as `Namespace.Type.Method`. An `AggregateException` with one inner exception, a `TargetInvocationException` and a `TypeInitializationException` are unwrapped to what they wrap. File paths, line numbers, parameter lists, the message and the numbers the compiler gives lambdas and async methods are left out, so the same bug gives the same fingerprint on every machine and, as long as those five methods keep their names, in every build. An exception that was never thrown has no frames and is fingerprinted by its type alone.
+
+The player sees it as "Error code 1a2b3c4d" under the error card, next to where the report was saved, and **Report on GitHub** puts it at the front of the issue title (`[1a2b3c4d] Card name: details`), so reports of one bug can be found by searching for the code.
+
+### What is taken out
+
+Reports and the app log are redacted when they are written (`Redactor`), not when they are copied: the file on disk is already the text that is safe to paste.
+
+| Taken out | Becomes | How |
+|---|---|---|
+| The home / profile folder | `~` | With either path separator, and with backslashes doubled as JSON writes them; case is ignored on Windows |
+| The OS user name | `<user>` | Where it is a path segment or a whole word, never inside a longer word. Skipped when it is shorter than 3 characters or a word like `user`, `admin`, `root`, `home`, which would mangle the text and hide nothing |
+| The players' names (reports only) | `Player 1`, `Player 2`, … | Whole words, any case, longest name first; names shorter than 2 characters are skipped. The number is the order the reporter first saw the name in, and stays with that player for the rest of the run |
+
+This covers the State section, the recent log and the exception text. The header is the app's own wording and is not touched.
+
+What can remain, and the report says so in its "Please review this report" line: the names of the player's own card-set folders (a folder called after a person is not known to be a name), and the time zone (the UTC offset on the `Time:` line). A player name that is also an ordinary word ("Map") is replaced wherever that word stands, which can make a report read oddly but loses nothing a reader needs.
+
+If redaction itself fails, the text is written as it was, under a line `Redaction failed: <exception type>`: a report is worth more than no report.
+
+### App log
+
+`<user data>/EternitiesMap/logs/app.log` (`AppLog`): one line per event, each stamped with the UTC time. At about 256 KB it is renamed `app.log.1`, replacing the one before, and a new `app.log` is started, so there are never more than two files. Lines are redacted for the home folder and user name as they are written. Writing is best effort: a line that can't be written to disk is dropped without a word, and still reaches the next crash report from memory.
+
+What feeds it: the app starting (version and session), the start-up warnings (settings that couldn't be read, card sets that failed to load or loaded with warnings), the image cache's warnings, and one line for every crash report written (fatal or not, the card, the fingerprint, the file name).
+
+### Reporting
+
+Bugs are reported with the issue form `.github/ISSUE_TEMPLATE/bug_report.yml`. Its fields have fixed ids (`what-happened`, `steps`, `version`, `os`, `error-card`, `error-code`, `card-sets`, `report`), and GitHub fills a field from a query parameter of the same name. **Report on GitHub** on an error card opens the form with the title, `version`, `os`, `error-card` and `error-code` filled in (`ErrorNoticeViewModel.IssueUri`). The report itself is never put in the link, which would be far too long: the player pastes it into the `report` field with **Copy report**. The form applies the `bug` label itself. Renaming a field id breaks the link's prefill, which `ErrorNoticeTests` checks against the form on disk.
 
 ## Copy edits (app copy vs. errorset.mse-set)
 
