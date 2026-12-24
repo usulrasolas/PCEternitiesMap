@@ -74,7 +74,10 @@ public static partial class ManifestReader
             format, id, name, Str(root, "description", "description", w), Bool(root, "defaultEnabled", "defaultEnabled", w),
             Items(root, "options", w, ReadOption),
             Items(root, "settings", w, ReadSetting),
-            Items(root, "cards", w, ReadCard));
+            Items(root, "cards", w, ReadCard))
+        {
+            Translation = PackTranslation.Read(root, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, w),
+        };
         return new ManifestReadResult(manifest, null, w);
     }
 
