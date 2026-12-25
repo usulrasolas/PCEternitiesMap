@@ -44,6 +44,15 @@
         "contraption": "Steamflogger Workshop (Apparatur-Mechanik)",
         "commanderCards": "Commander-Karten"
       }
+    },
+    "fr": {
+      "description": "Extension de fans à thème",
+      "options": {
+        "ixalanGame": "Ixalan, the Binding Isle (partie Explorers of Ixalan)",
+        "monarch": "Throne Room of Paliano (mécanique du monarque)",
+        "contraption": "Steamflogger Workshop (mécanique des machins)",
+        "commanderCards": "Cartes Commander"
+      }
     }
   },
   "cards": [

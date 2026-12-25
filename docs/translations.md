@@ -5,6 +5,7 @@
 | English | `en` | source |
 | Spanish | `es` | **Not Checked by Native Speaker** |
 | German | `de` | **Not Checked by Native Speaker** |
+| French | `fr` | **Not Checked by Native Speaker** |
 
 ## What is translated
 The interface: menus, buttons, status line, messages, settings and screen-reader names, and the labels and reminder
@@ -12,20 +13,23 @@ messages of the built-in card packs. **Not** translated: card names and rules te
 crash reports, the app log and pack-author warnings.
 
 ## Glossary
-| English | German | Spanish | Source |
-|---|---|---|---|
-| Plane | Welt | Plano | printed cards |
-| Phenomenon | Phänomen | Fenómeno | printed cards |
-| Planeswalk | weltenwandern | caminar por los planos | printed cards |
-| Chaos | Chaos | caos | printed cards |
-| Planar deck | Weltendeck | mazo planar | printed cards |
-| Planar die | Weltenwürfel | dado planar | printed cards |
-| Counter | Marke | contador | printed cards |
-| The map (of the table) | Spielfeld | mapa | ours: "Karte" already means card |
-| Hellride | Hellride | hellride | ours: no printed term found |
+| English | German | Spanish | French | Source |
+|---|---|---|---|---|
+| Plane | Welt | Plano | plan | printed cards |
+| Phenomenon | Phänomen | Fenómeno | phénomène | printed cards |
+| Planeswalk | weltenwandern | caminar por los planos | se transplaner | printed cards |
+| Chaos | Chaos | caos | chaos | printed cards |
+| Planar deck | Weltendeck | mazo planar | deck planaire | printed cards |
+| Planar die | Weltenwürfel | dado planar | dé planaire | printed cards |
+| Counter | Marke | contador | marqueur | printed cards |
+| The map (of the table) | Spielfeld | mapa | carte | ours: German "Karte" already means card |
+| Hellride | Hellride | hellride | hellride | ours: no printed term found |
 
-"Printed cards" means the German and Spanish Planechase and March of the Machine printings on Scryfall.
-Both languages address the player informally (du, tú).
+"Printed cards" means the Planechase and March of the Machine printings in that language on Scryfall.
+German and Spanish address the player informally (du, tú); French uses vous, as the French cards do.
+
+French puts a non-breaking space before `: ; ? !` and inside « ». Avoid "de" before a `{0}` that holds a name: it
+would need to become "d'" before a vowel.
 
 Where space is tight the wording is shorter than the glossary: the Spanish button reads "Caminar".
 

@@ -68,6 +68,26 @@
             "{card} deals {counters} damage to {player}": "{card} fügt {player} {counters} Schadenspunkte zu",
             "{player} gains {counters} life ({card})": "{player} erhält {counters} Lebenspunkte dazu ({card})"
           }
+        },
+        "fr": {
+          "description": "Extension officielle",
+          "settings": {
+            "aretopolisMax": "Nombre maximal de marqueurs « parchemin » sur Aretopolis",
+            "aretopolisReset": "Aretopolis se réinitialise quand sa capacité se déclenche",
+            "naarReset": "Naar Isle réinitialise ses marqueurs quand vous la quittez"
+          },
+          "counters": {
+            "charge": "charge",
+            "flame": "flamme",
+            "pressure": "pression",
+            "scroll": "parchemin"
+          },
+          "messages": {
+            "Draw a card for each {counterName} counter on {card} ({counters})": "Piochez une carte pour chaque marqueur « {counterName} » sur {card} ({counters})",
+            "{card} deals {counters} damage to each creature and each planeswalker": "{card} inflige {counters} blessures à chaque créature et à chaque planeswalker",
+            "{card} deals {counters} damage to {player}": "{card} inflige {counters} blessures à {player}",
+            "{player} gains {counters} life ({card})": "{player} gagne {counters} points de vie ({card})"
+          }
         }
       }
     },
@@ -84,6 +104,9 @@
         },
         "de": {
           "description": "Offizielles Set"
+        },
+        "fr": {
+          "description": "Extension officielle"
         }
       }
     },
@@ -100,6 +123,9 @@
         },
         "de": {
           "description": "Fan-Set „Multiverse Expansion“"
+        },
+        "fr": {
+          "description": "Extension de fans Multiverse Expansion"
         }
       }
     },
@@ -116,6 +142,9 @@
         },
         "de": {
           "description": "Fan-Set „Multiverse Expansion“ (rund um den Monarchen)"
+        },
+        "fr": {
+          "description": "Extension de fans Multiverse Expansion (autour du monarque)"
         }
       }
     },
@@ -132,6 +161,9 @@
         },
         "de": {
           "description": "Fan-Set (vor allem Phänomene)"
+        },
+        "fr": {
+          "description": "Extension de fans (surtout des phénomènes)"
         }
       }
     },
@@ -153,6 +185,12 @@
           "description": "Fan-Set ohne Magic-Bezug",
           "messages": {
             "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Weltenwandere, behandle dann jedes Ergebnis des Weltenwürfels als Chaos und handle die Chaos-Fähigkeit der neuen Welt ab"
+          }
+        },
+        "fr": {
+          "description": "Extension de fans hors Magic",
+          "messages": {
+            "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Transplanez-vous, puis traitez tout résultat du dé planaire comme chaos et résolvez la capacité de chaos du nouveau plan"
           }
         }
       }
@@ -203,6 +241,15 @@
             "contraption": "Steamflogger Workshop (Apparatur-Mechanik)",
             "commanderCards": "Commander-Karten"
           }
+        },
+        "fr": {
+          "description": "Extension de fans à thème",
+          "options": {
+            "ixalanGame": "Ixalan, the Binding Isle (partie Explorers of Ixalan)",
+            "monarch": "Throne Room of Paliano (mécanique du monarque)",
+            "contraption": "Steamflogger Workshop (mécanique des machins)",
+            "commanderCards": "Cartes Commander"
+          }
         }
       }
     },
@@ -219,6 +266,9 @@
         },
         "de": {
           "description": "Fan-Set"
+        },
+        "fr": {
+          "description": "Extension de fans"
         }
       }
     },
@@ -235,6 +285,9 @@
         },
         "de": {
           "description": "Fan-Set „Multiverse Expansion“"
+        },
+        "fr": {
+          "description": "Extension de fans Multiverse Expansion"
         }
       }
     },
@@ -251,6 +304,9 @@
         },
         "de": {
           "description": "Fan-Set „Multiverse Expansion“"
+        },
+        "fr": {
+          "description": "Extension de fans Multiverse Expansion"
         }
       }
     },
@@ -267,6 +323,9 @@
         },
         "de": {
           "description": "Fan-Set „Multiverse Expansion“"
+        },
+        "fr": {
+          "description": "Extension de fans Multiverse Expansion"
         }
       }
     },
@@ -283,6 +342,9 @@
         },
         "de": {
           "description": "Fan-Set „Multiverse Expansion“ (nur Phänomene)"
+        },
+        "fr": {
+          "description": "Extension de fans Multiverse Expansion (phénomènes seulement)"
         }
       }
     },
@@ -299,6 +361,9 @@
         },
         "de": {
           "description": "Fan-Set „Multiverse Expansion“"
+        },
+        "fr": {
+          "description": "Extension de fans Multiverse Expansion"
         }
       }
     },
@@ -315,6 +380,9 @@
         },
         "de": {
           "description": "Fan-Set „Multiverse Expansion“"
+        },
+        "fr": {
+          "description": "Extension de fans Multiverse Expansion"
         }
       }
     }

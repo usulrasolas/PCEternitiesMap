@@ -16,6 +16,7 @@ public sealed class LanguageScreenshotTests
     [AvaloniaTheory]
     [InlineData("es")]
     [InlineData("de")]
+    [InlineData("fr")]
     public void Screens(string language)
     {
         var before = CultureInfo.CurrentUICulture;

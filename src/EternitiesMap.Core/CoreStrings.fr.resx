@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Undo_BeginWalk" xml:space="preserve"><value>Début du transplanage</value></data>
+  <data name="Undo_CancelWalk" xml:space="preserve"><value>Annulation du transplanage</value></data>
+  <data name="Undo_Walk" xml:space="preserve"><value>Transplanage</value></data>
+  <data name="Undo_Counter" xml:space="preserve"><value>Changement de marqueurs</value></data>
+  <data name="Undo_Chaos" xml:space="preserve"><value>Chaos</value></data>
+  <data name="Undo_Choice" xml:space="preserve"><value>Choix</value></data>
+  <data name="Undo_NextTurn" xml:space="preserve"><value>Tour suivant</value></data>
+  <data name="Undo_ExtraTurn" xml:space="preserve"><value>Tour supplémentaire</value></data>
+  <data name="Undo_SetActive" xml:space="preserve"><value>Choix du joueur actif</value></data>
+  <data name="Undo_RemovePlayer" xml:space="preserve"><value>Retrait d'un joueur</value></data>
+  <data name="Game_FinishStep" xml:space="preserve"><value>Terminez d'abord l'étape en cours</value></data>
+  <data name="Game_CardNotOnMap" xml:space="preserve"><value>Cette carte n'est pas sur la carte du plateau</value></data>
+  <data name="Game_DeckTooSmallForChaos" xml:space="preserve"><value>Le deck planaire a trop peu de cartes pour cette capacité de chaos</value></data>
+  <data name="Undo_Nothing" xml:space="preserve"><value>Rien à annuler</value></data>
+  <data name="Game_InvalidChoice" xml:space="preserve"><value>Ce n'est pas l'un des choix</value></data>
+  <data name="Game_NothingToChoose" xml:space="preserve"><value>Rien à choisir pour le moment</value></data>
+  <data name="Turns_Off" xml:space="preserve"><value>Le suivi des tours est désactivé</value></data>
+  <data name="Turns_NoPlayer" xml:space="preserve"><value>Aucun joueur nommé {0}</value></data>
+  <data name="Turns_ExtraAlreadySet" xml:space="preserve"><value>Un tour supplémentaire est déjà prévu pour {0}</value></data>
+  <data name="Turns_LastPlayer" xml:space="preserve"><value>Impossible de retirer le dernier joueur</value></data>
+  <data name="Turns_BlankName" xml:space="preserve"><value>Les noms des joueurs ne peuvent pas être vides.</value></data>
+  <data name="Turns_DuplicateName" xml:space="preserve"><value>Les noms des joueurs doivent être différents.</value></data>
+  <data name="Turns_PlayerCount" xml:space="preserve"><value>Une partie nécessite de 2 à 12 joueurs.</value></data>
+  <data name="Walk_NotStarted" xml:space="preserve"><value>La partie n'a pas commencé</value></data>
+  <data name="Walk_AlreadyStarted" xml:space="preserve"><value>La partie a déjà commencé</value></data>
+  <data name="Walk_NoPlanesInDeck" xml:space="preserve"><value>Aucun plan n'a pu être placé : le deck n'a pas de plan</value></data>
+  <data name="Walk_Unreachable" xml:space="preserve"><value>Aucun plan n'est accessible</value></data>
+  <data name="Walk_NothingToCancel" xml:space="preserve"><value>Aucun transplanage à annuler</value></data>
+  <data name="Walk_StartFirst" xml:space="preserve"><value>Commencez d'abord un transplanage</value></data>
+  <data name="Walk_NotFromHere" xml:space="preserve"><value>Ce plan n'est pas accessible d'ici</value></data>
+  <data name="Reset_Walk" xml:space="preserve"><value>Transplanage</value></data>
+  <data name="Reset_TooFar" xml:space="preserve"><value>Trop éloigné</value></data>
+  <data name="Reset_Returned" xml:space="preserve"><value>Retour dans le deck</value></data>
+  <data name="Walk_NoPlaneDrawn" xml:space="preserve"><value>Aucun plan n'a pu être pioché : le transplanage est annulé</value></data>
+  <data name="Reset_WalkedAway" xml:space="preserve"><value>Départ en transplanage</value></data>
+  <data name="Pick_ToTop" xml:space="preserve"><value>Choisissez le plan à placer au-dessus du deck planaire</value></data>
+  <data name="Forced_Unnamed" xml:space="preserve"><value>{0} a {1} marqueurs : transplanez-vous maintenant</value></data>
+  <data name="Forced_Named" xml:space="preserve"><value>{0} a {1} marqueurs « {2} » : transplanez-vous maintenant</value></data>
+  <data name="Text_Counters" xml:space="preserve"><value>marqueurs</value></data>
+  <data name="Text_ActivePlayer" xml:space="preserve"><value>le joueur actif</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
+</root>

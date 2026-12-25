@@ -66,6 +66,26 @@
         "{card} deals {counters} damage to {player}": "{card} fügt {player} {counters} Schadenspunkte zu",
         "{player} gains {counters} life ({card})": "{player} erhält {counters} Lebenspunkte dazu ({card})"
       }
+    },
+    "fr": {
+      "description": "Extension officielle",
+      "settings": {
+        "aretopolisMax": "Nombre maximal de marqueurs «\u00A0parchemin\u00A0» sur Aretopolis",
+        "aretopolisReset": "Aretopolis se réinitialise quand sa capacité se déclenche",
+        "naarReset": "Naar Isle réinitialise ses marqueurs quand vous la quittez"
+      },
+      "counters": {
+        "charge": "charge",
+        "flame": "flamme",
+        "pressure": "pression",
+        "scroll": "parchemin"
+      },
+      "messages": {
+        "Draw a card for each {counterName} counter on {card} ({counters})": "Piochez une carte pour chaque marqueur «\u00A0{counterName}\u00A0» sur {card} ({counters})",
+        "{card} deals {counters} damage to each creature and each planeswalker": "{card} inflige {counters} blessures à chaque créature et à chaque planeswalker",
+        "{card} deals {counters} damage to {player}": "{card} inflige {counters} blessures à {player}",
+        "{player} gains {counters} life ({card})": "{player} gagne {counters} points de vie ({card})"
+      }
     }
   },
   "cards": [
