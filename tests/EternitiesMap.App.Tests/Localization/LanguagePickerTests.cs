@@ -91,4 +91,28 @@ public sealed class LanguagePickerTests : IDisposable
         var view = window.GetVisualDescendants().OfType<StartMenuView>().Single();
         Assert.Contains(view.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Nueva partida");
     }
+
+    [AvaloniaFact]
+    public void ErrorCardButtons_FollowALanguageChange()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var window = new MainWindow { DataContext = main, Width = 1280, Height = 800 };
+        window.Show();
+        string[] Buttons() => new[] { "ErrorOkButton", "ErrorCopyButton", "ErrorGitHubButton", "ErrorLogButton", "ErrorQuitButton" }
+            .Select(n => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == n).Content as string ?? "").ToArray();
+        void Show()
+        {
+            main.ShowNotice(EternitiesMap.App.Presentation.ErrorCards.Get("no-planes"), "details");
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        Show();
+        Assert.Equal(["OK", "Copy report", "Report on GitHub", "Open log folder", "Quit"], Buttons());
+        main.Notice = null;
+
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es");
+        Show();
+
+        Assert.Equal(["Aceptar", "Copiar informe", "Informar en GitHub", "Abrir carpeta de registros", "Salir"], Buttons());
+    }
 }

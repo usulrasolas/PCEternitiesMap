@@ -40,6 +40,8 @@ public class TranslationTests
             ("phenomen", "enómen", "hänomen"),
             ("chaos", "aos", "haos"),
             ("planar deck", "mazo planar", "eltendeck"),
+            // The map of the table is not a "Karte": that is what German calls each card.
+            (" map", "mapa", "pielfeld"),
         ];
         var english = Read(file, "");
         var translated = Read(file, "." + language);

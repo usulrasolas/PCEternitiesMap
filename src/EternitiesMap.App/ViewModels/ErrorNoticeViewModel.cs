@@ -36,6 +36,14 @@ public sealed partial class ErrorNoticeViewModel : ViewModelBase
         CanQuit = quit is not null;
     }
 
+    // The buttons' labels live here, not as x:Static in the window: the window is built once, a notice each time,
+    // so a language change reaches them.
+    public string OkText { get; } = Strings.Common_Ok;
+    public string CopyReportText { get; } = Strings.Error_CopyReport;
+    public string ReportOnGitHubText { get; } = Strings.Error_ReportOnGitHub;
+    public string OpenLogFolderText { get; } = Strings.Error_OpenLogFolder;
+    public string QuitText { get; } = Strings.Error_Quit;
+
     public ErrorCard Card { get; }
     public string? Details { get; }
     public string? LogPath { get; }

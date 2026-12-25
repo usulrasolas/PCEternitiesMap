@@ -15,7 +15,7 @@
   <data name="Undo_SetActive" xml:space="preserve"><value>Aktiven Spieler festlegen</value></data>
   <data name="Undo_RemovePlayer" xml:space="preserve"><value>Spieler entfernen</value></data>
   <data name="Game_FinishStep" xml:space="preserve"><value>Schließe zuerst den aktuellen Schritt ab</value></data>
-  <data name="Game_CardNotOnMap" xml:space="preserve"><value>Diese Karte liegt nicht auf der Karte</value></data>
+  <data name="Game_CardNotOnMap" xml:space="preserve"><value>Diese Karte liegt nicht auf dem Spielfeld</value></data>
   <data name="Game_DeckTooSmallForChaos" xml:space="preserve"><value>Das Weltendeck hat zu wenige Karten für diese Chaos-Fähigkeit</value></data>
   <data name="Undo_Nothing" xml:space="preserve"><value>Nichts rückgängig zu machen</value></data>
   <data name="Game_InvalidChoice" xml:space="preserve"><value>Das ist keine der Auswahlmöglichkeiten</value></data>

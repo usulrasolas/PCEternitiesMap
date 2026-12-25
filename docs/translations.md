@@ -21,6 +21,7 @@ crash reports, the app log and pack-author warnings.
 | Planar deck | Weltendeck | mazo planar | printed cards |
 | Planar die | Weltenwürfel | dado planar | printed cards |
 | Counter | Marke | contador | printed cards |
+| The map (of the table) | Spielfeld | mapa | ours: "Karte" already means card |
 | Hellride | Hellride | hellride | ours: no printed term found |
 
 "Printed cards" means the German and Spanish Planechase and March of the Machine printings on Scryfall.
