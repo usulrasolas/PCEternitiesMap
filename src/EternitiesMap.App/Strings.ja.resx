@@ -14,7 +14,7 @@
   <data name="Board_Log" xml:space="preserve"><value>ログ</value></data>
   <data name="Board_Menu" xml:space="preserve"><value>メニュー</value></data>
   <data name="Board_ResetView" xml:space="preserve"><value>全体表示</value></data>
-  <data name="Board_ResetViewTip" xml:space="preserve"><value>盤面をウィンドウに合わせる (R)</value></data>
+  <data name="Board_ResetViewTip" xml:space="preserve"><value>盤面をウィンドウに合わせる（R）</value></data>
   <data name="Board_CardsLeftTip" xml:space="preserve"><value>次元デッキに残っているカード</value></data>
   <data name="Common_Ok" xml:space="preserve"><value>OK</value></data>
   <data name="Error_CopyReport" xml:space="preserve"><value>報告をコピー</value></data>
@@ -23,7 +23,7 @@
   <data name="Error_Quit" xml:space="preserve"><value>終了</value></data>
   <data name="Tracker_NextTurn" xml:space="preserve"><value>次のターン</value></data>
   <data name="Tracker_ExtraTurn" xml:space="preserve"><value>追加ターン</value></data>
-  <data name="Tracker_Next" xml:space="preserve"><value>(次)</value></data>
+  <data name="Tracker_Next" xml:space="preserve"><value>（次）</value></data>
   <data name="Overlay_CardDetails" xml:space="preserve"><value>カードの詳細</value></data>
   <data name="StartMenu_TabGameModes" xml:space="preserve"><value>ゲームモード</value></data>
   <data name="StartMenu_TabSettings" xml:space="preserve"><value>設定</value></data>
@@ -72,12 +72,12 @@
   <data name="Event_DistantReturned_One" xml:space="preserve"><value>離れたカード{0}枚がデッキに戻りました</value></data>
   <data name="Event_DistantReturned_Other" xml:space="preserve"><value>離れたカード{0}枚がデッキに戻りました</value></data>
   <data name="Event_DeckEmptied" xml:space="preserve"><value>次元デッキが空です。新しい次元は現れません</value></data>
-  <data name="Event_Chaos" xml:space="preserve"><value>{0}でカオス：カオス能力を解決してください</value></data>
+  <data name="Event_Chaos" xml:space="preserve"><value>「{0}」でカオス：カオス能力を解決してください</value></data>
   <data name="Event_ExtraTurn" xml:space="preserve"><value>{0}の追加ターンです</value></data>
   <data name="Event_Turn" xml:space="preserve"><value>{0}のターンです</value></data>
   <data name="Event_PlayerLeft" xml:space="preserve"><value>{0}がゲームから抜けました</value></data>
   <data name="Event_ExtraTurnGranted" xml:space="preserve"><value>次に{0}が追加ターンを行います</value></data>
-  <data name="Event_ActivePlayer" xml:space="preserve"><value>{0}の手番になりました</value></data>
+  <data name="Event_ActivePlayer" xml:space="preserve"><value>{0}がアクティブ・プレイヤーになりました</value></data>
   <data name="Event_PutOnTop" xml:space="preserve"><value>「{0}」を次元デッキの一番上に置きました</value></data>
   <data name="Event_PutOnBottom" xml:space="preserve"><value>「{0}」を次元デッキの一番下に置きました</value></data>
   <data name="Event_WalkCancelled" xml:space="preserve"><value>プレインズウォークを中止しました</value></data>
@@ -91,7 +91,7 @@
   <data name="Status_Pick" xml:space="preserve"><value>{0}：{1}</value></data>
   <data name="Status_RevealOne" xml:space="preserve"><value>{0}：公開したカードのカオス能力を解決し、「完了」をタップ</value></data>
   <data name="Status_RevealAll" xml:space="preserve"><value>{0}：{1}個のカオス能力を好きな順で解決し、「完了」をタップ</value></data>
-  <data name="Status_Scry" xml:space="preserve"><value>{0}：「{1}」を一番上に残しますか、下に置きますか</value></data>
+  <data name="Status_Scry" xml:space="preserve"><value>{0}：「{1}」を一番上に残しますか、一番下に置きますか？</value></data>
   <data name="Deck_NoCards" xml:space="preserve"><value>次元デッキ：カードなし。カードセットを1つ以上オンにしてください</value></data>
   <data name="Deck_NoPlanes" xml:space="preserve"><value>次元デッキ：次元なし。次元のあるカードセットをオンにしてください</value></data>
   <data name="Count_Planes_One" xml:space="preserve"><value>次元{0}枚</value></data>
