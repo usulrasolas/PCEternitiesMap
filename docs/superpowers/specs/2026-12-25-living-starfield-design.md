@@ -63,6 +63,8 @@ Start menu, Settings tab, saved at once, applied to the next game:
 | Moving starfield | `movingStars` | on | Moving starfield (the stars drift with the board) |
 | Twinkling stars | `twinklingStars` | off | Twinkling stars (uses more power) |
 
+The labels are translated into Spanish and German like the rest of the interface.
+
 With moving stars off nothing in the sky moves, so twinkle is off too and its checkbox is disabled (its saved value is kept). This is the switch for people sensitive to motion. The sky is still new each game.
 
 ## Compositor and diagnostics

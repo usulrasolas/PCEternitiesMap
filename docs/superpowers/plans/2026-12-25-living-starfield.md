@@ -14,7 +14,7 @@
 - `TreatWarningsAsErrors` is on. No new packages.
 - With twinkle off and no glide running, no timer or animation-frame request may be active.
 - No hex colour literals outside `Styles/Theme.axaml` (tints use `HslColor`; `Colors.White` is allowed).
-- Player text comes from `Strings.resx` (`Area_Name` keys); no literal text in XAML.
+- Player text comes from `Strings.resx` (`Area_Name` keys); no literal text in XAML. Every new key is also added to `Strings.es.resx` and `Strings.de.resx`, following `docs/translations.md` if present and the neighbouring entries (comments included).
 - `EternitiesMap.Core` references no other project. No card names or ids in `src/`.
 - Randomness for the sky and twinkle is an injected `System.Random` (default `Random.Shared`), never the game's `IRandom`: seeded games must not change.
 - The backdrop is never hit-testable or focusable.
@@ -42,13 +42,13 @@ Tests mirror these paths under `tests/EternitiesMap.App.Tests/`.
 
 ### Task 1: Settings and checkboxes
 
-**Files:** Modify `src/EternitiesMap.Packs/Settings/{UserSettings,JsonUserSettingsStore}.cs`, `src/EternitiesMap.App/ViewModels/StartMenuViewModel.cs`, `src/EternitiesMap.App/Views/StartMenuView.axaml` (Settings tab), `src/EternitiesMap.App/Strings.resx`. Test: `tests/EternitiesMap.Packs.Tests/UserSettingsTests.cs`, `tests/EternitiesMap.App.Tests/ViewModels/StartMenuViewModelTests.cs`, `.../Views/StartMenuViewTests.cs`.
+**Files:** Modify `src/EternitiesMap.Packs/Settings/{UserSettings,JsonUserSettingsStore}.cs`, `src/EternitiesMap.App/ViewModels/StartMenuViewModel.cs`, `src/EternitiesMap.App/Views/StartMenuView.axaml` (Settings tab), `src/EternitiesMap.App/Strings{,.es,.de}.resx`. Test: `tests/EternitiesMap.Packs.Tests/UserSettingsTests.cs`, `tests/EternitiesMap.App.Tests/ViewModels/StartMenuViewModelTests.cs`, `.../Views/StartMenuViewTests.cs`.
 
 **Interfaces — Produces:** `UserSettings.MovingStars : bool` (init, default true), `UserSettings.TwinklingStars : bool` (init, default false); `StartMenuViewModel.MovingStars`, `.TwinklingStars` (observable).
 
 - [ ] **Step 1:** Failing tests: a file without the fields loads as `true`/`false` with a null warning; both values round-trip when flipped; `"movingStars": "yes"` → `true` plus the existing fields-reset warning; toggling each view-model property saves exactly that field and constructing the menu saves nothing; the view's twinkle checkbox (`Name="TwinklingStarsBox"`) is disabled while `MovingStars` is false and its saved value is unchanged.
 - [ ] **Step 2:** Run the focused tests; expect a build failure (missing members).
-- [ ] **Step 3:** Implement, following `UseScryfallImages` throughout. Keys `Settings_MovingStars`, `Settings_TwinklingStars`, with the spec's labels verbatim. Checkbox names `MovingStarsBox`, `TwinklingStarsBox`.
+- [ ] **Step 3:** Implement, following `UseScryfallImages` throughout. Keys `Settings_MovingStars`, `Settings_TwinklingStars`, with the spec's labels verbatim (English), plus Spanish and German translations. Checkbox names `MovingStarsBox`, `TwinklingStarsBox`.
 - [ ] **Step 4:** Whole suite passes. **Step 5:** Commit `Starfield: settings for moving and twinkling stars`.
 
 ### Task 2: Random sky on a cached void
