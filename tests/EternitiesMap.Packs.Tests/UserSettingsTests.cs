@@ -19,6 +19,34 @@ public sealed class UserSettingsTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
     }
 
+    [Fact]
+    public void Stars_AbsentFields_DefaultToMovingAndNotTwinkling()
+    {
+        var (s, warning) = new JsonUserSettingsStore(Write("{ \"useScryfallImages\": true }")).Load();
+        Assert.Null(warning);
+        Assert.True(s.MovingStars);
+        Assert.False(s.TwinklingStars);
+    }
+
+    [Fact]
+    public void Stars_RoundTripWhenFlipped()
+    {
+        var store = new JsonUserSettingsStore(FilePath);
+        store.Save(new UserSettings { MovingStars = false, TwinklingStars = true });
+        var (s, warning) = store.Load();
+        Assert.Null(warning);
+        Assert.False(s.MovingStars);
+        Assert.True(s.TwinklingStars);
+    }
+
+    [Fact]
+    public void Stars_MovingThatIsNotABool_IsResetWithAWarning()
+    {
+        var (s, warning) = new JsonUserSettingsStore(Write("{ \"movingStars\": \"yes\" }")).Load();
+        Assert.True(s.MovingStars);
+        Assert.Equal(FieldReset, warning);
+    }
+
     private string FilePath => Path.Combine(_dir, "sub", "settings.json");
 
     private string Write(string text)

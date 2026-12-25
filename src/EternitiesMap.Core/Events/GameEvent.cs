@@ -6,7 +6,8 @@ namespace EternitiesMap.Core.Events;
 public abstract record GameEvent;
 
 public sealed record PlaneRevealed(CardDef Card, Coord At) : GameEvent;
-public sealed record Planeswalked(IReadOnlyList<CardDef> To, bool Hellride) : GameEvent;
+/// <summary><paramref name="Step"/> is the walk's target, relative to the planes left behind.</summary>
+public sealed record Planeswalked(IReadOnlyList<CardDef> To, bool Hellride, Coord Step = default) : GameEvent;
 public sealed record PhenomenonEncountered(CardDef Card) : GameEvent;
 public sealed record CountersChanged(CardDef Card, int From, int To) : GameEvent;
 public sealed record CountersReset(CardDef Card, string Reason) : GameEvent;

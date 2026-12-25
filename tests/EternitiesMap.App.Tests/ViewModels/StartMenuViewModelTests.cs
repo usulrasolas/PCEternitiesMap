@@ -218,6 +218,35 @@ public sealed class StartMenuViewModelTests : IDisposable
     }
 
     [Fact]
+    public void StartMenu_StarToggles_SaveExactlyThatField()
+    {
+        var vm = _f.Menu();
+        Assert.True(vm.MovingStars);
+        Assert.False(vm.TwinklingStars);
+        Assert.Equal(0, _f.Store.Saves); // building the menu saves nothing
+
+        vm.MovingStars = false;
+        Assert.Equal(1, _f.Store.Saves);
+        Assert.False(_f.Store.Saved!.MovingStars);
+        Assert.False(_f.Store.Saved!.TwinklingStars);
+
+        vm.TwinklingStars = true;
+        Assert.Equal(2, _f.Store.Saves);
+        Assert.False(_f.Store.Saved!.MovingStars);
+        Assert.True(_f.Store.Saved!.TwinklingStars);
+    }
+
+    [Fact]
+    public void StartMenu_LoadsSavedStarSettings_WithoutSaving()
+    {
+        _f.Store = new StartMenuFixture.FakeStore(new UserSettings { MovingStars = false, TwinklingStars = true });
+        var vm = _f.Menu();
+        Assert.False(vm.MovingStars);
+        Assert.True(vm.TwinklingStars);
+        Assert.Equal(0, _f.Store.Saves);
+    }
+
+    [Fact]
     public void StartMenu_LoadsSavedSettings()
     {
         OnePlayablePack();

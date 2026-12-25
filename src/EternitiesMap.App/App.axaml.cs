@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Logging;
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml;
+using Avalonia.Rendering.Composition;
 using EternitiesMap.App.Presentation;
 using EternitiesMap.App.Services;
 using EternitiesMap.App.ViewModels;
@@ -20,7 +21,19 @@ public partial class App : Application
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
+            .With(Compositor())
             .LogToTrace();
+
+    /// <summary>
+    /// Each changed spot is redrawn on its own. By default the compositor merges scattered ones into large rectangles,
+    /// which makes the twinkling stars about ten times as costly. 16 is also the most stars that twinkle at once
+    /// (Layout/TwinkleSchedule). The tests use the same options.
+    /// </summary>
+    internal static CompositionOptions Compositor() => new()
+    {
+        UseRegionDirtyRectClipping = true,
+        MaxDirtyRects = 16,
+    };
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -87,6 +100,7 @@ public partial class App : Application
                 : Task.FromException(new InvalidOperationException("Clipboard isn't available"));
             uiThreadWatch = crashes.WatchUiThread(main, () => desktop.Shutdown());
             ShowStartupNotice(main, crashes, unclean);
+            GraphicsProbe.Attach(window, appLog.Write);
             desktop.MainWindow = window;
         }
 

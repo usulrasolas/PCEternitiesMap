@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using EternitiesMap.App.Controls;
 using EternitiesMap.App.Layout;
 using EternitiesMap.App.ViewModels;
+using EternitiesMap.Core.Geometry;
 
 namespace EternitiesMap.App.Views;
 
@@ -25,6 +26,12 @@ public partial class BoardView : UserControl
     private readonly HashSet<Key> _keysDown = [];
     private readonly HashSet<Key> _consumeKeyUp = [];
     private BoardViewModel? _vm;
+
+    /// <summary>The game whose walks and view move the sky; null while detached or with moving stars off.</summary>
+    private BoardViewModel? _skyVm;
+
+    /// <summary>The window's view model, whose error card pauses the twinkling; null while the stars don't twinkle.</summary>
+    private MainWindowViewModel? _twinkleMain;
     private TopLevel? _topLevel;
     private WindowState _windowStateBeforeFullScreen = WindowState.Normal;
 
@@ -73,6 +80,7 @@ public partial class BoardView : UserControl
         base.OnDataContextChanged(e);
         if (_vm is not null) _vm.PropertyChanged -= OnBoardVmPropertyChanged;
         _vm = null;
+        MoveSkyWith(null);
         _keysDown.Clear();
         _consumeKeyUp.Clear();
         BoardViewport.ResetView(); // a new game/board starts fit to the window
@@ -81,6 +89,8 @@ public partial class BoardView : UserControl
         if (Vm is not { } vm) return;
         _vm = vm;
         _vm.PropertyChanged += OnBoardVmPropertyChanged;
+        Backdrop.NewSky(); // every game has its own stars
+        if (_topLevel is not null) MoveSkyWith(vm);
         foreach (var cellVm in vm.Cells)
         {
             var card = new CardView { DataContext = cellVm, Command = vm.CellCommand };
@@ -90,6 +100,71 @@ public partial class BoardView : UserControl
         }
         BoardViewport.Surface.Children.AddRange(_cells); // under the panels, log drawer and overlays (later siblings of the Diamond)
         if (vm.Modal is not null) FocusModal();
+    }
+
+    /// <summary>Lets the sky follow the board view and <paramref name="vm"/>'s planeswalks, instead of any earlier game's.</summary>
+    private void MoveSkyWith(BoardViewModel? vm)
+    {
+        if (_skyVm is not null)
+        {
+            _skyVm.Walked -= GlideSky;
+            BoardViewport.ViewChanged -= ShiftSky;
+            StopTwinkling(_skyVm);
+        }
+        _skyVm = vm is { MovingStars: true } ? vm : null;
+        if (_skyVm is null) return;
+        _skyVm.Walked += GlideSky;
+        BoardViewport.ViewChanged += ShiftSky;
+        ShiftSky();
+        if (_skyVm.TwinklingStars) StartTwinkling(_skyVm);
+    }
+
+    /// <summary>Lets the stars twinkle except while something covers the board or the window is minimised.</summary>
+    private void StartTwinkling(BoardViewModel vm)
+    {
+        vm.PropertyChanged += OnTwinkleConditionChanged;
+        if (_topLevel is not null) _topLevel.PropertyChanged += OnTopLevelPropertyChanged;
+        _twinkleMain = _topLevel?.DataContext as MainWindowViewModel;
+        if (_twinkleMain is not null) _twinkleMain.PropertyChanged += OnTwinkleConditionChanged;
+        UpdateTwinkling(vm);
+    }
+
+    private void StopTwinkling(BoardViewModel vm)
+    {
+        vm.PropertyChanged -= OnTwinkleConditionChanged;
+        if (_topLevel is not null) _topLevel.PropertyChanged -= OnTopLevelPropertyChanged;
+        if (_twinkleMain is not null) _twinkleMain.PropertyChanged -= OnTwinkleConditionChanged;
+        _twinkleMain = null;
+        Backdrop.IsTwinkling = false;
+    }
+
+    private void OnTwinkleConditionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(BoardViewModel.Modal) or nameof(BoardViewModel.Overlay) or nameof(MainWindowViewModel.Notice)
+            && _skyVm is { } vm) UpdateTwinkling(vm);
+    }
+
+    private void OnTopLevelPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty && _skyVm is { } vm) UpdateTwinkling(vm);
+    }
+
+    // Without focus the stars go on: the board may be on a TV while someone uses another window.
+    private void UpdateTwinkling(BoardViewModel vm) =>
+        Backdrop.IsTwinkling = vm.Modal is null && vm.Overlay is null && _twinkleMain?.Notice is null
+            && _topLevel is not Window { WindowState: WindowState.Minimized };
+
+    private void ShiftSky() => Backdrop.SetView(BoardViewport.SkyShift);
+
+    /// <summary>The cards move by minus the step (map y points up, screen y down); the sky glides the same way.</summary>
+    private void GlideSky(Coord step)
+    {
+        if (BoardViewport.Layout is not { } layout) return;
+        CellRect Cell(int x, int y) => layout.Cells.Single(c => c.Cell == new Coord(x, y));
+        var origin = Cell(0, 0);
+        var pitchX = Cell(1, 0).X - origin.X;
+        var pitchY = origin.Y - Cell(0, 1).Y;
+        Backdrop.Glide(new Vector(-step.X * pitchX, step.Y * pitchY));
     }
 
     /// <summary>Keeps the modal OK button focused when a queued modal replaces the current one, and restores focus afterwards.</summary>
@@ -194,10 +269,12 @@ public partial class BoardView : UserControl
         _topLevel?.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         _topLevel?.AddHandler(KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
         if (_topLevel is Window window) window.Deactivated += OnTopLevelDeactivated;
+        MoveSkyWith(Vm);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        MoveSkyWith(null);
         _topLevel?.RemoveHandler(KeyDownEvent, OnKeyDown);
         _topLevel?.RemoveHandler(KeyUpEvent, OnKeyUp);
         if (_topLevel is Window window) window.Deactivated -= OnTopLevelDeactivated;
