@@ -12,7 +12,7 @@
   <data name="Undo_Choice" xml:space="preserve"><value>選択</value></data>
   <data name="Undo_NextTurn" xml:space="preserve"><value>次のターン</value></data>
   <data name="Undo_ExtraTurn" xml:space="preserve"><value>追加ターン</value></data>
-  <data name="Undo_SetActive" xml:space="preserve"><value>手番の変更</value></data>
+  <data name="Undo_SetActive" xml:space="preserve"><value>アクティブ・プレイヤーの変更</value></data>
   <data name="Undo_RemovePlayer" xml:space="preserve"><value>プレイヤーの削除</value></data>
   <data name="Game_FinishStep" xml:space="preserve"><value>先に今の手順を終えてください</value></data>
   <data name="Game_CardNotOnMap" xml:space="preserve"><value>そのカードはマップ上にありません</value></data>
@@ -43,6 +43,6 @@
   <data name="Forced_Unnamed" xml:space="preserve"><value>{0}にカウンターが{1}個あります。今すぐプレインズウォークしてください</value></data>
   <data name="Forced_Named" xml:space="preserve"><value>{0}に{2}カウンターが{1}個あります。今すぐプレインズウォークしてください</value></data>
   <data name="Text_Counters" xml:space="preserve"><value>カウンター</value></data>
-  <data name="Text_ActivePlayer" xml:space="preserve"><value>手番のプレイヤー</value></data>
+  <data name="Text_ActivePlayer" xml:space="preserve"><value>アクティブ・プレイヤー</value></data>
   <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
 </root>

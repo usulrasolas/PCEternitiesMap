@@ -86,8 +86,8 @@
   <data name="Event_Undid" xml:space="preserve"><value>Défait : {0}</value></data>
   <data name="Status_TurnIdle" xml:space="preserve"><value>Tour : {0}. Transplanez-vous, Chaos ou passez (toucher une carte : zoom)</value></data>
   <data name="Status_Idle" xml:space="preserve"><value>Transplanez-vous ou lancez Chaos (touchez une carte pour l'agrandir)</value></data>
-  <data name="Status_WalkTarget" xml:space="preserve"><value>Transplanage : touchez un plan lumineux</value></data>
-  <data name="Status_WalkTargetHellride" xml:space="preserve"><value>Transplanage : touchez un plan lumineux (diagonales = hellride)</value></data>
+  <data name="Status_WalkTarget" xml:space="preserve"><value>Transplanage : touchez un plan en surbrillance</value></data>
+  <data name="Status_WalkTargetHellride" xml:space="preserve"><value>Transplanage : touchez un plan en surbrillance (diagonales = hellride)</value></data>
   <data name="Status_Merge" xml:space="preserve"><value>{0} : les deux plans seront actifs, touchez Continuer</value></data>
   <data name="Status_Phenomenon" xml:space="preserve"><value>Phénomène : {0}. Résolvez-le, puis touchez Continuer</value></data>
   <data name="Status_Pick" xml:space="preserve"><value>{0} : {1}</value></data>
@@ -103,7 +103,7 @@
   <data name="Count_Cards_One" xml:space="preserve"><value>{0} carte</value></data>
   <data name="Count_Cards_Other" xml:space="preserve"><value>{0} cartes</value></data>
   <data name="Deck_InDeck" xml:space="preserve"><value>Deck planaire : {0} ({1}, {2})</value></data>
-  <data name="Deck_Classic" xml:space="preserve"><value>Deck planaire : {0} · {1} tirés à part (Classique)</value></data>
+  <data name="Deck_Classic" xml:space="preserve"><value>Deck planaire : {0} · {1} tirés au sort séparément (Classique)</value></data>
   <data name="Deck_Off" xml:space="preserve"><value>Deck planaire : {0} · phénomènes désactivés</value></data>
   <data name="Deck_LeftEmpty" xml:space="preserve"><value>Deck : vide</value></data>
   <data name="Deck_Left" xml:space="preserve"><value>Deck : {0}</value></data>
@@ -118,7 +118,7 @@
   <data name="Board_CantOpenReports" xml:space="preserve"><value>Impossible d'ouvrir le dossier des rapports</value></data>
   <data name="Common_Counters" xml:space="preserve"><value>marqueurs</value></data>
   <data name="Board_Badge" xml:space="preserve"><value>{0} {1}</value></data>
-  <data name="Board_Planeswalk" xml:space="preserve"><value>Transplaner</value></data>
+  <data name="Board_Planeswalk" xml:space="preserve"><value>Se transplaner</value></data>
   <data name="Board_FinishStepFirst" xml:space="preserve"><value>Terminez d'abord l'étape en cours</value></data>
   <data name="Board_Leave" xml:space="preserve"><value>Quitter</value></data>
   <data name="Board_Stay" xml:space="preserve"><value>Rester</value></data>

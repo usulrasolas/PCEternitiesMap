@@ -97,3 +97,30 @@ public class JapaneseWordingTests
         Assert.Equal("次元デッキ：{0}（{1}は別に抽選：クラシック）",
             Strings.ResourceManager.GetString("Deck_Classic", System.Globalization.CultureInfo.GetCultureInfo("ja")));
 }
+
+/// <summary>Wording settled against printed cards or the reviews (docs/translations.md).</summary>
+public class SettledWordingTests
+{
+    [Theory]
+    [InlineData("ja", "Event_ActivePlayer", "{0}がアクティブ・プレイヤーになりました")]
+    [InlineData("ja", "Event_Chaos", "「{0}」でカオス：カオス能力を解決してください")]
+    [InlineData("ja", "Status_Scry", "{0}：「{1}」を一番上に残しますか、一番下に置きますか？")]
+    [InlineData("ja", "Tracker_Next", "（次）")]
+    [InlineData("ja", "Board_ResetViewTip", "盤面をウィンドウに合わせる（R）")]
+    [InlineData("fr", "Board_Planeswalk", "Se transplaner")]
+    [InlineData("fr", "Status_WalkTarget", "Transplanage\u00a0: touchez un plan en surbrillance")]
+    [InlineData("fr", "Status_WalkTargetHellride", "Transplanage\u00a0: touchez un plan en surbrillance (diagonales = hellride)")]
+    [InlineData("fr", "Deck_Classic", "Deck planaire\u00a0: {0} · {1} tirés au sort séparément (Classique)")]
+    public void InterfaceWording(string language, string key, string expected) =>
+        Assert.Equal(expected, Strings.ResourceManager.GetString(key, System.Globalization.CultureInfo.GetCultureInfo(language)));
+
+    [Fact]
+    public void JapaneseActivePlayerAndContraption_UseTheCardTerms()
+    {
+        var ja = System.Globalization.CultureInfo.GetCultureInfo("ja");
+        Assert.Equal("アクティブ・プレイヤー", EternitiesMap.Core.CoreStrings.ResourceManager.GetString("Text_ActivePlayer", ja));
+        Assert.Equal("アクティブ・プレイヤーの変更", EternitiesMap.Core.CoreStrings.ResourceManager.GetString("Undo_SetActive", ja));
+        var pack = File.ReadAllText(Path.Combine(RepoRoot.Path, "packs", "pc2019", "pack.json"));
+        Assert.Contains("Steamflogger Workshop（道具ルール）", pack);
+    }
+}

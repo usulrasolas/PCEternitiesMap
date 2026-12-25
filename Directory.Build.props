@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Shown in crash reports; the SDK appends +<git commit> to the informational version. -->
-    <VersionPrefix>2.0.1</VersionPrefix>
+    <VersionPrefix>2.1.0</VersionPrefix>
     <VersionSuffix>preview</VersionSuffix>
     <!-- Symbols go inside each assembly, so crash reports name files and lines without loose .pdb files. Set here and
          not in the publish profiles: a profile only reaches EternitiesMap.Desktop, not the projects it references. -->
