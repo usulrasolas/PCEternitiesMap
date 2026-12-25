@@ -4,6 +4,20 @@
   "name": "Geekchase",
   "description": "Non-MTG fan set",
   "defaultEnabled": false,
+  "strings": {
+    "es": {
+      "description": "Colección de fans ajena a Magic",
+      "messages": {
+        "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Camina por los planos; después trata cualquier resultado del dado planar como caos y resuelve la habilidad de caos del nuevo plano"
+      }
+    },
+    "de": {
+      "description": "Fan-Set ohne Magic-Bezug",
+      "messages": {
+        "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Weltenwandere, behandle dann jedes Ergebnis des Weltenwürfels als Chaos und handle die Chaos-Fähigkeit der neuen Welt ab"
+      }
+    }
+  },
   "cards": [
     {
       "id": "asgard",

@@ -31,6 +31,7 @@ public partial class BoardView : UserControl
     public BoardView()
     {
         InitializeComponent();
+        TitleFonts.Apply(this);
         Focusable = true;
         Diamond.LayoutChanged += ApplyScale;
         AddHandler(PointerPressedEvent, ExplainDisabled, RoutingStrategies.Bubble, handledEventsToo: true);

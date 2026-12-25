@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Common_Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="Log_CrashReports" xml:space="preserve"><value>Informes de errores</value></data>
+  <data name="Log_Title" xml:space="preserve"><value>Registro</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Board_PersistentPhenomena" xml:space="preserve"><value>Fenómenos persistentes</value></data>
+  <data name="Board_Chaos" xml:space="preserve"><value>Caos</value></data>
+  <data name="Common_Undo" xml:space="preserve"><value>Deshacer</value></data>
+  <data name="Board_Log" xml:space="preserve"><value>Registro</value></data>
+  <data name="Board_Menu" xml:space="preserve"><value>Menú</value></data>
+  <data name="Board_ResetView" xml:space="preserve"><value>Restablecer vista</value></data>
+  <data name="Board_ResetViewTip" xml:space="preserve"><value>Ajustar el tablero a la ventana (R)</value></data>
+  <data name="Board_CardsLeftTip" xml:space="preserve"><value>Cartas que quedan en el mazo planar</value></data>
+  <data name="Common_Ok" xml:space="preserve"><value>Aceptar</value></data>
+  <data name="Error_CopyReport" xml:space="preserve"><value>Copiar informe</value></data>
+  <data name="Error_ReportOnGitHub" xml:space="preserve"><value>Informar en GitHub</value></data>
+  <data name="Error_OpenLogFolder" xml:space="preserve"><value>Abrir carpeta de registros</value></data>
+  <data name="Error_Quit" xml:space="preserve"><value>Salir</value></data>
+  <data name="Tracker_NextTurn" xml:space="preserve"><value>Siguiente turno</value></data>
+  <data name="Tracker_ExtraTurn" xml:space="preserve"><value>Turno extra</value></data>
+  <data name="Tracker_Next" xml:space="preserve"><value>(siguiente)</value></data>
+  <data name="Overlay_CardDetails" xml:space="preserve"><value>Detalles de la carta</value></data>
+  <data name="StartMenu_TabGameModes" xml:space="preserve"><value>Modos de juego</value></data>
+  <data name="StartMenu_TabSettings" xml:space="preserve"><value>Ajustes</value></data>
+  <data name="StartMenu_TabPhenomena" xml:space="preserve"><value>Fenómenos</value></data>
+  <data name="StartMenu_TabCardSets" xml:space="preserve"><value>Colecciones</value></data>
+  <data name="StartMenu_TabPlayers" xml:space="preserve"><value>Jugadores</value></data>
+  <data name="StartMenu_TabCredits" xml:space="preserve"><value>Créditos</value></data>
+  <data name="Settings_PersistentMap" xml:space="preserve"><value>Mapa persistente (conservar los planos fuera de la vista)</value></data>
+  <data name="Settings_DistanceReset" xml:space="preserve"><value>¿Se reinician los contadores cuando dejan de estar visibles?</value></data>
+  <data name="Settings_PreTranslateReset" xml:space="preserve"><value>¿Se reinician los contadores del plano activo al abandonarlo?</value></data>
+  <data name="Settings_ResetOnReturn" xml:space="preserve"><value>¿Se reinician los contadores al volver al mazo?</value></data>
+  <data name="Phenomena_Heading" xml:space="preserve"><value>Fenómenos</value></data>
+  <data name="CardSets_UseScryfall" xml:space="preserve"><value>Usar las imágenes de Scryfall si están disponibles (descarga imágenes en alta resolución; necesita internet una vez)</value></data>
+  <data name="CardSets_DownloadNow" xml:space="preserve"><value>Descargar imágenes ahora</value></data>
+  <data name="CardSets_ClearImages" xml:space="preserve"><value>Borrar imágenes descargadas</value></data>
+  <data name="CardSets_LoadFailures" xml:space="preserve"><value>No se pudieron cargar algunas colecciones:</value></data>
+  <data name="CardSets_OpenMods" xml:space="preserve"><value>Abrir carpeta de mods</value></data>
+  <data name="CardSets_Reload" xml:space="preserve"><value>Recargar colecciones</value></data>
+  <data name="CardSets_Overridden" xml:space="preserve"><value>Sustituida por tu carpeta de mods</value></data>
+  <data name="CardSets_OverrideHint" xml:space="preserve"><value>Actívala para usar tu versión</value></data>
+  <data name="Players_Intro" xml:space="preserve"><value>Añade de 2 a 12 jugadores para seguir los turnos, o deja la lista vacía para jugar sin seguimiento de turnos.</value></data>
+  <data name="Players_NamePlaceholder" xml:space="preserve"><value>Nombre del jugador</value></data>
+  <data name="Players_Add" xml:space="preserve"><value>Añadir jugador</value></data>
+  <data name="Players_RandomFirst" xml:space="preserve"><value>Primer jugador al azar</value></data>
+  <data name="Players_Up" xml:space="preserve"><value>Subir</value></data>
+  <data name="Players_MoveUp" xml:space="preserve"><value>Mover arriba</value></data>
+  <data name="Players_Down" xml:space="preserve"><value>Bajar</value></data>
+  <data name="Players_MoveDown" xml:space="preserve"><value>Mover abajo</value></data>
+  <data name="Players_Remove" xml:space="preserve"><value>Quitar</value></data>
+  <data name="StartMenu_NewGame" xml:space="preserve"><value>Nueva partida</value></data>
+  <data name="Tracker_TakesNextTurn" xml:space="preserve"><value>Juega el siguiente turno</value></data>
+  <data name="Tracker_Remove" xml:space="preserve"><value>Quitar de la partida</value></data>
+  <data name="Common_And" xml:space="preserve"><value>{0} y {1}</value></data>
+  <data name="Event_PhenomenonOnMap" xml:space="preserve"><value>El fenómeno {0} está en el mapa</value></data>
+  <data name="Event_Revealed" xml:space="preserve"><value>{0} revelado</value></data>
+  <data name="Event_HellrodeToTwo" xml:space="preserve"><value>Hellride hacia {0} y {1}</value></data>
+  <data name="Event_HellrodeTo" xml:space="preserve"><value>Hellride hacia {0}</value></data>
+  <data name="Event_PlaneswalkedToTwo" xml:space="preserve"><value>Caminaste por los planos hacia {0} y {1}</value></data>
+  <data name="Event_PlaneswalkedTo" xml:space="preserve"><value>Caminaste por los planos hacia {0}</value></data>
+  <data name="Event_Phenomenon" xml:space="preserve"><value>Fenómeno: {0}</value></data>
+  <data name="Event_CountersUnnamed" xml:space="preserve"><value>{0}: {1} contadores</value></data>
+  <data name="Event_Counters" xml:space="preserve"><value>{0}: {1} de {2}</value></data>
+  <data name="Event_CountersReset" xml:space="preserve"><value>{0}: contadores reiniciados ({1})</value></data>
+  <data name="Event_Returned_One" xml:space="preserve"><value>{0} carta volvió al mazo</value></data>
+  <data name="Event_Returned_Other" xml:space="preserve"><value>{0} cartas volvieron al mazo</value></data>
+  <data name="Event_DistantReturned_One" xml:space="preserve"><value>{0} carta lejana volvió al mazo</value></data>
+  <data name="Event_DistantReturned_Other" xml:space="preserve"><value>{0} cartas lejanas volvieron al mazo</value></data>
+  <data name="Event_DeckEmptied" xml:space="preserve"><value>El mazo planar está vacío: no aparecerán más planos</value></data>
+  <data name="Event_Chaos" xml:space="preserve"><value>Caos en {0}: resuelve su habilidad de caos</value></data>
+  <data name="Event_ExtraTurn" xml:space="preserve"><value>{0} juega un turno extra</value></data>
+  <data name="Event_Turn" xml:space="preserve"><value>Turno de {0}</value></data>
+  <data name="Event_PlayerLeft" xml:space="preserve"><value>{0} abandonó la partida</value></data>
+  <data name="Event_ExtraTurnGranted" xml:space="preserve"><value>{0} jugará un turno extra a continuación</value></data>
+  <data name="Event_ActivePlayer" xml:space="preserve"><value>Ahora {0} es el jugador activo</value></data>
+  <data name="Event_PutOnTop" xml:space="preserve"><value>{0} puesta en la parte superior del mazo planar</value></data>
+  <data name="Event_PutOnBottom" xml:space="preserve"><value>{0} puesta en el fondo del mazo planar</value></data>
+  <data name="Event_WalkCancelled" xml:space="preserve"><value>Caminata por los planos cancelada</value></data>
+  <data name="Event_Undid" xml:space="preserve"><value>Deshecho: {0}</value></data>
+  <data name="Status_TurnIdle" xml:space="preserve"><value>Turno de {0}: camina, lanza Caos o pasa de turno (toca una carta para ampliarla)</value></data>
+  <data name="Status_Idle" xml:space="preserve"><value>Camina por los planos o lanza Caos (toca una carta para ampliarla)</value></data>
+  <data name="Status_WalkTarget" xml:space="preserve"><value>Caminar por los planos: toca un plano iluminado</value></data>
+  <data name="Status_WalkTargetHellride" xml:space="preserve"><value>Caminar por los planos: toca un plano iluminado (diagonales = hellride)</value></data>
+  <data name="Status_Merge" xml:space="preserve"><value>{0}: ambos planos estarán activos; toca Continuar</value></data>
+  <data name="Status_Phenomenon" xml:space="preserve"><value>Fenómeno: {0}. Resuélvelo y toca Continuar</value></data>
+  <data name="Status_Pick" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Status_RevealOne" xml:space="preserve"><value>{0}: resuelve la habilidad de caos de la carta mostrada y toca Hecho</value></data>
+  <data name="Status_RevealAll" xml:space="preserve"><value>{0}: resuelve las {1} habilidades de caos en cualquier orden y toca Hecho</value></data>
+  <data name="Status_Scry" xml:space="preserve"><value>{0}: ¿dejar {1} en la parte superior o ponerla en el fondo?</value></data>
+  <data name="Deck_NoCards" xml:space="preserve"><value>Mazo planar: sin cartas; activa al menos una colección</value></data>
+  <data name="Deck_NoPlanes" xml:space="preserve"><value>Mazo planar: sin planos; activa al menos una colección con planos</value></data>
+  <data name="Count_Planes_One" xml:space="preserve"><value>{0} plano</value></data>
+  <data name="Count_Planes_Other" xml:space="preserve"><value>{0} planos</value></data>
+  <data name="Count_Phenomena_One" xml:space="preserve"><value>{0} fenómeno</value></data>
+  <data name="Count_Phenomena_Other" xml:space="preserve"><value>{0} fenómenos</value></data>
+  <data name="Count_Cards_One" xml:space="preserve"><value>{0} carta</value></data>
+  <data name="Count_Cards_Other" xml:space="preserve"><value>{0} cartas</value></data>
+  <data name="Deck_InDeck" xml:space="preserve"><value>Mazo planar: {0} ({1}, {2})</value></data>
+  <data name="Deck_Classic" xml:space="preserve"><value>Mazo planar: {0} · {1} se sortean aparte (Clásico)</value></data>
+  <data name="Deck_Off" xml:space="preserve"><value>Mazo planar: {0} · fenómenos desactivados</value></data>
+  <data name="Deck_LeftEmpty" xml:space="preserve"><value>Mazo: vacío</value></data>
+  <data name="Deck_Left" xml:space="preserve"><value>Mazo: {0}</value></data>
+  <data name="Board_AcknowledgeFirst" xml:space="preserve"><value>Confirma primero el mensaje</value></data>
+  <data name="Board_AnswerFirst" xml:space="preserve"><value>Primero elige Salir o Quedarse</value></data>
+  <data name="Board_LeaveQuestion" xml:space="preserve"><value>¿Salir de esta partida? No se podrá reanudar.</value></data>
+  <data name="Board_CantDoThat" xml:space="preserve"><value>Eso no se puede hacer ahora</value></data>
+  <data name="Board_ChaosStandIn" xml:space="preserve"><value>Caos en {0} (en lugar de {1}): no tiene habilidad de caos propia; lee la carta</value></data>
+  <data name="Board_Undescribed" xml:space="preserve"><value>{0}: ocurrió algo que no se pudo describir ({1}); revisa el tablero</value></data>
+  <data name="Board_UndescribedWithButton" xml:space="preserve"><value>{0}: ocurrió algo que no se pudo describir ({1}); revisa el tablero. Se guardó un informe de errores; el Registro tiene un botón para abrir la carpeta</value></data>
+  <data name="Board_UndescribedSaved" xml:space="preserve"><value>{0}: ocurrió algo que no se pudo describir ({1}); revisa el tablero. Se guardó un informe de errores</value></data>
+  <data name="Board_CantOpenReports" xml:space="preserve"><value>No se pudo abrir la carpeta de informes</value></data>
+  <data name="Common_Counters" xml:space="preserve"><value>contadores</value></data>
+  <data name="Board_Badge" xml:space="preserve"><value>{0} {1}</value></data>
+  <data name="Board_Planeswalk" xml:space="preserve"><value>Caminar</value></data>
+  <data name="Board_FinishStepFirst" xml:space="preserve"><value>Termina primero el paso actual</value></data>
+  <data name="Board_Leave" xml:space="preserve"><value>Salir</value></data>
+  <data name="Board_Stay" xml:space="preserve"><value>Quedarse</value></data>
+  <data name="Board_ReadStandIn" xml:space="preserve"><value>{0} (en lugar de {1}): léela y toca Continuar</value></data>
+  <data name="Board_Continue" xml:space="preserve"><value>Continuar</value></data>
+  <data name="Board_Done" xml:space="preserve"><value>Hecho</value></data>
+  <data name="Board_KeepOnTop" xml:space="preserve"><value>Dejar arriba</value></data>
+  <data name="Board_PutOnBottom" xml:space="preserve"><value>Poner en el fondo</value></data>
+  <data name="Common_InPlaceOf" xml:space="preserve"><value>{0} (en lugar de {1})</value></data>
+  <data name="Board_CantOpenScryfall" xml:space="preserve"><value>No se pudo abrir {0} en Scryfall</value></data>
+  <data name="Cell_Empty" xml:space="preserve"><value>Casilla vacía</value></data>
+  <data name="Cell_Phenomenon" xml:space="preserve"><value>fenómeno</value></data>
+  <data name="Cell_CurrentPlane" xml:space="preserve"><value>plano actual</value></data>
+  <data name="Cell_WalkTarget" xml:space="preserve"><value>destino posible</value></data>
+  <data name="Cell_HellrideTarget" xml:space="preserve"><value>destino de hellride</value></data>
+  <data name="Common_ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="Common_ErrorCardReplacing" xml:space="preserve"><value>{0}, carta de error que sustituye a {1}</value></data>
+  <data name="Counter_AddNamed" xml:space="preserve"><value>Añadir un contador de {0} a {1}</value></data>
+  <data name="Counter_Add" xml:space="preserve"><value>Añadir un contador a {0}</value></data>
+  <data name="Counter_RemoveNamed" xml:space="preserve"><value>Quitar un contador de {0} de {1}</value></data>
+  <data name="Counter_Remove" xml:space="preserve"><value>Quitar un contador de {0}</value></data>
+  <data name="Phenomena_Off" xml:space="preserve"><value>Desactivados</value></data>
+  <data name="Phenomena_Classic" xml:space="preserve"><value>Al azar (clásico)</value></data>
+  <data name="Phenomena_Official" xml:space="preserve"><value>En el mazo (oficial)</value></data>
+  <data name="Phenomena_OnMap" xml:space="preserve"><value>En el mapa (visibles)</value></data>
+  <data name="Cache_UnderSize" xml:space="preserve"><value>menos de 0,1 MB</value></data>
+  <data name="Cache_Megabytes" xml:space="preserve"><value>{0:0.#} MB</value></data>
+  <data name="Cache_None" xml:space="preserve"><value>No hay imágenes descargadas en este equipo</value></data>
+  <data name="Cache_Size" xml:space="preserve"><value>Imágenes descargadas: {0} (se mantienen por debajo de {1} MB; las más antiguas se eliminan primero)</value></data>
+  <data name="Cache_Removed_One" xml:space="preserve"><value>Se eliminó {0} imagen descargada</value></data>
+  <data name="Cache_Removed_Other" xml:space="preserve"><value>Se eliminaron {0} imágenes descargadas</value></data>
+  <data name="Download_ProgressLast" xml:space="preserve"><value>{0} / {1} · {2} fallidas (última: {3})</value></data>
+  <data name="Download_Progress" xml:space="preserve"><value>{0} / {1} · {2} fallidas</value></data>
+  <data name="Download_DoneLast" xml:space="preserve"><value>Listo: {0} descargadas, {1} ya guardadas, {2} fallidas (última: {3})</value></data>
+  <data name="Download_Done" xml:space="preserve"><value>Listo: {0} descargadas, {1} ya guardadas, {2} fallidas</value></data>
+  <data name="Download_Crashed" xml:space="preserve"><value>La descarga falló: {0}</value></data>
+  <data name="Download_Cancelled" xml:space="preserve"><value>Descarga cancelada</value></data>
+  <data name="Phenomena_WalkChance" xml:space="preserve"><value>{0} % de probabilidad de un fenómeno al azar al caminar por los planos</value></data>
+  <data name="Phenomena_HellrideChance" xml:space="preserve"><value>{0} % de probabilidad de un fenómeno al azar al hacer hellride</value></data>
+  <data name="StartMenu_CantStartBecause" xml:space="preserve"><value>No se pudo iniciar la partida: {0}</value></data>
+  <data name="StartMenu_CantStart" xml:space="preserve"><value>No se pudo iniciar la partida</value></data>
+  <data name="StartMenu_CantOpenModsBecause" xml:space="preserve"><value>No se pudo abrir la carpeta de mods: {0}</value></data>
+  <data name="StartMenu_CantOpenMods" xml:space="preserve"><value>No se pudo abrir la carpeta de mods</value></data>
+  <data name="StartMenu_MoreWarnings" xml:space="preserve"><value>{0} (+{1} más; consulta Colecciones)</value></data>
+  <data name="Players_Invalid" xml:space="preserve"><value>Escribe de 2 a 12 nombres distintos, o ninguno para jugar sin seguimiento de turnos</value></data>
+  <data name="Players_DefaultName" xml:space="preserve"><value>Jugador {0}</value></data>
+  <data name="CardSets_Warnings_One" xml:space="preserve"><value>{0} aviso</value></data>
+  <data name="CardSets_Warnings_Other" xml:space="preserve"><value>{0} avisos</value></data>
+  <data name="CardSets_TurnOnFirst" xml:space="preserve"><value>Activa primero esta colección</value></data>
+  <data name="CardSets_TurnOnParent" xml:space="preserve"><value>Activa primero «{0}»</value></data>
+  <data name="Error_Code" xml:space="preserve"><value>Código de error {0}</value></data>
+  <data name="Error_Earlier_One" xml:space="preserve"><value>{0} error menos grave ocurrió antes de este</value></data>
+  <data name="Error_Earlier_Other" xml:space="preserve"><value>{0} errores menos graves ocurrieron antes de este</value></data>
+  <data name="Error_More_One" xml:space="preserve"><value>+{0} error más desde este (último: {1})</value></data>
+  <data name="Error_More_Other" xml:space="preserve"><value>+{0} errores más desde este (último: {1})</value></data>
+  <data name="Error_AllReports" xml:space="preserve"><value>Sus informes están en la carpeta de registros.</value></data>
+  <data name="Error_SomeReports" xml:space="preserve"><value>No todos tienen informe; los que lo tienen están en la carpeta de registros.</value></data>
+  <data name="Error_NoReports" xml:space="preserve"><value>No tienen informes propios.</value></data>
+  <data name="Common_ClauseSeparator" xml:space="preserve"><value>; </value></data>
+  <data name="Error_Summary" xml:space="preserve"><value>{0}. {1}</value></data>
+  <data name="Error_LatestWithCode" xml:space="preserve"><value>{0}, código de error {1}</value></data>
+  <data name="Error_SavedTo" xml:space="preserve"><value>Informe de errores guardado en {0}</value></data>
+  <data name="Error_Copied" xml:space="preserve"><value>Informe copiado: pégalo en tu reporte de error</value></data>
+  <data name="Error_NoClipboard" xml:space="preserve"><value>No se pudo copiar el informe: el portapapeles no está disponible</value></data>
+  <data name="Error_CopyFailed" xml:space="preserve"><value>No se pudo copiar el informe: {0}</value></data>
+  <data name="Error_CantOpenFolder" xml:space="preserve"><value>No se pudo abrir la carpeta de registros</value></data>
+  <data name="Error_CantOpenFolderBecause" xml:space="preserve"><value>No se pudo abrir la carpeta de registros: {0}</value></data>
+  <data name="Error_CantOpenGitHub" xml:space="preserve"><value>No se pudo abrir GitHub en tu navegador</value></data>
+  <data name="Error_CantOpenGitHubBecause" xml:space="preserve"><value>No se pudo abrir GitHub en tu navegador: {0}</value></data>
+  <data name="Tracker_MoreTip" xml:space="preserve"><value>Clic derecho o pulsación larga para ver más</value></data>
+  <data name="StartMenu_SettingsNotSaved" xml:space="preserve"><value>No se pudieron guardar los ajustes: {0}</value></data>
+  <data name="CardSets_IncludePlanes" xml:space="preserve"><value>Incluir planos</value></data>
+  <data name="CardSets_IncludePhenomena" xml:space="preserve"><value>Incluir fenómenos</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
+  <data name="Language_Heading" xml:space="preserve"><value>Idioma</value></data>
+  <data name="Language_System" xml:space="preserve"><value>Predeterminado del sistema</value></data>
+</root>

@@ -167,6 +167,9 @@ public static partial class PackLoader
             }
         }
 
+        // Last, once everything is validated against the English text (reserved options compare labels).
+        if (m.Translation is { } translation) (cleaned, cards) = Translate(cleaned, cards, translation, warnings);
+
         var all = new List<string>();
         foreach (var warning in ReaderWarnings(m.Id, read.Warnings, skippedFieldByIndex, cardIdsByIndex)
                      .Concat(warnings).Concat(cardWarnings))
@@ -176,6 +179,44 @@ public static partial class PackLoader
         }
         return new LoadedPack(cleaned, source.Name, folder, cards, all, required);
     }
+
+    /// <summary>The pack's shown text in the UI language; ids, card names and behaviour wiring are untouched.</summary>
+    private static (PackManifest, List<CardDef>) Translate(PackManifest m, List<CardDef> cards, PackTranslation t,
+        List<string> warnings)
+    {
+        static string Or(IReadOnlyDictionary<string, string> map, string key, string english) =>
+            map.TryGetValue(key, out var value) ? value : english;
+
+        var rejected = new HashSet<string>(StringComparer.Ordinal);
+        BehaviourDef Behaviour(BehaviourDef b)
+        {
+            if (!b.Params.TryGetValue("message", out var english) || !t.Messages.TryGetValue(english, out var message))
+                return b;
+            if (Placeholders(message) != Placeholders(english))
+            {
+                if (rejected.Add(english))
+                    Warn(warnings, $"{m.Id}: translated message ignored, its placeholders differ from \"{english}\"");
+                return b;
+            }
+            return new BehaviourDef(b.Type, new Dictionary<string, string>(b.Params) { ["message"] = message });
+        }
+
+        var manifest = m with
+        {
+            Name = t.Name ?? m.Name,
+            Description = t.Description ?? m.Description,
+            Options = m.Options.Select(o => o with { Label = Or(t.Options, o.Id, o.Label) }).ToList(),
+            Settings = m.Settings.Select(s => s with { Label = Or(t.Settings, s.Id, s.Label) }).ToList(),
+        };
+        return (manifest, cards.Select(c => c with
+        {
+            CounterName = c.CounterName is { } name ? Or(t.Counters, name, name) : null,
+            Behaviours = c.Behaviours.Select(Behaviour).ToList(),
+        }).ToList());
+    }
+
+    private static string Placeholders(string message) =>
+        string.Join(",", Regex.Matches(message, @"\{[^{}]*\}").Select(m => m.Value).Order(StringComparer.Ordinal));
 
     /// <summary>
     /// Checks each option's optional parent: unknown parents, self-parenting, cycles and over-deep chains produce a

@@ -2,7 +2,11 @@ namespace EternitiesMap.Packs.Manifest;
 
 public sealed record PackManifest(int FormatVersion, string Id, string Name, string? Description,
     bool DefaultEnabled, IReadOnlyList<PackOption> Options, IReadOnlyList<PackSettingDecl> Settings,
-    IReadOnlyList<CardEntry> Cards);
+    IReadOnlyList<CardEntry> Cards)
+{
+    /// <summary>The pack's strings for the UI language it was read in; null: English throughout.</summary>
+    public PackTranslation? Translation { get; init; }
+}
 
 /// <param name="Parent">Optional parent option id within the same pack; null for a top-level option.</param>
 public sealed record PackOption(string Id, string Label, bool Default, string? Parent = null);

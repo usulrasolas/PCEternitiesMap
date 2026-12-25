@@ -51,7 +51,7 @@ internal sealed partial class BehaviourContext(
         {
             "{card}" => card.Name,
             "{counters}" => state.GetCounters(card).ToString(CultureInfo.InvariantCulture),
-            "{counterName}" => !string.IsNullOrWhiteSpace(card.CounterName) ? card.CounterName! : CoreStrings.Text_Counters,
+            "{counterName}" => card.HasNamedCounter ? card.CounterName! : CoreStrings.Text_Counters,
             _ => activePlayer ?? CoreStrings.Text_ActivePlayer,
         });
 

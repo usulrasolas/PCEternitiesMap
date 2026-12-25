@@ -4,6 +4,14 @@
   "name": "March of the Machine Commander",
   "description": "Official set",
   "defaultEnabled": true,
+  "strings": {
+    "es": {
+      "description": "Colección oficial"
+    },
+    "de": {
+      "description": "Offizielles Set"
+    }
+  },
   "cards": [
     {
       "id": "the-caldaia",

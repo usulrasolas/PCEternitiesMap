@@ -15,8 +15,18 @@ namespace EternitiesMap.Packs.Settings;
 public sealed class JsonUserSettingsStore : IUserSettingsStore
 {
     internal const int MaxSettingsBytes = 1024 * 1024;
-    private static string ResetWarning => PackStrings.Settings_Reset;
-    private static string FieldWarning => PackStrings.Settings_FieldsReset;
+    /// <summary>The last load's warning, built in any language: it is shown translated and logged in English.</summary>
+    private Func<CultureInfo, string>? _warning;
+
+    public string? WarningIn(CultureInfo language) => _warning?.Invoke(language);
+
+    private static string Text(string key, CultureInfo language) => PackStrings.ResourceManager.GetString(key, language)!;
+
+    private string Warn(Func<CultureInfo, string> warning)
+    {
+        _warning = warning;
+        return warning(CultureInfo.CurrentUICulture);
+    }
 
     private static readonly JsonDocumentOptions ReadOptions = new()
     {
@@ -52,11 +62,12 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
     public (UserSettings Settings, string? Warning) Load()
     {
         _protectExisting = false;
+        _warning = null;
         string text;
         try
         {
             if (Directory.Exists(_path))
-                return (new UserSettings(), string.Format(PackStrings.Settings_IsFolder, Path.GetFileName(_path)));
+                return (new UserSettings(), Warn(c => string.Format(Text(nameof(PackStrings.Settings_IsFolder), c), Path.GetFileName(_path))));
             if (!File.Exists(_path)) return (new UserSettings(), null);
             if (new FileInfo(_path).Length > MaxSettingsBytes) return Unreadable();
             text = _readAllText(_path);
@@ -82,7 +93,7 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
                 Options = ReadBoolMap(root, "options", AsBool, ref bad),
                 PackSettings = ReadTextMap(root, "packSettings", AsText, ref bad),
             };
-            return (settings, bad ? FieldWarning : null);
+            return (settings, bad ? Warn(c => Text(nameof(PackStrings.Settings_FieldsReset), c)) : null);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
@@ -115,12 +126,13 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
         {
             _copyFile(_path, badPath, true);
             _protectExisting = false;
-            return (new UserSettings(), string.Format(PackStrings.Settings_ResetWithBackup, ResetWarning, Path.GetFileName(badPath)));
+            return (new UserSettings(), Warn(c => string.Format(Text(nameof(PackStrings.Settings_ResetWithBackup), c),
+                Text(nameof(PackStrings.Settings_Reset), c), Path.GetFileName(badPath))));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _protectExisting = true;
-            return (new UserSettings(), ResetWarning);
+            return (new UserSettings(), Warn(c => Text(nameof(PackStrings.Settings_Reset), c)));
         }
     }
 

@@ -1,5 +1,4 @@
 <Window xmlns="https://github.com/avaloniaui"
-             xmlns:app="using:EternitiesMap.App"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:EternitiesMap.App.ViewModels"
         xmlns:views="using:EternitiesMap.App.Views"
@@ -56,11 +55,11 @@
           </StackPanel>
         </Border>
         <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
-          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorOkButton" HorizontalContentAlignment="Center" Content="{x:Static app:Strings.Common_Ok}" Command="{Binding DismissCommand}" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
-          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorCopyButton" HorizontalContentAlignment="Center" Content="{x:Static app:Strings.Error_CopyReport}" Command="{Binding CopyReportCommand}" IsVisible="{Binding HasLog}" />
-          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorGitHubButton" HorizontalContentAlignment="Center" Content="{x:Static app:Strings.Error_ReportOnGitHub}" Command="{Binding ReportOnGitHubCommand}" IsVisible="{Binding HasLog}" />
-          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorLogButton" HorizontalContentAlignment="Center" Content="{x:Static app:Strings.Error_OpenLogFolder}" Command="{Binding OpenLogFolderCommand}" IsVisible="{Binding HasLogFolder}" />
-          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorQuitButton" HorizontalContentAlignment="Center" Content="{x:Static app:Strings.Error_Quit}" Command="{Binding QuitCommand}" IsVisible="{Binding CanQuit}" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorOkButton" HorizontalContentAlignment="Center" Content="{Binding OkText}" Command="{Binding DismissCommand}" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorCopyButton" HorizontalContentAlignment="Center" Content="{Binding CopyReportText}" Command="{Binding CopyReportCommand}" IsVisible="{Binding HasLog}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorGitHubButton" HorizontalContentAlignment="Center" Content="{Binding ReportOnGitHubText}" Command="{Binding ReportOnGitHubCommand}" IsVisible="{Binding HasLog}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorLogButton" HorizontalContentAlignment="Center" Content="{Binding OpenLogFolderText}" Command="{Binding OpenLogFolderCommand}" IsVisible="{Binding HasLogFolder}" />
+          <Button Margin="{DynamicResource Margin.SideItem}" Name="ErrorQuitButton" HorizontalContentAlignment="Center" Content="{Binding QuitText}" Command="{Binding QuitCommand}" IsVisible="{Binding CanQuit}" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
         </WrapPanel>
       </StackPanel>
       </LayoutTransformControl>

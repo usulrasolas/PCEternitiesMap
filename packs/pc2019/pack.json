@@ -26,6 +26,26 @@
       "default": false
     }
   ],
+  "strings": {
+    "es": {
+      "description": "Colección de fans temática",
+      "options": {
+        "ixalanGame": "Ixalan, the Binding Isle (partida Explorers of Ixalan)",
+        "monarch": "Throne Room of Paliano (mecánica del monarca)",
+        "contraption": "Steamflogger Workshop (mecánica de artilugios)",
+        "commanderCards": "Cartas de Commander"
+      }
+    },
+    "de": {
+      "description": "Themen-Fan-Set",
+      "options": {
+        "ixalanGame": "Ixalan, the Binding Isle (Spiel „Explorers of Ixalan“)",
+        "monarch": "Throne Room of Paliano (Monarch-Mechanik)",
+        "contraption": "Steamflogger Workshop (Apparatur-Mechanik)",
+        "commanderCards": "Commander-Karten"
+      }
+    }
+  },
   "cards": [
     {
       "id": "anomaly-miasma",

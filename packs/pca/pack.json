@@ -26,6 +26,48 @@
       "default": false
     }
   ],
+  "strings": {
+    "es": {
+      "description": "Colección oficial",
+      "settings": {
+        "aretopolisMax": "Máximo de contadores de pergamino en Aretopolis",
+        "aretopolisReset": "Aretopolis se reinicia cuando se dispara su habilidad",
+        "naarReset": "Naar Isle reinicia sus contadores al abandonarla"
+      },
+      "counters": {
+        "charge": "carga",
+        "flame": "llama",
+        "pressure": "presión",
+        "scroll": "pergamino"
+      },
+      "messages": {
+        "Draw a card for each {counterName} counter on {card} ({counters})": "Roba una carta por cada contador de {counterName} en {card} ({counters})",
+        "{card} deals {counters} damage to each creature and each planeswalker": "{card} hace {counters} puntos de daño a cada criatura y cada planeswalker",
+        "{card} deals {counters} damage to {player}": "{card} hace {counters} puntos de daño a {player}",
+        "{player} gains {counters} life ({card})": "{player} gana {counters} vidas ({card})"
+      }
+    },
+    "de": {
+      "description": "Offizielles Set",
+      "settings": {
+        "aretopolisMax": "Höchstzahl an Spruchrollenmarken auf Aretopolis",
+        "aretopolisReset": "Aretopolis wird zurückgesetzt, wenn die Fähigkeit auslöst",
+        "naarReset": "Naar Isle setzt die Marken beim Weltenwandern zurück"
+      },
+      "counters": {
+        "charge": "Ladung",
+        "flame": "Flamme",
+        "pressure": "Druck",
+        "scroll": "Spruchrolle"
+      },
+      "messages": {
+        "Draw a card for each {counterName} counter on {card} ({counters})": "Ziehe eine Karte für jede {counterName}-Marke auf {card} ({counters})",
+        "{card} deals {counters} damage to each creature and each planeswalker": "{card} fügt jeder Kreatur und jedem Planeswalker {counters} Schadenspunkte zu",
+        "{card} deals {counters} damage to {player}": "{card} fügt {player} {counters} Schadenspunkte zu",
+        "{player} gains {counters} life ({card})": "{player} erhält {counters} Lebenspunkte ({card})"
+      }
+    }
+  },
   "cards": [
     {
       "id": "academy-at-tolaria-west",

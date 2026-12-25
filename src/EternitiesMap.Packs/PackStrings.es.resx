@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Deck_NothingEnabled" xml:space="preserve"><value>No hay cartas activadas: activa al menos una colección</value></data>
+  <data name="Deck_NoPlanes" xml:space="preserve"><value>No hay planos activados: activa al menos una colección con planos</value></data>
+  <data name="Settings_Reset" xml:space="preserve"><value>No se pudo leer tu archivo de ajustes y se restablecieron los valores predeterminados</value></data>
+  <data name="Settings_FieldsReset" xml:space="preserve"><value>Algunos ajustes se restablecieron a sus valores predeterminados</value></data>
+  <data name="Settings_IsFolder" xml:space="preserve"><value>{0} es una carpeta, así que no se pueden guardar los ajustes; elimínala o cámbiale el nombre</value></data>
+  <data name="Settings_ResetWithBackup" xml:space="preserve"><value>{0} (tu archivo anterior se guardó como {1})</value></data>
+  <data name="Settings_NotBackedUp" xml:space="preserve"><value>No se pudo hacer copia de tu archivo de ajustes, así que no se sobrescribió</value></data>
+  <data name="Scryfall_InvalidId" xml:space="preserve"><value>identificador de Scryfall no válido</value></data>
+  <data name="Scryfall_NoImage" xml:space="preserve"><value>no hay imagen disponible</value></data>
+  <data name="Scryfall_UnexpectedHost" xml:space="preserve"><value>servidor de imágenes inesperado</value></data>
+  <data name="Scryfall_NotAnImage" xml:space="preserve"><value>no es una imagen</value></data>
+  <data name="Scryfall_Unreachable" xml:space="preserve"><value>no se pudo contactar con Scryfall</value></data>
+  <data name="Scryfall_RateLimited" xml:space="preserve"><value>Scryfall nos pidió ir más despacio</value></data>
+  <data name="Scryfall_TooLarge" xml:space="preserve"><value>imagen demasiado grande</value></data>
+  <data name="Scryfall_Status" xml:space="preserve"><value>Scryfall devolvió {0}</value></data>
+  <data name="Scryfall_UnreachableFallback" xml:space="preserve"><value>No se pudo contactar con Scryfall: se usan las imágenes incluidas</value></data>
+  <data name="Scryfall_RateLimitedFallback" xml:space="preserve"><value>Scryfall nos pidió ir más despacio: se usan las imágenes incluidas</value></data>
+  <data name="Scryfall_TooMany" xml:space="preserve"><value>Demasiadas imágenes para descargar de una vez: se usan las imágenes incluidas</value></data>
+  <data name="Scryfall_CouldNotSave" xml:space="preserve"><value>no se pudo guardar la imagen</value></data>
+  <data name="Scryfall_CouldNotSaveFallback" xml:space="preserve"><value>No se pudieron guardar las imágenes descargadas: se usan las imágenes incluidas</value></data>
+  <data name="Scryfall_RefusedFallback" xml:space="preserve"><value>Scryfall rechazó estas imágenes: se usan las imágenes incluidas</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
+</root>

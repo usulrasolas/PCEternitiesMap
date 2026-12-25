@@ -15,7 +15,7 @@ public static class EventText
         Planeswalked { To.Count: 2 } w => Info(string.Format(Strings.Event_PlaneswalkedToTwo, w.To[0].Name, w.To[1].Name)),
         Planeswalked w => Info(string.Format(Strings.Event_PlaneswalkedTo, Lists.And(w.To.Select(c => c.Name)))),
         PhenomenonEncountered p => Info(string.Format(Strings.Event_Phenomenon, p.Card.Name)),
-        CountersChanged c when string.IsNullOrWhiteSpace(c.Card.CounterName) =>
+        CountersChanged c when !c.Card.HasNamedCounter =>
             Info(string.Format(Strings.Event_CountersUnnamed, c.Card.Name, c.To)),
         CountersChanged c => Info(string.Format(Strings.Event_Counters, c.Card.Name, c.To, c.Card.CounterName)),
         CountersReset c => Info(string.Format(Strings.Event_CountersReset, c.Card.Name, c.Reason)),

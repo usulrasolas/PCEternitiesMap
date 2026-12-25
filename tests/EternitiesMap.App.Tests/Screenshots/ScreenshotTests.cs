@@ -41,7 +41,7 @@ public sealed class ScreenshotTests
     }
 
     /// <summary>The real stack: built-in packs, an empty user folder, in-memory settings, real bitmap loading.</summary>
-    private sealed class Stack : IDisposable
+    internal sealed class Stack : IDisposable
     {
         private readonly string _userDir = Path.Combine(Path.GetTempPath(), "emap-shots-" + Guid.NewGuid().ToString("N"));
         public AppServices Services { get; }
@@ -102,7 +102,7 @@ public sealed class ScreenshotTests
         }
     }
 
-    private static void Capture(Window window, string name, int width, int height)
+    internal static void Capture(Window window, string name, int width, int height)
     {
         window.Width = width;
         window.Height = height;

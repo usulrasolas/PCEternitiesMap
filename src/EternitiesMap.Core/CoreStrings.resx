@@ -21,8 +21,8 @@
   <data name="Game_InvalidChoice" xml:space="preserve"><value>That isn't one of the choices</value></data>
   <data name="Game_NothingToChoose" xml:space="preserve"><value>Nothing to choose right now</value></data>
   <data name="Turns_Off" xml:space="preserve"><value>Turn tracking is off</value></data>
-  <data name="Turns_NoPlayer" xml:space="preserve"><value>No player named {0}</value></data>
-  <data name="Turns_ExtraAlreadySet" xml:space="preserve"><value>An extra turn is already set for {0}</value></data>
+  <data name="Turns_NoPlayer" xml:space="preserve"><value>No player named {0}</value><comment>{0} player name</comment></data>
+  <data name="Turns_ExtraAlreadySet" xml:space="preserve"><value>An extra turn is already set for {0}</value><comment>{0} player name</comment></data>
   <data name="Turns_LastPlayer" xml:space="preserve"><value>Can't remove the last player</value></data>
   <data name="Turns_BlankName" xml:space="preserve"><value>Player names can't be blank.</value></data>
   <data name="Turns_DuplicateName" xml:space="preserve"><value>Player names must be distinct.</value></data>
@@ -40,8 +40,9 @@
   <data name="Walk_NoPlaneDrawn" xml:space="preserve"><value>No plane could be drawn — the planeswalk is cancelled</value></data>
   <data name="Reset_WalkedAway" xml:space="preserve"><value>Planeswalked away</value></data>
   <data name="Pick_ToTop" xml:space="preserve"><value>Choose the plane to put on top of the planar deck</value></data>
-  <data name="Forced_Unnamed" xml:space="preserve"><value>{0} has {1} counters — planeswalk now</value></data>
-  <data name="Forced_Named" xml:space="preserve"><value>{0} has {1} {2} counters — planeswalk now</value></data>
+  <data name="Forced_Unnamed" xml:space="preserve"><value>{0} has {1} counters — planeswalk now</value><comment>{0} card name, {1} number</comment></data>
+  <data name="Forced_Named" xml:space="preserve"><value>{0} has {1} {2} counters — planeswalk now</value><comment>{0} card name, {1} number, {2} counter name</comment></data>
   <data name="Text_Counters" xml:space="preserve"><value>counters</value></data>
-  <data name="Text_ActivePlayer" xml:space="preserve"><value>the active player</value></data>
+  <data name="Text_ActivePlayer" xml:space="preserve"><value>the active player</value><comment>Fills {player} in card-pack messages when turns are not tracked</comment></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>Source</value></data>
 </root>

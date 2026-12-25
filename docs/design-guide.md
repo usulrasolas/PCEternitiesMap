@@ -139,6 +139,7 @@ CI runs the script with the tests.
 | Token | Font | Use |
 |---|---|---|
 | `TitleFont` | *Planewalker* (Pixel Sagas) | tab headers, New Game, log/persistent-phenomena headings, tracker names, error-card names |
+| (fallback) | interface font | a `TitleFont` text with an accented or non-Latin letter, which *Planewalker* draws as a blank (`Controls/TitleFonts`) |
 | `SymbolFont` | *Planewalker Dings* (Pixel Sagas) | packaged but unused for now (the buttons use vector symbols); available for future glyphs |
 | (default) | Inter | all body text, buttons, overlay titles, modal messages, toasts, the log, error-card rules/flavour |
 

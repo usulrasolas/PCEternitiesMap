@@ -20,7 +20,13 @@ public sealed partial class PackOptionItemViewModel : ViewModelBase
     public PackOptionItemViewModel(string packId, PackOption option, bool isOn, SettingsUpdate update, int depth = 0)
     {
         Id = option.Id;
-        Label = option.Label;
+        // The standard options' own labels are English data the loader compares against; what is shown is translated.
+        Label = option.Id switch
+        {
+            StandardPackOptions.IncludePlanesId => Strings.CardSets_IncludePlanes,
+            StandardPackOptions.IncludePhenomenaId => Strings.CardSets_IncludePhenomena,
+            _ => option.Label,
+        };
         ParentId = option.Parent;
         Depth = depth;
         _key = packId + "/" + option.Id;

@@ -30,10 +30,7 @@ internal sealed class ThresholdPlaneswalk(BehaviourParams p) : IBehaviour
         var card = ctx.Format("{card}", self);
         var counters = ctx.Format("{counters}", self);
         var counterName = ctx.Format("{counterName}", self);
-        var unnamed = string.IsNullOrWhiteSpace(self.CounterName)
-            || counterName.Equals("counter", StringComparison.OrdinalIgnoreCase)
-            || counterName.Equals("counters", StringComparison.OrdinalIgnoreCase);
-        return unnamed
+        return !self.HasNamedCounter
             ? string.Format(CoreStrings.Forced_Unnamed, card, counters)
             : string.Format(CoreStrings.Forced_Named, card, counters, counterName);
     }

@@ -25,6 +25,11 @@ public sealed record CardDef(
             v.Contains("{counters}", StringComparison.Ordinal) ||
             v.Contains("{counterName}", StringComparison.Ordinal));
 
+    /// <summary>False when the card's counters have no name of their own (none, "counter" or "counters").</summary>
+    public bool HasNamedCounter =>
+        !string.IsNullOrWhiteSpace(CounterName) && !CounterName.Equals("counter", StringComparison.OrdinalIgnoreCase)
+        && !CounterName.Equals("counters", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Text before the first ':' of <see cref="Id"/>.</summary>
     public string PackId
     {

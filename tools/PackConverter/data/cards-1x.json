@@ -27,7 +27,49 @@
           "type": "bool",
           "default": false
         }
-      ]
+      ],
+      "strings": {
+        "es": {
+          "description": "Colección oficial",
+          "settings": {
+            "aretopolisMax": "Máximo de contadores de pergamino en Aretopolis",
+            "aretopolisReset": "Aretopolis se reinicia cuando se dispara su habilidad",
+            "naarReset": "Naar Isle reinicia sus contadores al abandonarla"
+          },
+          "counters": {
+            "charge": "carga",
+            "flame": "llama",
+            "pressure": "presión",
+            "scroll": "pergamino"
+          },
+          "messages": {
+            "Draw a card for each {counterName} counter on {card} ({counters})": "Roba una carta por cada contador de {counterName} en {card} ({counters})",
+            "{card} deals {counters} damage to each creature and each planeswalker": "{card} hace {counters} puntos de daño a cada criatura y cada planeswalker",
+            "{card} deals {counters} damage to {player}": "{card} hace {counters} puntos de daño a {player}",
+            "{player} gains {counters} life ({card})": "{player} gana {counters} vidas ({card})"
+          }
+        },
+        "de": {
+          "description": "Offizielles Set",
+          "settings": {
+            "aretopolisMax": "Höchstzahl an Spruchrollenmarken auf Aretopolis",
+            "aretopolisReset": "Aretopolis wird zurückgesetzt, wenn die Fähigkeit auslöst",
+            "naarReset": "Naar Isle setzt die Marken beim Weltenwandern zurück"
+          },
+          "counters": {
+            "charge": "Ladung",
+            "flame": "Flamme",
+            "pressure": "Druck",
+            "scroll": "Spruchrolle"
+          },
+          "messages": {
+            "Draw a card for each {counterName} counter on {card} ({counters})": "Ziehe eine Karte für jede {counterName}-Marke auf {card} ({counters})",
+            "{card} deals {counters} damage to each creature and each planeswalker": "{card} fügt jeder Kreatur und jedem Planeswalker {counters} Schadenspunkte zu",
+            "{card} deals {counters} damage to {player}": "{card} fügt {player} {counters} Schadenspunkte zu",
+            "{player} gains {counters} life ({card})": "{player} erhält {counters} Lebenspunkte ({card})"
+          }
+        }
+      }
     },
     {
       "id": "moc",
@@ -35,7 +77,15 @@
       "description": "Official set",
       "defaultEnabled": true,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección oficial"
+        },
+        "de": {
+          "description": "Offizielles Set"
+        }
+      }
     },
     {
       "id": "amonkhet-me",
@@ -43,7 +93,15 @@
       "description": "Multiverse Expansion fan set",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans Multiverse Expansion"
+        },
+        "de": {
+          "description": "Fan-Set „Multiverse Expansion“"
+        }
+      }
     },
     {
       "id": "fiora-me",
@@ -51,7 +109,15 @@
       "description": "Multiverse Expansion fan set (monarch centric)",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans Multiverse Expansion (centrada en el monarca)"
+        },
+        "de": {
+          "description": "Fan-Set „Multiverse Expansion“ (rund um den Monarchen)"
+        }
+      }
     },
     {
       "id": "ixalan",
@@ -59,7 +125,15 @@
       "description": "Fan set (mostly phenomena)",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans (sobre todo fenómenos)"
+        },
+        "de": {
+          "description": "Fan-Set (vor allem Phänomene)"
+        }
+      }
     },
     {
       "id": "geekchase",
@@ -67,7 +141,21 @@
       "description": "Non-MTG fan set",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans ajena a Magic",
+          "messages": {
+            "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Camina por los planos; después trata cualquier resultado del dado planar como caos y resuelve la habilidad de caos del nuevo plano"
+          }
+        },
+        "de": {
+          "description": "Fan-Set ohne Magic-Bezug",
+          "messages": {
+            "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Weltenwandere, behandle dann jedes Ergebnis des Weltenwürfels als Chaos und handle die Chaos-Fähigkeit der neuen Welt ab"
+          }
+        }
+      }
     },
     {
       "id": "pc2019",
@@ -96,7 +184,27 @@
           "default": false
         }
       ],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans temática",
+          "options": {
+            "ixalanGame": "Ixalan, the Binding Isle (partida Explorers of Ixalan)",
+            "monarch": "Throne Room of Paliano (mecánica del monarca)",
+            "contraption": "Steamflogger Workshop (mecánica de artilugios)",
+            "commanderCards": "Cartas de Commander"
+          }
+        },
+        "de": {
+          "description": "Themen-Fan-Set",
+          "options": {
+            "ixalanGame": "Ixalan, the Binding Isle (Spiel „Explorers of Ixalan“)",
+            "monarch": "Throne Room of Paliano (Monarch-Mechanik)",
+            "contraption": "Steamflogger Workshop (Apparatur-Mechanik)",
+            "commanderCards": "Commander-Karten"
+          }
+        }
+      }
     },
     {
       "id": "pc2017",
@@ -104,7 +212,15 @@
       "description": "Fan set",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans"
+        },
+        "de": {
+          "description": "Fan-Set"
+        }
+      }
     },
     {
       "id": "ixalan-me",
@@ -112,7 +228,15 @@
       "description": "Multiverse Expansion fan set",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans Multiverse Expansion"
+        },
+        "de": {
+          "description": "Fan-Set „Multiverse Expansion“"
+        }
+      }
     },
     {
       "id": "kaladesh-me",
@@ -120,7 +244,15 @@
       "description": "Multiverse Expansion fan set",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans Multiverse Expansion"
+        },
+        "de": {
+          "description": "Fan-Set „Multiverse Expansion“"
+        }
+      }
     },
     {
       "id": "extras-me",
@@ -128,7 +260,15 @@
       "description": "Multiverse Expansion fan set",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans Multiverse Expansion"
+        },
+        "de": {
+          "description": "Fan-Set „Multiverse Expansion“"
+        }
+      }
     },
     {
       "id": "phenomena-me",
@@ -136,7 +276,15 @@
       "description": "Multiverse Expansion fan set (phenomena only)",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans Multiverse Expansion (solo fenómenos)"
+        },
+        "de": {
+          "description": "Fan-Set „Multiverse Expansion“ (nur Phänomene)"
+        }
+      }
     },
     {
       "id": "tarkir-me",
@@ -144,7 +292,15 @@
       "description": "Multiverse Expansion fan set",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans Multiverse Expansion"
+        },
+        "de": {
+          "description": "Fan-Set „Multiverse Expansion“"
+        }
+      }
     },
     {
       "id": "theros-me",
@@ -152,7 +308,15 @@
       "description": "Multiverse Expansion fan set",
       "defaultEnabled": false,
       "options": [],
-      "settings": []
+      "settings": [],
+      "strings": {
+        "es": {
+          "description": "Colección de fans Multiverse Expansion"
+        },
+        "de": {
+          "description": "Fan-Set „Multiverse Expansion“"
+        }
+      }
     }
   ],
   "cards": [

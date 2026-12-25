@@ -3,16 +3,25 @@ using EternitiesMap.App.Services;
 
 namespace EternitiesMap.App.Tests.Localization;
 
+[Collection(UiCultureCollection.Name)]
 public class UiLanguageTests
 {
     [Theory]
-    [InlineData("", "de-DE")]
+    [InlineData("", "fr-FR")]
     [InlineData("zz", "en-US")]
     [InlineData("!!", "ja-JP")]
     [InlineData("en", "fr-FR")]
     [InlineData("EN", "fr-FR")]
     public void UnsupportedChoicesResolveToEnglish(string setting, string os) =>
         Assert.Equal("en", UiLanguage.Resolve(setting, new CultureInfo(os)).Name);
+
+    [Theory]
+    [InlineData("", "de-DE", "de")]
+    [InlineData("", "es-MX", "es")]
+    [InlineData("fr", "de-AT", "de")]
+    [InlineData("es", "de-DE", "es")]
+    public void SupportedLanguagesAreUsed(string setting, string os, string expected) =>
+        Assert.Equal(expected, UiLanguage.Resolve(setting, new CultureInfo(os)).Name);
 
     [Fact]
     public void Apply_ChangesTheUiCultureOnly()

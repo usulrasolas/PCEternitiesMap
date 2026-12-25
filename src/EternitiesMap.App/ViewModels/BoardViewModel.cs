@@ -121,7 +121,16 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] private IReadOnlyList<CardDef> _persistentPhenomena = [];
 
-    /// <summary>The game's state for a crash report: planes, map, deck, pending step, players and the latest messages.</summary>
+    /// <summary>The latest events and refusals, newest first, in the report's own words (never translated).</summary>
+    private readonly LinkedList<string> _recent = new();
+
+    private void Record(string line)
+    {
+        _recent.AddFirst(line);
+        if (_recent.Count > 30) _recent.RemoveLast();
+    }
+
+    /// <summary>The game's state for a crash report: planes, map, deck, pending step, players and the latest events.</summary>
     public string Describe()
     {
         var state = _game.State;
@@ -132,12 +141,12 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             $"Map: {state.Map.Count} cells: " + string.Join("; ", state.Map.OrderBy(kv => kv.Key.Y).ThenBy(kv => kv.Key.X)
                 .Select(kv => $"({kv.Key.X},{kv.Key.Y}) {string.Join(" + ", kv.Value.Select(c => c.Id))}")),
             $"Deck: {state.Deck.Count} cards; phenomenon pool: {state.PhenomenonPool.Count}; persistent phenomena: {Names(state.PersistentPhenomena)}",
-            $"Pending: {state.Pending?.GetType().Name ?? "none"}; overlay: {Overlay?.GetType().Name ?? "none"}; undo: {_game.UndoBlockedReason ?? "available"}",
+            $"Pending: {state.Pending?.GetType().Name ?? "none"}; overlay: {Overlay?.GetType().Name ?? "none"}; undo: {(_game.UndoBlockedReason is null ? "available" : "none")}",
         };
         if (_game.Quarantined.Count > 0) lines.Add($"Switched off after failing: {Names(_game.Quarantined)}");
         if (state.Turns is { } turns) lines.Add($"Players: {string.Join(", ", turns.Players)}; active: {turns.Active}");
-        lines.Add("Recent messages (newest first):");
-        lines.AddRange(Toasts.Log.Take(30).Select(m => $"  {(m.IsWarning ? "! " : "")}{m.Text}"));
+        lines.Add("Recent events (newest first):");
+        lines.AddRange(_recent.Select(line => "  " + line));
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -224,6 +233,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         {
             var result = action();
             acted = true;
+            if (!result.Ok) Record("refused");
             if (!result.Ok) ShowReason(result.Reason ?? Strings.Board_CantDoThat);
             // The engine has already changed: whatever happens while announcing it, the board must show the new state.
             try { Show(result.Events); }
@@ -266,6 +276,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     {
         foreach (var e in events)
         {
+            Record(EventReport.Line(e));
             if (e is UndoPerformed)
             {
                 _deferredZoom.Clear();
@@ -453,13 +464,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         _images.ReleaseUnused(keep);
     }
 
-    /// <summary>False for a card whose counters have no name of their own (none, "counter" or "counters").</summary>
-    internal static bool IsNamedCounter(string? name) =>
-        !string.IsNullOrWhiteSpace(name) && !name.Equals("counter", StringComparison.OrdinalIgnoreCase)
-        && !name.Equals("counters", StringComparison.OrdinalIgnoreCase);
-
-    private static string CounterName(CardDef card) =>
-        string.IsNullOrWhiteSpace(card.CounterName) ? Strings.Common_Counters : card.CounterName;
+    private static string CounterName(CardDef card) => card.HasNamedCounter ? card.CounterName! : Strings.Common_Counters;
 
     private static string? Badge(GameState state, IReadOnlyList<CardDef> cards)
     {
@@ -472,7 +477,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private static bool ShowsCounters(GameState state, CardDef card) => card.UsesCounters || state.GetCounters(card) != 0;
 
     private CounterPanelItem CounterItem(GameState state, CardDef card) => new(
-        card.Name, CounterName(card), IsNamedCounter(card.CounterName), state.GetCounters(card),
+        card.Name, CounterName(card), card.HasNamedCounter, state.GetCounters(card),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, 1)), CanAdjust),
         new RelayCommand(() => Run(() => _game.AdjustCounter(card.Id, -1)), CanAdjust),
         AdjustBlockedReason);

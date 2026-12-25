@@ -9,7 +9,19 @@ namespace EternitiesMap.App.Services;
 public static class UiLanguage
 {
     /// <summary>Two-letter codes with a Strings file; "en" is the neutral one.</summary>
-    public static IReadOnlyList<string> Supported { get; } = ["en"];
+    public static IReadOnlyList<string> Supported { get; } = ["en", "es", "de"];
+
+    /// <summary>The system's UI language as the app found it, before any choice of its own.</summary>
+    public static CultureInfo OperatingSystem { get; set; } = CultureInfo.InstalledUICulture;
+
+    /// <summary>Each language under its own name.</summary>
+    private static readonly Dictionary<string, string> Names = new() { ["en"] = "English", ["es"] = "Español", ["de"] = "Deutsch" };
+
+    /// <summary>A language's name, marked while no native speaker has checked its translation.</summary>
+    public static string Label(string code) =>
+        Strings.ResourceManager.GetString("ReviewStatus", CultureInfo.GetCultureInfo(code)) == "NotCheckedByNativeSpeaker"
+            ? $"{Names[code]} (Not Checked by Native Speaker)"
+            : Names[code];
 
     /// <summary>The setting when supported, else the operating system's language when supported, else English.</summary>
     public static CultureInfo Resolve(string setting, CultureInfo os)

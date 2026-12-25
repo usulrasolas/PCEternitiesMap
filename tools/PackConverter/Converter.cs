@@ -463,6 +463,11 @@ public static class Converter
             w.WriteBoolean("defaultEnabled", pack.GetProperty("defaultEnabled").GetBoolean());
             WriteList(w, "options", pack.GetProperty("options"));
             WriteList(w, "settings", pack.GetProperty("settings"));
+            if (pack.TryGetProperty("strings", out var strings))
+            {
+                w.WritePropertyName("strings");
+                strings.WriteTo(w);
+            }
             w.WriteStartArray("cards");
             foreach (var card in cards)
             {
