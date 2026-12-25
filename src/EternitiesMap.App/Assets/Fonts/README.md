@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | `Planewalker.ttf` | Planewalker | Title face (menu tabs, headings, player names) |
 | `PlanewalkerDings.otf` | Planewalker Dings | Symbol font; the character `"` draws the planeswalker symbol |
+| `NotoSansJP-Regular.otf` | Noto Sans JP | Fallback for Japanese text (© 2014-2021 Adobe; unmodified, from github.com/notofonts/noto-cjk) |
 
 Author: Neale Davidson, Pixel Sagas (http://www.pixelsagas.com).
 

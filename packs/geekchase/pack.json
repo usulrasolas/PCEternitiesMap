@@ -22,6 +22,12 @@
       "messages": {
         "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Transplanez-vous, puis traitez tout résultat du dé planaire comme chaos et résolvez la capacité de chaos du nouveau plan"
       }
+    },
+    "ja": {
+      "description": "MTG以外を題材にしたファン製作セット",
+      "messages": {
+        "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "プレインズウォークし、次元ダイスの出目をすべてカオスとして扱い、新しい次元のカオス能力を解決してください"
+      }
     }
   },
   "cards": [

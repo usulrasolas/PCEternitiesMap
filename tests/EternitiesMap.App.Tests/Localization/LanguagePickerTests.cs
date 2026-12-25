@@ -44,7 +44,8 @@ public sealed class LanguagePickerTests : IDisposable
         var menu = _f.Menu();
 
         Assert.Equal(["System default", "English", "Español (Not Checked by Native Speaker)", "Deutsch (Not Checked by Native Speaker)",
-            "Français (Not Checked by Native Speaker)"],
+            "Français (Not Checked by Native Speaker)",
+            "日本語 (Not Checked by Native Speaker)"],
             menu.Languages.Select(l => l.Label));
         Assert.Equal("", menu.SelectedLanguage.Code);
     }

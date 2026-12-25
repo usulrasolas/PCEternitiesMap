@@ -10,6 +10,7 @@ public class BuiltInPackTranslationTests
     [InlineData("es")]
     [InlineData("de")]
     [InlineData("fr")]
+    [InlineData("ja")]
     public void EveryShownStringIsTranslated(string language)
     {
         var missing = new List<string>();

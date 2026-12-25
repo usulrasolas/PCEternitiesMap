@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Logging;
@@ -17,10 +18,17 @@ namespace EternitiesMap.App;
 
 public partial class App : Application
 {
+    /// <summary>Characters Inter lacks (Japanese) come from the bundled Noto Sans JP, not from whatever the system has.</summary>
+    public static FontManagerOptions Fonts => new()
+    {
+        FontFallbacks = [new FontFallback { FontFamily = new FontFamily("avares://EternitiesMap.App/Assets/Fonts#Noto Sans JP") }],
+    };
+
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
+            .With(Fonts)
             .With(Compositor())
             .LogToTrace();
 

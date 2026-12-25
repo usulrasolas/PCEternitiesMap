@@ -1,5 +1,6 @@
 Planewalker © (Neale Davidson). 2011. All Rights Reserved
 Planewalker Dings © (Neale Davidson). 2011-2014. All Rights Reserved
+Noto Sans JP © 2014-2021 Adobe (http://www.adobe.com/).
 
 These fonts are licensed separately from the Eternities Map project (GPLv3) under the
 SIL Open Font License, Version 1.1. Pixel Sagas licensing policy:

@@ -5,7 +5,7 @@ namespace EternitiesMap.App.Tests.Localization;
 /// <summary>What can be checked about a translation without speaking the language: status and game terms.</summary>
 public class TranslationTests
 {
-    private static readonly string[] Languages = ["es", "de", "fr"];
+    private static readonly string[] Languages = ["es", "de", "fr", "ja"];
     private static readonly string[] Files =
     [
         "EternitiesMap.App/Strings", "EternitiesMap.Core/CoreStrings", "EternitiesMap.Packs/PackStrings",
@@ -34,22 +34,22 @@ public class TranslationTests
     [MemberData(nameof(All))]
     public void UsesTheGlossaryTerms(string language, string file)
     {
-        (string English, string Spanish, string German, string French)[] glossary =
+        (string English, string Spanish, string German, string French, string Japanese)[] glossary =
         [
-            ("planeswalk", "camin", "eltenwand", "transplan"),
-            ("phenomen", "enómen", "hänomen", "hénomène"),
-            ("chaos", "aos", "haos", "haos"),
-            ("planar deck", "mazo planar", "eltendeck", "deck planaire"),
+            ("planeswalk", "camin", "eltenwand", "transplan", "プレインズウォーク"),
+            ("phenomen", "enómen", "hänomen", "hénomène", "現象"),
+            ("chaos", "aos", "haos", "haos", "カオス"),
+            ("planar deck", "mazo planar", "eltendeck", "deck planaire", "次元デッキ"),
             // The map of the table is not a "Karte": that is what German calls each card.
-            (" map", "mapa", "pielfeld", "plateau"),
+            (" map", "mapa", "pielfeld", "plateau", "マップ"),
         ];
         var english = Read(file, "");
         var translated = Read(file, "." + language);
         var wrong = new List<string>();
         foreach (var (key, source) in english)
-            foreach (var (term, es, de, fr) in glossary)
+            foreach (var (term, es, de, fr, ja) in glossary)
                 if (source.Contains(term, StringComparison.OrdinalIgnoreCase)
-                    && !translated[key].Contains(language switch { "es" => es, "de" => de, _ => fr }, StringComparison.OrdinalIgnoreCase))
+                    && !translated[key].Contains(language switch { "es" => es, "de" => de, "fr" => fr, _ => ja }, StringComparison.OrdinalIgnoreCase))
                     wrong.Add($"{key}: \"{translated[key]}\" lacks the term for \"{term}\"");
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
@@ -70,4 +70,30 @@ public class FrenchElisionTests
             .ToList();
         Assert.True(hits.Count == 0, string.Join("\n", hits));
     }
+}
+
+/// <summary>Points left from the French review: one verb for undo, and the space before ";".</summary>
+public class FrenchWordingTests
+{
+    [Fact]
+    public void UndoAndSeparator_AreConsistent()
+    {
+        var fr = System.Globalization.CultureInfo.GetCultureInfo("fr");
+        string App(string key) => Strings.ResourceManager.GetString(key, fr)!;
+
+        Assert.Equal("Défaire", App("Common_Undo"));
+        Assert.StartsWith("Défait", App("Event_Undid"));
+        Assert.Equal("Rien à défaire", EternitiesMap.Core.CoreStrings.ResourceManager.GetString("Undo_Nothing", fr));
+        Assert.Equal("\u00a0; ", App("Common_ClauseSeparator"));
+        Assert.EndsWith("révélée", App("Event_Revealed"));
+    }
+}
+
+public class JapaneseWordingTests
+{
+    /// <summary>"A・B" joins A and B, which would say the planes are drawn separately as well.</summary>
+    [Fact]
+    public void ClassicDeckSummary_SaysOnlyPhenomenaAreDrawnSeparately() =>
+        Assert.Equal("次元デッキ：{0}（{1}は別に抽選：クラシック）",
+            Strings.ResourceManager.GetString("Deck_Classic", System.Globalization.CultureInfo.GetCultureInfo("ja")));
 }

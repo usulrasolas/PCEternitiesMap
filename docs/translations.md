@@ -6,6 +6,7 @@
 | Spanish | `es` | **Not Checked by Native Speaker** |
 | German | `de` | **Not Checked by Native Speaker** |
 | French | `fr` | **Not Checked by Native Speaker** |
+| Japanese | `ja` | **Not Checked by Native Speaker** |
 
 ## What is translated
 The interface: menus, buttons, status line, messages, settings and screen-reader names, and the labels and reminder
@@ -13,21 +14,22 @@ messages of the built-in card packs. **Not** translated: card names and rules te
 crash reports, the app log and pack-author warnings.
 
 ## Glossary
-| English | German | Spanish | French | Source |
-|---|---|---|---|---|
-| Plane | Welt | Plano | plan | printed cards |
-| Phenomenon | Phänomen | Fenómeno | phénomène | printed cards |
-| Planeswalk | weltenwandern | caminar por los planos | se transplaner | printed cards |
-| Chaos | Chaos | caos | chaos | printed cards |
-| Planar deck | Weltendeck | mazo planar | deck planaire | printed cards |
-| Planar die | Weltenwürfel | dado planar | dé planaire | printed cards |
-| Counter | Marke | contador | marqueur | printed cards |
-| The map (of the table) | Spielfeld | mapa | plateau | ours: "Karte" and "carte" already mean card |
-| Contraption | Gerät | Aparato | appareil | printed card (Steamflogger Boss) |
-| Hellride | Hellride | hellride | hellride | ours: no printed term found |
+| English | German | Spanish | French | Japanese | Source |
+|---|---|---|---| --- |---|
+| Plane | Welt | Plano | plan | 次元 | printed cards |
+| Phenomenon | Phänomen | Fenómeno | phénomène | 現象 | printed cards |
+| Planeswalk | weltenwandern | caminar por los planos | se transplaner | プレインズウォーク | printed cards |
+| Chaos | Chaos | caos | chaos | カオス | printed cards |
+| Planar deck | Weltendeck | mazo planar | deck planaire | 次元デッキ | printed cards |
+| Planar die | Weltenwürfel | dado planar | dé planaire | 次元ダイス | printed cards |
+| Counter | Marke | contador | marqueur | カウンター | printed cards |
+| The map (of the table) | Spielfeld | mapa | plateau | マップ | ours: "Karte" and "carte" already mean card |
+| Contraption | Gerät | Aparato | appareil | からくり (not confirmed on a card) | printed card (Steamflogger Boss) |
+| Hellride | Hellride | hellride | hellride | ヘルライド | ours: no printed term found |
 
 "Printed cards" means the Planechase and March of the Machine printings in that language on Scryfall.
-German and Spanish address the player informally (du, tú); French uses vous, as the French cards do.
+German and Spanish address the player informally (du, tú); French uses vous, as the French cards do; Japanese uses
+です/ます in messages and short nouns on buttons. Japanese text is drawn with the bundled Noto Sans JP.
 
 French puts a non-breaking space before `: ; ? !` and inside « ». Avoid "de" before a `{0}` that holds a name: it
 would need to become "d'" before a vowel.

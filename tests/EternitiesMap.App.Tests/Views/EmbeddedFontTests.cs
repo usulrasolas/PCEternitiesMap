@@ -13,7 +13,7 @@ namespace EternitiesMap.App.Tests.Views;
 public sealed class EmbeddedFontTests
 {
     // SHA-256 of the LF-normalised OFL.txt bundled with the app (copyright header + verbatim OFL 1.1).
-    private const string ExpectedOflSha256 = "2f19e1f1e316416b9a7c8b31db816cda28075ade82b1388dd0880f2581fc5e32";
+    private const string ExpectedOflSha256 = "960e7da0fe88921a134249f5a45c9d487bfdb4010cacc0e39924bd5dc3694a48";
     // SHA-256 of the canonical SIL Open Font License 1.1 body from "SIL OPEN FONT LICENSE Version 1.1" on.
     private const string ExpectedCanonicalOflSha256 = "88a0503e6d80f85b598096e466c211627d2c546cb50f32a7fd56f11970e9e7fd";
 

@@ -9,13 +9,13 @@ namespace EternitiesMap.App.Services;
 public static class UiLanguage
 {
     /// <summary>Two-letter codes with a Strings file; "en" is the neutral one.</summary>
-    public static IReadOnlyList<string> Supported { get; } = ["en", "es", "de", "fr"];
+    public static IReadOnlyList<string> Supported { get; } = ["en", "es", "de", "fr", "ja"];
 
     /// <summary>The system's UI language as the app found it, before any choice of its own.</summary>
     public static CultureInfo OperatingSystem { get; set; } = CultureInfo.InstalledUICulture;
 
     /// <summary>Each language under its own name.</summary>
-    private static readonly Dictionary<string, string> Names = new() { ["en"] = "English", ["es"] = "Español", ["de"] = "Deutsch", ["fr"] = "Français" };
+    private static readonly Dictionary<string, string> Names = new() { ["en"] = "English", ["es"] = "Español", ["de"] = "Deutsch", ["fr"] = "Français", ["ja"] = "日本語" };
 
     /// <summary>A language's name, marked while no native speaker has checked its translation.</summary>
     public static string Label(string code) =>

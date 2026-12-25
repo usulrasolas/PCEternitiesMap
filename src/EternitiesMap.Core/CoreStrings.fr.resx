@@ -17,7 +17,7 @@
   <data name="Game_FinishStep" xml:space="preserve"><value>Terminez d'abord l'étape en cours</value></data>
   <data name="Game_CardNotOnMap" xml:space="preserve"><value>Cette carte n'est pas sur le plateau</value></data>
   <data name="Game_DeckTooSmallForChaos" xml:space="preserve"><value>Le deck planaire a trop peu de cartes pour cette capacité de chaos</value></data>
-  <data name="Undo_Nothing" xml:space="preserve"><value>Rien à annuler</value></data>
+  <data name="Undo_Nothing" xml:space="preserve"><value>Rien à défaire</value></data>
   <data name="Game_InvalidChoice" xml:space="preserve"><value>Ce n'est pas l'un des choix</value></data>
   <data name="Game_NothingToChoose" xml:space="preserve"><value>Rien à choisir pour le moment</value></data>
   <data name="Turns_Off" xml:space="preserve"><value>Le suivi des tours est désactivé</value></data>

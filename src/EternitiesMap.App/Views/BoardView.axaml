@@ -32,7 +32,9 @@
         <DockPanel Grid.Row="1" Margin="{DynamicResource Pad.Bar}">
           <Button Name="StatusCancelButton" DockPanel.Dock="Right" Content="{x:Static app:Strings.Common_Cancel}" Focusable="False" Command="{Binding PlaneswalkCommand}"
                   IsVisible="{Binding IsChoosingWalkTarget}" VerticalAlignment="Center" />
-          <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="{DynamicResource StatusFontSize}"
+          <!-- A fixed line height: Japanese glyphs are taller, and would leave room for one line of the two. -->
+          <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="{DynamicResource StatusFontSize}" ClipToBounds="False"
+                     LineHeight="{Binding $self.FontSize, Converter={x:Static controls:Converters.LineHeight}}"
                      VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
         </DockPanel>
       </Grid>
@@ -63,11 +65,14 @@
               <!-- Content stays the label string; the template adds the planeswalker symbol (not on "Cancel"). -->
               <Button.ContentTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
-                    <Path Name="PlaneswalkSymbolPath" Classes="symbol" Data="{DynamicResource PlaneswalkerSymbol}"
-                          IsVisible="{Binding !$parent[views:BoardView].((vm:BoardViewModel)DataContext).IsChoosingWalkTarget}" />
-                    <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-                  </StackPanel>
+                  <!-- A long translation (プレインズウォーク) is drawn smaller rather than cut off. -->
+                  <Viewbox StretchDirection="DownOnly">
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
+                      <Path Name="PlaneswalkSymbolPath" Classes="symbol" Data="{DynamicResource PlaneswalkerSymbol}"
+                            IsVisible="{Binding !$parent[views:BoardView].((vm:BoardViewModel)DataContext).IsChoosingWalkTarget}" />
+                      <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Viewbox>
                 </DataTemplate>
               </Button.ContentTemplate>
             </Button>

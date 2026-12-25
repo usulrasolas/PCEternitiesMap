@@ -25,10 +25,13 @@ public sealed class LeftoverTests : IDisposable
     private static BoardViewModel Board(EternitiesMap.Core.Game game) =>
         new(game, new FakeImages(), new FakeClock(), new StartMenuFixture.FakeLinks(), () => { });
 
-    [Fact]
-    public void Report_UnderGerman_HasNoPlayerName_AfterRedaction()
+    /// <summary>A Japanese sentence puts no space or punctuation beside a name, so the report must not hold sentences.</summary>
+    [Theory]
+    [InlineData("de")]
+    [InlineData("ja")]
+    public void Report_HasNoPlayerName_AfterRedaction(string language)
     {
-        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("de");
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
         using var vm = Board(TestGames.Create([Plane("P0"), .. Planes(12, from: 1)], players: ["Annika", "Björn"], start: true));
         vm.Tracker!.NextTurnCommand.Execute(null);
 
@@ -78,6 +81,7 @@ public sealed class LeftoverTests : IDisposable
     [InlineData("es")]
     [InlineData("de")]
     [InlineData("fr")]
+    [InlineData("ja")]
     public void ReviewStatus_AgreesAcrossTheThreeFiles(string language)
     {
         var culture = CultureInfo.GetCultureInfo(language);
