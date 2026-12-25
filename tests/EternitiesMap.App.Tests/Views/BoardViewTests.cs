@@ -2609,6 +2609,7 @@ public class BoardViewTests
         var vm = TwinklingBoard();
         var (window, view) = Show(vm);
         var backdrop = Backdrop(view);
+        backdrop.NewSky(new Random(1)); // some skies have no lit star at the moment looked at
         for (var i = 0; i < 300; i++) backdrop.Twinkles.Advance(TimeSpan.FromSeconds(1.0 / 15));
         var lit = backdrop.Twinkles.Lit.ToList();
         Assert.NotEmpty(lit);
