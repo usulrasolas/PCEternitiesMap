@@ -36,9 +36,9 @@
   <data name="Walk_NotFromHere" xml:space="preserve"><value>No se puede llegar a ese plano desde aquí</value></data>
   <data name="Reset_Walk" xml:space="preserve"><value>Caminata por los planos</value></data>
   <data name="Reset_TooFar" xml:space="preserve"><value>Demasiado lejos</value></data>
-  <data name="Reset_Returned" xml:space="preserve"><value>Devuelta al mazo</value></data>
+  <data name="Reset_Returned" xml:space="preserve"><value>Carta devuelta al mazo</value></data>
   <data name="Walk_NoPlaneDrawn" xml:space="preserve"><value>No se pudo robar ningún plano: la caminata por los planos se cancela</value></data>
-  <data name="Reset_WalkedAway" xml:space="preserve"><value>Abandonado al caminar por los planos</value></data>
+  <data name="Reset_WalkedAway" xml:space="preserve"><value>Plano abandonado al caminar por los planos</value></data>
   <data name="Pick_ToTop" xml:space="preserve"><value>Elige el plano que pondrás en la parte superior del mazo planar</value></data>
   <data name="Forced_Unnamed" xml:space="preserve"><value>{0} tiene {1} contadores: camina por los planos ahora</value></data>
   <data name="Forced_Named" xml:space="preserve"><value>{0} tiene {1} contadores de {2}: camina por los planos ahora</value></data>

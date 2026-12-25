@@ -78,4 +78,37 @@ public class PackTranslationTests
         Assert.Equal("scroll", p.Cards.Single().CounterName);
         Assert.NotEmpty(p.Warnings);
     }
+
+    [Fact]
+    public void AKeyThatMatchesNothing_IsReported()
+    {
+        var p = Load(Pack("""{ "es": { "options": { "extr": "x" }, "counters": { "scrol": "y" }, "messages": { "typo": "z" }, "settings": { "mx": "w" } } }"""), "es");
+
+        Assert.Equal(["\"extr\"", "\"mx\"", "\"scrol\"", "\"typo\""],
+            p.Warnings.Select(w => System.Text.RegularExpressions.Regex.Match(w, "\"[^\"]*\"").Value).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void AnUnnamedCounter_StaysUnnamed()
+    {
+        var json = Pack("""{ "es": { "counters": { "counters": "contadores raros" } } }""").Replace("\"counterName\": \"scroll\"", "\"counterName\": \"counters\"");
+
+        Assert.False(Load(json, "es").Cards.Single().HasNamedCounter);
+    }
+
+    [Fact]
+    public void KeysForTextThatIsDeclaredButSkipped_AreNotReportedAsMistyped()
+    {
+        var json = """
+            { "formatVersion": 1, "id": "p", "name": "Set",
+              "settings": [ { "id": "bad", "label": "Bad", "type": "int", "default": "x" } ],
+              "cards": [ { "id": "x", "name": "X", "kind": "plane", "image": "a.jpg" },
+                         { "id": "y", "name": "Y", "kind": "plane", "image": "a.jpg", "status": "unsupported", "counterName": "doom",
+                           "behaviours": [ { "type": "chaosReminder", "message": "Later" } ] } ],
+              "strings": { "es": { "settings": { "bad": "b" }, "counters": { "doom": "d" }, "messages": { "Later": "l" },
+                                   "options": { "includePlanes": "i" } } } }
+            """;
+
+        Assert.DoesNotContain(Load(json, "es").Warnings, w => w.Contains("matches nothing"));
+    }
 }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Deck_NothingEnabled" xml:space="preserve"><value>Aucune carte activée : activez au moins une extension</value></data>
+  <data name="Deck_NoPlanes" xml:space="preserve"><value>Aucun plan activé : activez au moins une extension avec des plans</value></data>
+  <data name="Settings_Reset" xml:space="preserve"><value>Votre fichier de réglages était illisible et a été réinitialisé</value></data>
+  <data name="Settings_FieldsReset" xml:space="preserve"><value>Certains réglages ont été réinitialisés</value></data>
+  <data name="Settings_IsFolder" xml:space="preserve"><value>{0} est un dossier, les réglages ne peuvent donc pas être enregistrés ; supprimez-le ou renommez-le</value></data>
+  <data name="Settings_ResetWithBackup" xml:space="preserve"><value>{0} (votre ancien fichier a été enregistré sous {1})</value></data>
+  <data name="Settings_NotBackedUp" xml:space="preserve"><value>Votre fichier de réglages n'a pas pu être sauvegardé, il n'a donc pas été écrasé</value></data>
+  <data name="Scryfall_InvalidId" xml:space="preserve"><value>identifiant Scryfall non valide</value></data>
+  <data name="Scryfall_NoImage" xml:space="preserve"><value>aucune image disponible</value></data>
+  <data name="Scryfall_UnexpectedHost" xml:space="preserve"><value>serveur d'images inattendu</value></data>
+  <data name="Scryfall_NotAnImage" xml:space="preserve"><value>ce n'est pas une image</value></data>
+  <data name="Scryfall_Unreachable" xml:space="preserve"><value>Scryfall est injoignable</value></data>
+  <data name="Scryfall_RateLimited" xml:space="preserve"><value>Scryfall nous demande de ralentir</value></data>
+  <data name="Scryfall_TooLarge" xml:space="preserve"><value>image trop volumineuse</value></data>
+  <data name="Scryfall_Status" xml:space="preserve"><value>Scryfall a répondu {0}</value></data>
+  <data name="Scryfall_UnreachableFallback" xml:space="preserve"><value>Scryfall est injoignable : les images incluses sont utilisées</value></data>
+  <data name="Scryfall_RateLimitedFallback" xml:space="preserve"><value>Scryfall nous demande de ralentir : les images incluses sont utilisées</value></data>
+  <data name="Scryfall_TooMany" xml:space="preserve"><value>Trop d'images à télécharger d'un coup : les images incluses sont utilisées</value></data>
+  <data name="Scryfall_CouldNotSave" xml:space="preserve"><value>image non enregistrée</value></data>
+  <data name="Scryfall_CouldNotSaveFallback" xml:space="preserve"><value>Les images téléchargées n'ont pas pu être enregistrées : les images incluses sont utilisées</value></data>
+  <data name="Scryfall_RefusedFallback" xml:space="preserve"><value>Scryfall a refusé ces images : les images incluses sont utilisées</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
+</root>

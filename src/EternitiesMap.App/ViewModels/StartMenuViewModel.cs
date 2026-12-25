@@ -412,7 +412,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     /// </summary>
     public LanguageOption SelectedLanguage
     {
-        get => Languages.FirstOrDefault(l => l.Code == _services.Settings.Language) ?? Languages[0];
+        get => Languages.FirstOrDefault(l => l.Code.Equals(_services.Settings.Language, StringComparison.OrdinalIgnoreCase))
+            ?? Languages[0];
         set
         {
             if (value is null || value == SelectedLanguage || IsDownloading) return;
@@ -509,7 +510,7 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         if (deck.Reason is not null)
         {
             SetBanner(deck.Reason);
-            ShowError?.Invoke(ErrorCards.Get(ErrorCards.NoPlanes), deck.Reason);
+            ShowError?.Invoke(ErrorCards.Get(ErrorCards.NoPlanes), deck.ReasonInEnglish);
             return false;
         }
         if (Players.Validation is { } invalid)

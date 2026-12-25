@@ -49,7 +49,7 @@
           <StackPanel Classes="page">
             <StackPanel Spacing="8">
               <TextBlock Text="{x:Static app:Strings.Language_Heading}" FontWeight="SemiBold" />
-              <ComboBox Name="LanguageBox" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}"
+              <ComboBox Name="LanguageBox" AutomationProperties.Name="{x:Static app:Strings.Language_Heading}" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}"
                         IsEnabled="{Binding CanChangeLanguage}" MinWidth="320">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:LanguageOption">

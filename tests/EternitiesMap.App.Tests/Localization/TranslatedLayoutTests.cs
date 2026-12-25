@@ -29,6 +29,8 @@ public sealed class TranslatedLayoutTests
     [InlineData("es", 1080, 1920)]
     [InlineData("de", 1280, 720)]
     [InlineData("de", 1080, 1920)]
+    [InlineData("fr", 1280, 720)]
+    [InlineData("fr", 1080, 1920)]
     public void BoardTextFits(string language, int width, int height)
     {
         var before = CultureInfo.CurrentUICulture;
@@ -82,6 +84,7 @@ public sealed class TranslatedLayoutTests
     [InlineData("en", true)]
     [InlineData("de", false)]
     [InlineData("es", false)]
+    [InlineData("fr", false)]
     public void HeadingsUseAFontThatCanDrawThem(string language, bool titleFont)
     {
         var before = CultureInfo.CurrentUICulture;
