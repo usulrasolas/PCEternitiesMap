@@ -222,8 +222,9 @@ public class TwinkleLayerTests
     }
 
     /// <summary>
-    /// The performance budget: a tick redraws nothing beyond the glows. The compositor's debug overlay paints a new
-    /// colour over everything it redraws; without separate dirty rectangles that is the box around all glows.
+    /// The performance budget: a tick redraws the squares around the glows and nothing between them. The compositor's
+    /// debug overlay paints a new colour over everything it redraws; without the app's compositor options (App.Compositor)
+    /// that is the box around all glows.
     /// </summary>
     [AvaloniaFact]
     public void Tick_RedrawsNothingBeyondTheGlows()
@@ -236,48 +237,34 @@ public class TwinkleLayerTests
             backdrop.Twinkles.Advance(Step);
             Pixels(window);
         }
-        Rect? GlowBox() => Glows(backdrop).Select(g => (Rect?)new Rect(g.Bounds.Size).TransformToAABB(g.TransformToVisual(backdrop)!.Value))
-            .Aggregate((Rect?)null, Union);
-        var smallest = double.MaxValue;
+        List<Rect> Squares() => Glows(backdrop).Select(g => new Rect(g.Bounds.Size).TransformToAABB(g.TransformToVisual(backdrop)!.Value)).ToList();
         var starts = 0;
-        var previous = GlowBox(); // the overlay cleans up its last colour, so it redraws the previous tick's box too
+        var scattered = 0;
+        var previous = Squares(); // the overlay cleans up its last colour, so it redraws the previous tick's squares too
         for (var i = 0; i < 120; i++)
         {
             var before = Pixels(window);
             var lit = backdrop.Twinkles.Lit.ToList();
-            var box = GlowBox();
+            var squares = Squares();
             backdrop.Twinkles.Advance(Step);
             starts += backdrop.Twinkles.Lit.Except(lit).Count();
             var after = Pixels(window);
-            box = Union(box, GlowBox());
-            var allowed = Union(previous, box);
-            previous = box;
-            if (Box(before, after) is not { } redrawn) continue;
-            Assert.NotNull(allowed);
-            Assert.True(allowed.Value.Inflate(3).Contains(redrawn), $"tick {i}: redrawn {redrawn}, glows {allowed}");
-            smallest = Math.Min(smallest, redrawn.Width * redrawn.Height);
+            squares.AddRange(Squares());
+            var allowed = previous.Concat(squares).Select(r => r.Inflate(3)).ToList();
+            previous = squares;
+            Rect? redrawn = null;
+            for (var at = 0; at < after.Length; at++)
+            {
+                if (before[at] == after[at]) continue;
+                var pixel = new Rect(at % 1280, at / 1280, 1, 1);
+                Assert.True(allowed.Any(r => r.Contains(pixel)), $"tick {i}: redrawn at {pixel.Position}, glows {string.Join("; ", squares)}");
+                redrawn = redrawn?.Union(pixel) ?? pixel;
+            }
+            if (redrawn is { } box && box.Width * box.Height > 1280 * 720 / 4) scattered++;
         }
         Assert.True(starts > 5);
-        Assert.True(smallest < 1280 * 720 / 4, "nothing was seen redrawn, or always most of the window: this shows nothing");
+        Assert.True(scattered > 10, "glows far apart were hardly ever redrawn together: this shows nothing");
         window.Close();
-    }
-
-    private static Rect? Union(Rect? a, Rect? b) => a is null ? b : b is null ? a : a.Value.Union(b.Value);
-
-    /// <summary>The box around the pixels that differ; null when none do.</summary>
-    private static Rect? Box(int[] before, int[] after)
-    {
-        Rect? box = null;
-        for (var y = 0; y < 720; y++)
-        {
-            var row = before.AsSpan(y * 1280, 1280);
-            var first = row.CommonPrefixLength(after.AsSpan(y * 1280, 1280));
-            if (first == 1280) continue;
-            var last = 1279;
-            while (row[last] == after[y * 1280 + last]) last--;
-            box = Union(box, new Rect(first, y, last - first + 1, 1));
-        }
-        return box;
     }
 
     private static int Green(int pixel) => pixel >> 8 & 0xFF;

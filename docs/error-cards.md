@@ -116,7 +116,7 @@ The three replacements are done one after another and independently. If one fail
 
 `<user data>/EternitiesMap/logs/app.log` (`AppLog`): one line per event, each stamped with the UTC time. At about 256 KB it is renamed `app.log.1`, replacing the one before, and a new `app.log` is started, so there are never more than two files. Lines are redacted for the home folder and user name as they are written. Writing is best effort: a line that can't be written to disk is dropped without a word, and still reaches the next crash report from memory.
 
-What feeds it: the app starting (version and session), the start-up warnings (settings that couldn't be read, card sets that failed to load or loaded with warnings), the image cache's warnings, the warnings from each reload of the card sets in the start menu, a line when the previous session did not close properly, and one line for every crash report written (fatal or not, the card, the fingerprint, the file name).
+What feeds it: the app starting (version and session), whether the app draws on the GPU (one `Graphics:` line when the window is first drawn), the start-up warnings (settings that couldn't be read, card sets that failed to load or loaded with warnings), the image cache's warnings, the warnings from each reload of the card sets in the start menu, a line when the previous session did not close properly, and one line for every crash report written (fatal or not, the card, the fingerprint, the file name).
 
 ### Reporting
 

@@ -12,5 +12,6 @@ public static class TestAppBuilder
         AppBuilder.Configure<EternitiesMap.App.App>()
             .UseSkia()
             .WithInterFont()
+            .With(EternitiesMap.App.App.Compositor())
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }

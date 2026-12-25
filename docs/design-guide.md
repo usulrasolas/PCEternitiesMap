@@ -33,7 +33,7 @@ If you need a new value, add a token first.
 | Void | `Void.Base` | `#05060F` | window fill, darkest backdrop |
 | | `Void.Gradient` | radial `#161A40` → `#0B0D24` → `#05060F`, centred near the board | backdrop |
 | | `Haze.Violet` / `Haze.Teal` / `Haze.Orchid` | `#7B4FD6` 12 %, `#2FB8B0` 10 %, `#9B5CE0` 8 % radial blobs | aether haze |
-| | `Void.Vignette`, `Void.StarOpacity` | transparent → `#000005` 69 % from 55 % radius; stars 0.85 | corners, starfield |
+| | `Void.Vignette`, `Void.StarOpacity` | transparent → `#000005` 69 % from 55 % radius; 0.85, multiplied with each star's own opacity | corners (under the stars), star layers |
 | Glass | `Glass.Panel` | `#1A2240` @ 75 % | side panels, top bars, log drawer, start-menu frame |
 | | `Glass.Strong` | `#151C38` @ 92 % | modal, overlay |
 | | `Glass.Card` | `#1A2240` @ 55 % | pack tiles on the start menu |
@@ -83,10 +83,42 @@ and the gold ring for focus. Do not reuse them for decoration. A new state that 
 | `Size.ErrorCardMaxWidth` / `DialogButtonMinWidth` | 900 / 120 | error card column; OK / Quit style buttons |
 | `Gap.TopBars` / `LeftPanel` / `RightPanel` | 6 toward the neighbour | gap between a panel and the board |
 
-**Layers, back to front:** void backdrop, then the board cells and panels (`DiamondPanel`), then the overlay with
+**Layers, back to front:** void backdrop (the void gradient, haze and vignette, then the star layers, then the
+twinkles), then the board cells and panels (`DiamondPanel`), then the overlay with
 its scrim, then toasts, then the modal with its scrim.
 Toasts sit above the overlay because actions inside the overlay raise them. The modal covers everything.
-The test `Board_Toasts_AboveOverlay_BelowModal` enforces this order.
+The test `Board_Toasts_AboveOverlay_BelowModal` enforces the order of the overlay, toasts and modal.
+
+### Living sky
+
+The stars are random: each game gets a new sky, and so does the start menu each time it opens (`Layout/Starfield`).
+There is no star image. `VoidBackdrop` draws three layers of stars as square tiles and repeats them:
+
+| Layer | Tile (px) | Stars per tile | Depth |
+|---|---|---|---|
+| dust | 701 | 90 | 0.10 |
+| small | 853 | 35 | 0.20 |
+| bright (with a halo) | 997 | 9 | 0.35 |
+
+- **Parallax:** a layer moves by its depth × the board's movement when you drag or zoom, in whole pixels so the stars
+  stay sharp. Zooming about the centre does not move the sky.
+- **Planeswalk:** the sky glides with the cards for 400 ms (cubic ease-out). Undo and Reset view do not glide back.
+- **Twinkle:** each star starts on its own at a random moment, never in groups: 2.5 starts a second on average, each
+  0.6–5 s long, about 5 lit at a time and never more than 16. It brightens a star of the sky and moves with it,
+  15 updates a second. It pauses while the window is minimised or an overlay, modal or error card is open.
+- **An idle sky costs nothing:** with twinkle off and no glide running, no timer or animation frame may be active.
+  Nothing in the backdrop may redraw repeatedly by default.
+- **Small redraw areas:** the void, haze and vignette are cached as one bitmap, and moving the sky only moves the
+  layers. The compositor options in `App.axaml.cs` keep the redraw of a twinkle to the small squares around the lit stars.
+
+Two settings (start menu, **Settings** tab) apply from the next game:
+
+| Setting | `settings.json` | Default | Effect |
+|---|---|---|---|
+| Moving starfield | `movingStars` | on | parallax and glide; when off, nothing in the sky moves, twinkle included. This is the switch for people sensitive to motion |
+| Twinkling stars | `twinklingStars` | off | twinkle; can't be changed while the moving starfield is off, and its value is kept |
+
+The start menu's own sky neither moves nor twinkles.
 
 ## 4. Contrast
 
@@ -125,8 +157,8 @@ large-text row is 6.08:1 (`Text.Link` on `Glass.Panel` over worst-case haze).
 **Scope of the script.** `tools/contrast.py` checks the actual rendered text/surface pairs defined by `Theme.axaml`:
 the glass surfaces (also over dark void), normal/hover/pressed buttons, accent normal/hover, error-card surfaces
 and tag, card badge and placeholder nameplate, and large tab headers. Nested glass and error-card surfaces are
-checked over the raw worst-case backdrop/frame (conservative). The model does **not** cover individual starfield
-pixels (which can be brighter than the modelled haze), arbitrary card artwork behind translucent overlays such as
+checked over the raw worst-case backdrop/frame (conservative). The model does **not** cover individual stars and
+twinkles (small points above the vignette that can be brighter than the modelled haze), arbitrary card artwork behind translucent overlays such as
 the log drawer or toasts, or `FluentTheme`'s own control templates (checkboxes, inputs, combo boxes, scroll bars),
 which take their colours from the dark Fluent palette in `App.axaml`.
 
@@ -213,7 +245,7 @@ Rules that keep this safe on a TV with a remote or a keyboard resting on a key:
 | `TextBlock.title` / `.gold` / `.secondary` | title font in gold / gold ink / secondary text |
 | `Path.symbol` | a planeswalker or chaos symbol on a button |
 | `ErrorCardView` | an error card drawn by the app (`Presentation/ErrorCards`, `Assets/error-cards.json`): crimson `Error.*` frame and glow, name plate, art box, type line with the error's meaning, rules text with `{chaos}`/`{planeswalk}`/`{N}` symbols; shown over the window by `MainWindow`'s `ErrorLayer`. 12 cards are bundled; 10 are wired at runtime (`NoPlanes`, `Unhandled`, `CriticalLogic`, `MajorLogic`, `MinorLogic` and the four stand-ins drawn in a board cell and the zoom in place of a card whose behaviour failed, plus `ExpectedException` at start-up), 2 are data/gallery-only (see [error-cards.md](error-cards.md)) |
-| `VoidBackdrop` | the starfield backdrop: first child of the board and start menu, not hit-testable |
+| `VoidBackdrop` | the void and its random stars (section 3, "Living sky"): first child of the board and start menu, not hit-testable or focusable. The board also moves it and lets it twinkle (`TwinkleLayer`) |
 
 ### Board, choosing where to planeswalk (1280×720)
 ![Choosing a walk target](design/board-choosing.jpg)
