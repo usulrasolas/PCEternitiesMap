@@ -61,11 +61,11 @@
   <data name="Event_Revealed" xml:space="preserve"><value>{0} revelado</value></data>
   <data name="Event_HellrodeToTwo" xml:space="preserve"><value>Hellride hacia {0} y {1}</value></data>
   <data name="Event_HellrodeTo" xml:space="preserve"><value>Hellride hacia {0}</value></data>
-  <data name="Event_PlaneswalkedToTwo" xml:space="preserve"><value>Caminaste por los planos hacia {0} y {1}</value></data>
-  <data name="Event_PlaneswalkedTo" xml:space="preserve"><value>Caminaste por los planos hacia {0}</value></data>
+  <data name="Event_PlaneswalkedToTwo" xml:space="preserve"><value>Se caminó por los planos a {0} y {1}</value></data>
+  <data name="Event_PlaneswalkedTo" xml:space="preserve"><value>Se caminó por los planos a {0}</value></data>
   <data name="Event_Phenomenon" xml:space="preserve"><value>Fenómeno: {0}</value></data>
   <data name="Event_CountersUnnamed" xml:space="preserve"><value>{0}: {1} contadores</value></data>
-  <data name="Event_Counters" xml:space="preserve"><value>{0}: {1} de {2}</value></data>
+  <data name="Event_Counters" xml:space="preserve"><value>{0}: {1} ({2})</value></data>
   <data name="Event_CountersReset" xml:space="preserve"><value>{0}: contadores reiniciados ({1})</value></data>
   <data name="Event_Returned_One" xml:space="preserve"><value>{0} carta volvió al mazo</value></data>
   <data name="Event_Returned_Other" xml:space="preserve"><value>{0} cartas volvieron al mazo</value></data>
@@ -179,7 +179,7 @@
   <data name="Error_Summary" xml:space="preserve"><value>{0}. {1}</value></data>
   <data name="Error_LatestWithCode" xml:space="preserve"><value>{0}, código de error {1}</value></data>
   <data name="Error_SavedTo" xml:space="preserve"><value>Informe de errores guardado en {0}</value></data>
-  <data name="Error_Copied" xml:space="preserve"><value>Informe copiado: pégalo en tu reporte de error</value></data>
+  <data name="Error_Copied" xml:space="preserve"><value>Informe copiado: pégalo en tu informe de error</value></data>
   <data name="Error_NoClipboard" xml:space="preserve"><value>No se pudo copiar el informe: el portapapeles no está disponible</value></data>
   <data name="Error_CopyFailed" xml:space="preserve"><value>No se pudo copiar el informe: {0}</value></data>
   <data name="Error_CantOpenFolder" xml:space="preserve"><value>No se pudo abrir la carpeta de registros</value></data>

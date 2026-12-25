@@ -7,18 +7,19 @@ namespace EternitiesMap.App.Tests.Localization;
 public class UiLanguageTests
 {
     [Theory]
-    [InlineData("", "fr-FR")]
+    [InlineData("", "it-IT")]
     [InlineData("zz", "en-US")]
     [InlineData("!!", "ja-JP")]
-    [InlineData("en", "fr-FR")]
-    [InlineData("EN", "fr-FR")]
+    [InlineData("en", "it-IT")]
+    [InlineData("EN", "it-IT")]
     public void UnsupportedChoicesResolveToEnglish(string setting, string os) =>
         Assert.Equal("en", UiLanguage.Resolve(setting, new CultureInfo(os)).Name);
 
     [Theory]
     [InlineData("", "de-DE", "de")]
     [InlineData("", "es-MX", "es")]
-    [InlineData("fr", "de-AT", "de")]
+    [InlineData("it", "de-AT", "de")]
+    [InlineData("fr", "de-DE", "fr")]
     [InlineData("es", "de-DE", "es")]
     public void SupportedLanguagesAreUsed(string setting, string os, string expected) =>
         Assert.Equal(expected, UiLanguage.Resolve(setting, new CultureInfo(os)).Name);

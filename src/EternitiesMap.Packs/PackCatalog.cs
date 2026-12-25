@@ -42,7 +42,7 @@ public sealed class PackCatalog
                 replacement = replacement with
                 {
                     Warnings = [.. replacement.Warnings,
-                        $"This user pack replaces the built-in \"{pack.Manifest.Name}\" ({pack.Cards.Count} cards) but none of its own cards loaded; remove or fix the folder \"{replacement.Folder}\" to get the built-in cards back"],
+                        $"This user pack replaces the built-in \"{id}\" ({pack.Cards.Count} cards) but none of its own cards loaded; remove or fix the folder \"{replacement.Folder}\" to get the built-in cards back"],
                 };
             entries.Add(replacement is null ? new CatalogEntry(pack, false) : new CatalogEntry(replacement, true));
             sources[id] = replacement is null ? builtIn : user;

@@ -33,10 +33,10 @@ public sealed class AppServices
     /// <summary>Settings-store warning, then one line per pack failure and per pack warning.</summary>
     public IReadOnlyList<string> StartupWarnings { get; private set; }
 
-    /// <param name="settingsLoaded">Runs before the packs are scanned, so their messages can use the chosen language.</param>
     /// <summary><see cref="StartupWarnings"/> as the app log records them: in English.</summary>
     public IReadOnlyList<string> LogWarnings { get; private set; } = [];
 
+    /// <param name="settingsLoaded">Runs before the packs are scanned, so their messages can use the chosen language.</param>
     public static AppServices Load(string builtInPacksDir, string userPacksDir, IUserSettingsStore store,
         Action<UserSettings>? settingsLoaded = null) =>
         new(builtInPacksDir, userPacksDir, store, settingsLoaded);

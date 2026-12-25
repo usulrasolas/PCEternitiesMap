@@ -16,6 +16,12 @@
       "messages": {
         "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Weltenwandere, behandle dann jedes Ergebnis des Weltenwürfels als Chaos und handle die Chaos-Fähigkeit der neuen Welt ab"
       }
+    },
+    "fr": {
+      "description": "Extension de fans hors Magic",
+      "messages": {
+        "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Transplanez-vous, puis traitez tout résultat du dé planaire comme chaos et résolvez la capacité de chaos du nouveau plan"
+      }
     }
   },
   "cards": [

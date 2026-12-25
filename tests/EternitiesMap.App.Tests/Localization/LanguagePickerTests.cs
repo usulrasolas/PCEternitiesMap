@@ -43,7 +43,8 @@ public sealed class LanguagePickerTests : IDisposable
     {
         var menu = _f.Menu();
 
-        Assert.Equal(["System default", "English", "Español (Not Checked by Native Speaker)", "Deutsch (Not Checked by Native Speaker)"],
+        Assert.Equal(["System default", "English", "Español (Not Checked by Native Speaker)", "Deutsch (Not Checked by Native Speaker)",
+            "Français (Not Checked by Native Speaker)"],
             menu.Languages.Select(l => l.Label));
         Assert.Equal("", menu.SelectedLanguage.Code);
     }
@@ -51,7 +52,7 @@ public sealed class LanguagePickerTests : IDisposable
     [Fact]
     public void ALanguageThisBuildLacks_ShowsSystemDefault_AndIsKept()
     {
-        _f.Store = new StartMenuFixture.FakeStore(new UserSettings { Language = "fr" });
+        _f.Store = new StartMenuFixture.FakeStore(new UserSettings { Language = "it" });
         var menu = _f.Menu();
 
         menu.SelectedLanguage = menu.SelectedLanguage; // what the combo box writes back on load
