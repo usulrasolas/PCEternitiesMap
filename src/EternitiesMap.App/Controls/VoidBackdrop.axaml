@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:EternitiesMap.App.Controls"
              x:Class="EternitiesMap.App.Controls.VoidBackdrop"
              IsHitTestVisible="False" Focusable="False" ClipToBounds="True">
   <!-- "Blind Eternities": deep indigo fading to near-black and a few aether-haze blobs, with a random starfield on top.
@@ -18,5 +19,6 @@
     </Panel>
     <!-- A Canvas, because the star layers are larger than the window and must not affect its layout. -->
     <Canvas x:Name="StarLayers" />
+    <controls:TwinkleLayer x:Name="Twinkles" />
   </Panel>
 </UserControl>

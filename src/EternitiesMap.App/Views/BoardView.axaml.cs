@@ -29,6 +29,9 @@ public partial class BoardView : UserControl
 
     /// <summary>The game whose walks and view move the sky; null while detached or with moving stars off.</summary>
     private BoardViewModel? _skyVm;
+
+    /// <summary>The window's view model, whose error card pauses the twinkling; null while the stars don't twinkle.</summary>
+    private MainWindowViewModel? _twinkleMain;
     private TopLevel? _topLevel;
     private WindowState _windowStateBeforeFullScreen = WindowState.Normal;
 
@@ -106,13 +109,50 @@ public partial class BoardView : UserControl
         {
             _skyVm.Walked -= GlideSky;
             BoardViewport.ViewChanged -= ShiftSky;
+            StopTwinkling(_skyVm);
         }
         _skyVm = vm is { MovingStars: true } ? vm : null;
         if (_skyVm is null) return;
         _skyVm.Walked += GlideSky;
         BoardViewport.ViewChanged += ShiftSky;
         ShiftSky();
+        if (_skyVm.TwinklingStars) StartTwinkling(_skyVm);
     }
+
+    /// <summary>Lets the stars twinkle except while something covers the board or the window is minimised.</summary>
+    private void StartTwinkling(BoardViewModel vm)
+    {
+        vm.PropertyChanged += OnTwinkleConditionChanged;
+        if (_topLevel is not null) _topLevel.PropertyChanged += OnTopLevelPropertyChanged;
+        _twinkleMain = _topLevel?.DataContext as MainWindowViewModel;
+        if (_twinkleMain is not null) _twinkleMain.PropertyChanged += OnTwinkleConditionChanged;
+        UpdateTwinkling(vm);
+    }
+
+    private void StopTwinkling(BoardViewModel vm)
+    {
+        vm.PropertyChanged -= OnTwinkleConditionChanged;
+        if (_topLevel is not null) _topLevel.PropertyChanged -= OnTopLevelPropertyChanged;
+        if (_twinkleMain is not null) _twinkleMain.PropertyChanged -= OnTwinkleConditionChanged;
+        _twinkleMain = null;
+        Backdrop.IsTwinkling = false;
+    }
+
+    private void OnTwinkleConditionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(BoardViewModel.Modal) or nameof(BoardViewModel.Overlay) or nameof(MainWindowViewModel.Notice)
+            && _skyVm is { } vm) UpdateTwinkling(vm);
+    }
+
+    private void OnTopLevelPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty && _skyVm is { } vm) UpdateTwinkling(vm);
+    }
+
+    // Without focus the stars go on: the board may be on a TV while someone uses another window.
+    private void UpdateTwinkling(BoardViewModel vm) =>
+        Backdrop.IsTwinkling = vm.Modal is null && vm.Overlay is null && _twinkleMain?.Notice is null
+            && _topLevel is not Window { WindowState: WindowState.Minimized };
 
     private void ShiftSky() => Backdrop.SetView(BoardViewport.SkyShift);
 

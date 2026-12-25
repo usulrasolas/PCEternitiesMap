@@ -49,6 +49,7 @@ public partial class VoidBackdrop : UserControl
             StarLayers.Children.Add(area);
             _layers.Add(new LayerView(area, brush, transform));
         }
+        Twinkles.NewSky(new TwinkleSchedule(Sky, Random.Shared));
         SizeLayers(default);
         MoveLayers();
     }
@@ -63,6 +64,15 @@ public partial class VoidBackdrop : UserControl
     /// <summary>An animation frame is on its way; only ever while gliding (the last one may come just after).</summary>
     internal bool IsFrameRequested => _frameSource is not null;
 
+    /// <summary>Whether stars twinkle now. Off is a pause: lit stars stay as they are and go on when it is on again.</summary>
+    public bool IsTwinkling
+    {
+        get => Twinkles.IsRunning;
+        set => Twinkles.IsRunning = value;
+    }
+
+    internal bool IsTwinkleTimerRunning => Twinkles.IsTimerRunning;
+
     /// <summary>How a frame is requested; tests replace it to deliver frames at times of their choice.</summary>
     internal Action<TopLevel, Action<TimeSpan>> FrameRequester { get; set; } =
         (source, onFrame) => source.RequestAnimationFrame(onFrame);
@@ -70,7 +80,9 @@ public partial class VoidBackdrop : UserControl
     /// <summary>Replaces the stars with a new random sky that has not moved.</summary>
     public void NewSky(Random? random = null)
     {
-        Sky = Starfield.Create(random ?? Random.Shared);
+        random ??= Random.Shared;
+        Sky = Starfield.Create(random);
+        Twinkles.NewSky(new TwinkleSchedule(Sky, random));
         if (_attached) ShowTiles();
         IsGliding = false;
         _view = _walk = default;
@@ -170,6 +182,7 @@ public partial class VoidBackdrop : UserControl
             _layers[i].Transform.X = Starfield.Wrap(Starfield.Offset(Shift.X, layer.Depth), layer.Tile);
             _layers[i].Transform.Y = Starfield.Wrap(Starfield.Offset(Shift.Y, layer.Depth), layer.Tile);
         }
+        Twinkles.SetShift(Shift);
     }
 
     private void ShowTiles()
@@ -191,14 +204,17 @@ public partial class VoidBackdrop : UserControl
         foreach (var star in layer.Stars)
         {
             var centre = new Point(star.X, star.Y);
-            if (layer.Halo) context.DrawEllipse(Tint(star.Hue, HaloAlpha), null, centre, HaloRadius, HaloRadius);
-            context.DrawEllipse(Tint(star.Hue, star.Alpha), null, centre, layer.Radius, layer.Radius);
+            if (layer.Halo) context.DrawEllipse(TintBrush(star.Hue, HaloAlpha), null, centre, HaloRadius, HaloRadius);
+            context.DrawEllipse(TintBrush(star.Hue, star.Alpha), null, centre, layer.Radius, layer.Radius);
         }
         return tile;
     }
 
-    private static SolidColorBrush Tint(double hue, byte alpha) =>
-        new(new HslColor(alpha / 255.0, hue, StarSaturation, StarLightness).ToRgb());
+    private static SolidColorBrush TintBrush(double hue, byte alpha) => new(Tint(hue, alpha / 255.0));
+
+    /// <summary>The colour of a star's light, at an opacity from 0 to 1.</summary>
+    internal static Color Tint(double hue, double opacity) =>
+        new HslColor(opacity, hue, StarSaturation, StarLightness).ToRgb();
 
     private sealed record LayerView(Border Area, ImageBrush Brush, TranslateTransform Transform);
 }

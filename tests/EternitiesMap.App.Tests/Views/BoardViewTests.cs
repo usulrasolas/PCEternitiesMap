@@ -2569,4 +2569,146 @@ public class BoardViewTests
         AssertShift(new Vector(-Pitch(1920, 1080).X, 0), backdrop); // one subscription, not two
         window.Close();
     }
+
+    private BoardViewModel TwinklingBoard(IReadOnlyList<GameEvent>? initial = null, bool twinklingStars = true) =>
+        new(Started(), new FakeImages(), _clock, _links, () => { }, initial, twinklingStars: twinklingStars);
+
+    [AvaloniaFact]
+    public void Board_StarsTwinkle_OnlyWithTheSettingOn()
+    {
+        var (window, view) = Show(TwinklingBoard(twinklingStars: false));
+        var backdrop = Backdrop(view);
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        view.DataContext = TwinklingBoard();
+        Assert.True(backdrop.IsTwinkleTimerRunning);
+        view.DataContext = TwinklingBoard(twinklingStars: false);
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        view.DataContext = TwinklingBoard();
+        view.DataContext = null;
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Board_Twinkling_PausesForAModal()
+    {
+        var vm = TwinklingBoard([new Reminder(Plane("P0"), "Notice", true)]);
+        var (window, view) = Show(vm);
+        var backdrop = Backdrop(view);
+        Assert.NotNull(vm.Modal);
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        vm.AcknowledgeModalCommand.Execute(null);
+        Assert.Null(vm.Modal);
+        Assert.True(backdrop.IsTwinkleTimerRunning);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Board_Twinkling_PausesForAnOverlay_AndKeepsItsLitStars()
+    {
+        var vm = TwinklingBoard();
+        var (window, view) = Show(vm);
+        var backdrop = Backdrop(view);
+        for (var i = 0; i < 300; i++) backdrop.Twinkles.Advance(TimeSpan.FromSeconds(1.0 / 15));
+        var lit = backdrop.Twinkles.Lit.ToList();
+        Assert.NotEmpty(lit);
+
+        vm.CellCommand.Execute(Coord.Origin); // zoom
+        Assert.NotNull(vm.Overlay);
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        vm.EscapeCommand.Execute(null);
+        Assert.Null(vm.Overlay);
+        Assert.True(backdrop.IsTwinkleTimerRunning);
+        Assert.Equal(lit, backdrop.Twinkles.Lit);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Board_Twinkling_PausesWhileMinimised_ButNotWithoutFocus()
+    {
+        var (window, view) = Show(TwinklingBoard());
+        var backdrop = Backdrop(view);
+        window.WindowState = WindowState.Minimized;
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        window.WindowState = WindowState.Maximized;
+        Assert.True(backdrop.IsTwinkleTimerRunning);
+
+        var other = new Window();
+        other.Show();
+        other.Activate();
+        Assert.False(window.IsActive);
+        Assert.True(backdrop.IsTwinkleTimerRunning);
+        other.Close();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Board_Twinkling_StopsOnDetach_AndStartsAgain()
+    {
+        var vm = TwinklingBoard();
+        var (window, view) = Show(vm);
+        var backdrop = Backdrop(view);
+        window.Content = null;
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        vm.CellCommand.Execute(Coord.Origin);
+        vm.EscapeCommand.Execute(null);
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        window.Content = view;
+        window.UpdateLayout();
+        Assert.True(backdrop.IsTwinkleTimerRunning);
+        window.Close();
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_ErrorCard_PausesTheTwinkling_AndLeavingTheGameReleasesTheBoard()
+    {
+        var main = new MainWindowViewModel(_clock, _links, (_, _) => new FakeImages());
+        var vm = TwinklingBoard();
+        main.Current = vm;
+        var window = new MainWindow { DataContext = main, Width = 1280, Height = 800 };
+        window.Show();
+        window.UpdateLayout();
+        var view = window.GetVisualDescendants().OfType<BoardView>().Single();
+        var backdrop = Backdrop(view);
+        Assert.True(backdrop.IsTwinkleTimerRunning);
+
+        main.ShowNotice(ErrorCards.All[0], null);
+        Assert.NotNull(main.Notice);
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        main.Notice = null;
+        Assert.True(backdrop.IsTwinkleTimerRunning);
+
+        // One subscription each, however often the game changes; none once the board is gone.
+        var boardAlone = Handlers(vm, view);
+        var next = TwinklingBoard();
+        main.Current = next;
+        window.UpdateLayout();
+        view = window.GetVisualDescendants().OfType<BoardView>().Single();
+        backdrop = Backdrop(view);
+        Assert.True(backdrop.IsTwinkleTimerRunning);
+        Assert.Equal(1, Handlers(main, view));
+        Assert.Equal(1, Handlers(window, view));
+        Assert.Equal(boardAlone, Handlers(next, view));
+        Assert.Equal(0, Handlers(vm, view));
+
+        main.Current = new PlaceholderViewModel("");
+        window.UpdateLayout();
+        Assert.False(backdrop.IsTwinkleTimerRunning);
+        Assert.Equal(0, Handlers(main, view));
+        Assert.Equal(0, Handlers(window, view));
+        window.Close();
+        main.Dispose();
+    }
+
+    /// <summary>How many of <paramref name="source"/>'s property-changed subscriptions lead to <paramref name="view"/>.</summary>
+    private static int Handlers(object source, BoardView view)
+    {
+        var count = 0;
+        for (var type = source.GetType(); type is not null; type = type.BaseType)
+            foreach (var field in type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                if (field.Name.EndsWith("propertyChanged", StringComparison.OrdinalIgnoreCase) && field.GetValue(source) is Delegate handlers)
+                    count += handlers.GetInvocationList().Count(h => ReferenceEquals(h.Target, view));
+        return count;
+    }
 }
