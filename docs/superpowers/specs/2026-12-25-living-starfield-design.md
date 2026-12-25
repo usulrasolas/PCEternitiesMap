@@ -19,12 +19,14 @@ The play area's sky should feel alive: different every game, with depth when the
 | Approach | Idle cost (1080p, software drawing, one 2.1 GHz core) | Verdict |
 |---|---|---|
 | Animate everything, default compositor settings | 100 % (saturated) | rejected |
-| Twinkle with 16 small dirty rectangles, 15 updates/s | about 20 % (about 58 % at 4K) | **chosen as an option, off by default** |
-| Random static sky + parallax | about 0 % | **chosen, on by default** |
+| Twinkle with 16 small dirty rectangles, 15 updates/s | about 27 % (about 70 % at 4K) | **chosen as an option, off by default** |
+| Random static sky + parallax | 0.1 % | **chosen, on by default** |
 
-Cost model: load = f · (c₀ + k·c₁), for f updates per second, k lit stars, c₀ ≈ 14 ms (copying the window; grows with its area) and c₁ ≈ 0. An idle parallax sky has f = 0, so its cost is 0. Figures are ±30 %.
+Cost model: load = f · (c₀ + k·c₁), for f updates per second, k lit stars, c₀ ≈ 18 ms at 1080p (copying the window; grows with its area) and c₁ ≈ 0: 15/s · 18 ms ≈ 27 %. An idle parallax sky has f = 0, so it adds nothing; the 0.1 % is the rest of the app.
 
-Caching the gradients and haze as one bitmap cuts a pan step from about 156 ms to 30 ms; with parallax it is about 54 ms.
+Caching the gradients and haze as one bitmap cuts a pan step from about 156 ms to 30 ms; with parallax it is about 49 ms.
+
+The figures for twinkle, the idle board (default settings) and a pan step with parallax were measured on the finished feature; the others on the prototype. All are ±30 %.
 
 ## The sky
 - Three layers of stars, drawn once into square tiles and repeated. Star positions stay 6 px clear of the tile edge.
@@ -69,7 +71,11 @@ With moving stars off nothing in the sky moves, so twinkle is off too and its ch
 
 ## Compositor and diagnostics
 - `CompositionOptions { UseRegionDirtyRectClipping = true, MaxDirtyRects = 16 }`. By default scattered stars merge into large rectangles, about ten times the cost.
-- When the window first draws, `app.log` gets one line: `Graphics: GPU (<backend>)` or `Graphics: software (no GPU)`.
+- When the window first draws, `app.log` gets one line:
+  - `Graphics: GPU (OpenGL; <renderer>)`, or `Graphics: GPU (<backend>)` when the renderer's name can't be read or the backend isn't OpenGL.
+  - `Graphics: software (OpenGL; <renderer>)` when OpenGL itself is drawn by the processor. The renderer's name then contains llvmpipe, softpipe, SwiftShader, Microsoft Basic Render or GDI Generic.
+  - `Graphics: software (no GPU)`, or `Graphics: unknown` when it can't be found out.
+- The renderer's name comes from the driver, so it is kept to one line and 200 characters.
 
 ## Delivery
 One pull request with everything, because the Windows test build must include twinkle for the GPU check. It is not merged until that check is done.

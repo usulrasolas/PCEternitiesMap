@@ -102,7 +102,8 @@ There is no star image. `VoidBackdrop` draws three layers of stars as square til
 
 - **Parallax:** a layer moves by its depth × the board's movement when you drag or zoom, in whole pixels so the stars
   stay sharp. Zooming about the centre does not move the sky.
-- **Planeswalk:** the sky glides with the cards for 400 ms (cubic ease-out). Undo and Reset view do not glide back.
+- **Planeswalk:** the cards jump to their new places, and the sky then glides the way they moved (400 ms, cubic
+  ease-out). Undo and Reset view do not glide back.
 - **Twinkle:** each star starts on its own at a random moment, never in groups: 2.5 starts a second on average, each
   0.6–5 s long, about 5 lit at a time and never more than 16. It brightens a star of the sky and moves with it,
   15 updates a second. It pauses while the window is minimised or an overlay, modal or error card is open.
@@ -263,6 +264,7 @@ Rules that keep this safe on a TV with a remote or a keyboard resting on a key:
 > generated from `tests/EternitiesMap.App.Tests/Screenshots/ScreenshotTests.cs`. Full-resolution captures (including
 > 1920×1080, 3840×2160, portrait 1080×1920, the Scryfall download view, and the error-card gallery) are written to
 > `artifacts/screenshots/` and uploaded by CI as the `screenshots-<os>` artifacts (one per test runner).
+> The stars differ in every capture, and the committed images predate the random sky.
 
 ## 8. Avalonia notes (why the XAML looks the way it does)
 
