@@ -18,7 +18,7 @@
 - `EternitiesMap.Core` references no other project. No card names or ids in `src/`.
 - Randomness for the sky and twinkle is an injected `System.Random` (default `Random.Shared`), never the game's `IRandom`: seeded games must not change.
 - The backdrop is never hit-testable or focusable.
-- Focused tests while iterating; before each commit the whole suite: `dotnet test EternitiesMap2.sln -c Release --filter "Category!=Network"`.
+- Focused tests while iterating; the whole suite (`Category!=Network`) before each commit.
 
 ## Review Focus
 1. Leaving a game and starting another, repeatedly → tile bitmaps, timers and event subscriptions of the old board are released (Tasks 2–4).
@@ -117,7 +117,7 @@ public sealed class TwinkleSchedule(Starfield sky, Random random)
 
 ### Task 5: Compositor options, graphics log line, docs
 
-**Files:** Create `Services/GraphicsProbe.cs`; modify `App.axaml.cs`, `docs/design-guide.md`, `docs/release-notes/v2.0.1.md` (only if tag `v2.0.1` does not exist). Tests: `Services/GraphicsProbeTests.cs`.
+**Files:** Create `Services/GraphicsProbe.cs`; modify `App.axaml.cs`, `docs/design-guide.md`, `docs/release-notes/v2.1.0.md` (a short entry in its style). Tests: `Services/GraphicsProbeTests.cs`.
 
 **Interfaces — Produces:** `GraphicsProbe.Attach(Window window, Action<string> write)`: writes one line after the first draw, then removes itself; `internal static string Describe(string? backend)`.
 
