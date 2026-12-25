@@ -63,6 +63,10 @@ public partial class VoidBackdrop : UserControl
     /// <summary>An animation frame is on its way; only ever while gliding (the last one may come just after).</summary>
     internal bool IsFrameRequested => _frameSource is not null;
 
+    /// <summary>How a frame is requested; tests replace it to deliver frames at times of their choice.</summary>
+    internal Action<TopLevel, Action<TimeSpan>> FrameRequester { get; set; } =
+        (source, onFrame) => source.RequestAnimationFrame(onFrame);
+
     /// <summary>Replaces the stars with a new random sky that has not moved.</summary>
     public void NewSky(Random? random = null)
     {
@@ -109,7 +113,7 @@ public partial class VoidBackdrop : UserControl
     {
         if (TopLevel.GetTopLevel(this) is not { } source || ReferenceEquals(source, _frameSource)) return;
         _frameSource = source;
-        source.RequestAnimationFrame(time => OnFrame(source, time));
+        FrameRequester(source, time => OnFrame(source, time));
     }
 
     private void OnFrame(TopLevel source, TimeSpan time)

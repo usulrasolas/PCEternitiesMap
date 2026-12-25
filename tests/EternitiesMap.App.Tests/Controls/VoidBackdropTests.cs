@@ -302,6 +302,97 @@ public class VoidBackdropTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void Frames_ALaterGlide_TakesItsFullTime()
+    {
+        var (window, backdrop) = ShowForGlide();
+        var frames = new Frames(backdrop);
+        backdrop.Glide(new Vector(100, 0));
+        frames.Deliver(1000);
+        AssertShift(0, 0, backdrop);
+        frames.Deliver(1200);
+        AssertShift(87.5, 0, backdrop);
+        frames.Deliver(1400);
+        AssertShift(100, 0, backdrop);
+        Assert.Equal(0, frames.Requested);
+
+        backdrop.Glide(new Vector(50, 0));
+        frames.Deliver(5000);
+        AssertShift(100, 0, backdrop);
+        frames.Deliver(5200);
+        AssertShift(143.75, 0, backdrop);
+        Assert.True(backdrop.IsGliding);
+        frames.Deliver(5400);
+        AssertShift(150, 0, backdrop);
+        Assert.False(backdrop.IsGliding);
+        Assert.Equal(0, frames.Requested);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Frames_AGlideDuringAGlide_DoesNotJump_AndTakesItsFullTime()
+    {
+        var (window, backdrop) = ShowForGlide();
+        var frames = new Frames(backdrop);
+        backdrop.Glide(new Vector(100, 0));
+        frames.Deliver(1000);
+        frames.Deliver(1200);
+
+        backdrop.Glide(new Vector(50, 0));
+        frames.Deliver(1216);
+        AssertShift(87.5, 0, backdrop); // its first frame does not move the sky
+        frames.Deliver(1416);
+        AssertShift(87.5 + 0.875 * 62.5, 0, backdrop);
+        frames.Deliver(1616);
+        AssertShift(150, 0, backdrop);
+        Assert.Equal(0, frames.Requested);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Frames_AGlideAfterReattaching_UsesTheRequestStillOnItsWay_AndTakesItsFullTime()
+    {
+        var (window, backdrop) = ShowForGlide();
+        var frames = new Frames(backdrop);
+        backdrop.Glide(new Vector(100, 0));
+        frames.Deliver(1000);
+        frames.Deliver(1200);
+
+        window.Content = null;
+        Dispatcher.UIThread.RunJobs();
+        AssertShift(100, 0, backdrop);
+        window.Content = backdrop;
+        Dispatcher.UIThread.RunJobs();
+        backdrop.Glide(new Vector(50, 0));
+        Assert.True(backdrop.IsGliding);
+
+        frames.Deliver(1300); // requested before the detach; Deliver checks that it is the only one
+        AssertShift(100, 0, backdrop);
+        frames.Deliver(1500);
+        AssertShift(143.75, 0, backdrop);
+        frames.Deliver(1700);
+        AssertShift(150, 0, backdrop);
+        Assert.False(backdrop.IsGliding);
+        Assert.Equal(0, frames.Requested);
+        window.Close();
+    }
+
+    /// <summary>Takes a backdrop's frame requests and delivers them at chosen times.</summary>
+    private sealed class Frames
+    {
+        private readonly Queue<Action<TimeSpan>> _requests = new();
+
+        public Frames(VoidBackdrop backdrop) => backdrop.FrameRequester = (_, onFrame) => _requests.Enqueue(onFrame);
+
+        public int Requested => _requests.Count;
+
+        public void Deliver(double milliseconds)
+        {
+            Assert.Single(_requests); // never two frame loops at once
+            _requests.Dequeue()(TimeSpan.FromMilliseconds(milliseconds));
+        }
+    }
+
     private static (Window, VoidBackdrop) ShowForGlide()
     {
         var backdrop = new VoidBackdrop();

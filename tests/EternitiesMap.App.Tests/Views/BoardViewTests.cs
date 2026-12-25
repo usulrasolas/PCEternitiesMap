@@ -2495,6 +2495,31 @@ public class BoardViewTests
     }
 
     [AvaloniaFact]
+    public void Board_SwitchedFromMovingToStillStars_NoLongerMovesTheSky()
+    {
+        var moving = Board(Started());
+        var (window, view) = Show(moving);
+        var backdrop = Backdrop(view);
+        var viewport = Viewport(view);
+        viewport.ZoomAt(new Point(100, 100), 2);
+        Assert.NotEqual(default, backdrop.Shift);
+
+        var still = new BoardViewModel(Started(), new FakeImages(), _clock, _links, () => { }, movingStars: false);
+        view.DataContext = still;
+        Assert.Equal(default, backdrop.Shift);
+
+        viewport.ZoomAt(new Point(100, 100), 2);
+        viewport.PanBy(new Vector(-40, -30));
+        Assert.NotEqual(0, viewport.SkyShift.X, 1.0);
+        Assert.Equal(default, backdrop.Shift);
+        Walk(still, East);
+        Walk(moving, East);
+        Assert.False(backdrop.IsGliding);
+        Assert.Equal(default, backdrop.Shift);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Board_NewGame_HasANewUnmovedSky_AndIgnoresTheOldGame()
     {
         var old = Board(Started());
