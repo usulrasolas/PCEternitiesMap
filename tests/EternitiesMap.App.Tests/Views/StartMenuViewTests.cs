@@ -279,6 +279,33 @@ public sealed class StartMenuViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void StartMenuView_TwinklingStarsBox_DisabledWhileStarsDoNotMove()
+    {
+        var vm = _f.Menu();
+        vm.TwinklingStars = true;
+        var (window, view) = Show(vm);
+        view.GetLogicalDescendants().OfType<TabControl>().Single().SelectedIndex = 1;
+        window.UpdateLayout();
+        CheckBox Box(string name) => view.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == name);
+        var moving = Box("MovingStarsBox");
+        var twinkling = Box("TwinklingStarsBox");
+        Assert.True(moving.IsChecked);
+        Assert.True(twinkling.IsEffectivelyEnabled);
+
+        moving.IsChecked = false;
+        window.UpdateLayout();
+        Assert.False(vm.MovingStars);
+        Assert.False(twinkling.IsEffectivelyEnabled);
+        Assert.True(twinkling.IsChecked);
+        Assert.True(vm.TwinklingStars);
+        Assert.True(_f.Store.Saved!.TwinklingStars);
+
+        moving.IsChecked = true;
+        window.UpdateLayout();
+        Assert.True(twinkling.IsEffectivelyEnabled);
+    }
+
+    [AvaloniaFact]
     public void MainWindow_ErrorCard_CoversTheMenu_OkCloses()
     {
         var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());

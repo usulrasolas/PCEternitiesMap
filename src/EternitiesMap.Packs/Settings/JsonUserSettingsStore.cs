@@ -89,6 +89,8 @@ public sealed class JsonUserSettingsStore : IUserSettingsStore
                 Game = ReadGame(root, ref bad),
                 Language = ReadString(root, "language", ref bad),
                 UseScryfallImages = ReadBool(root, "useScryfallImages", false, ref bad),
+                MovingStars = ReadBool(root, "movingStars", true, ref bad),
+                TwinklingStars = ReadBool(root, "twinklingStars", false, ref bad),
                 PackEnabled = ReadBoolMap(root, "packEnabled", AsBool, ref bad),
                 Options = ReadBoolMap(root, "options", AsBool, ref bad),
                 PackSettings = ReadTextMap(root, "packSettings", AsText, ref bad),

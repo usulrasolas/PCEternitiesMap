@@ -35,6 +35,8 @@
   <data name="Settings_DistanceReset" xml:space="preserve"><value>¿Se reinician los contadores cuando dejan de estar visibles?</value></data>
   <data name="Settings_PreTranslateReset" xml:space="preserve"><value>¿Se reinician los contadores del plano activo al abandonarlo?</value></data>
   <data name="Settings_ResetOnReturn" xml:space="preserve"><value>¿Se reinician los contadores al volver al mazo?</value></data>
+  <data name="Settings_MovingStars" xml:space="preserve"><value>Cielo estrellado en movimiento (las estrellas se desplazan con el mapa)</value></data>
+  <data name="Settings_TwinklingStars" xml:space="preserve"><value>Estrellas titilantes (consume más energía)</value></data>
   <data name="Phenomena_Heading" xml:space="preserve"><value>Fenómenos</value></data>
   <data name="CardSets_UseScryfall" xml:space="preserve"><value>Usar las imágenes de Scryfall si están disponibles (descarga imágenes en alta resolución; necesita internet una vez)</value></data>
   <data name="CardSets_DownloadNow" xml:space="preserve"><value>Descargar imágenes ahora</value></data>

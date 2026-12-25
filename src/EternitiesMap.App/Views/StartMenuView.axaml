@@ -61,6 +61,9 @@
             <CheckBox Content="{x:Static app:Strings.Settings_DistanceReset}" IsChecked="{Binding DistanceReset}" />
             <CheckBox Content="{x:Static app:Strings.Settings_PreTranslateReset}" IsChecked="{Binding PreTranslateReset}" />
             <CheckBox Content="{x:Static app:Strings.Settings_ResetOnReturn}" IsChecked="{Binding ResetOnReturn}" />
+            <CheckBox Name="MovingStarsBox" Content="{x:Static app:Strings.Settings_MovingStars}" IsChecked="{Binding MovingStars}" />
+            <CheckBox Name="TwinklingStarsBox" Content="{x:Static app:Strings.Settings_TwinklingStars}" IsChecked="{Binding TwinklingStars}"
+                      IsEnabled="{Binding MovingStars}" />
           </StackPanel>
         </ScrollViewer>
       </TabItem>

@@ -35,6 +35,8 @@
   <data name="Settings_DistanceReset" xml:space="preserve"><value>Marken zurücksetzen, wenn sie nicht mehr sichtbar sind?</value></data>
   <data name="Settings_PreTranslateReset" xml:space="preserve"><value>Marken der aktiven Welt beim Verlassen zurücksetzen?</value></data>
   <data name="Settings_ResetOnReturn" xml:space="preserve"><value>Marken zurücksetzen, wenn Karten ins Deck zurückkehren?</value></data>
+  <data name="Settings_MovingStars" xml:space="preserve"><value>Bewegter Sternenhimmel (die Sterne ziehen mit dem Spielfeld mit)</value></data>
+  <data name="Settings_TwinklingStars" xml:space="preserve"><value>Funkelnde Sterne (verbraucht mehr Strom)</value></data>
   <data name="Phenomena_Heading" xml:space="preserve"><value>Phänomene</value></data>
   <data name="CardSets_UseScryfall" xml:space="preserve"><value>Scryfall-Bilder verwenden, wenn verfügbar (lädt hochauflösende Bilder; braucht einmal Internet)</value></data>
   <data name="CardSets_DownloadNow" xml:space="preserve"><value>Bilder jetzt herunterladen</value></data>

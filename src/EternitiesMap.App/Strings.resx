@@ -35,6 +35,8 @@
   <data name="Settings_DistanceReset" xml:space="preserve"><value>Do Counters reset when no longer visible?</value></data>
   <data name="Settings_PreTranslateReset" xml:space="preserve"><value>Do Counters reset on the Active Plane when leaving?</value></data>
   <data name="Settings_ResetOnReturn" xml:space="preserve"><value>Do Counters reset when they are returned to the deck?</value></data>
+  <data name="Settings_MovingStars" xml:space="preserve"><value>Moving starfield (the stars drift with the board)</value></data>
+  <data name="Settings_TwinklingStars" xml:space="preserve"><value>Twinkling stars (uses more power)</value></data>
   <data name="Phenomena_Heading" xml:space="preserve"><value>Phenomena</value></data>
   <data name="CardSets_UseScryfall" xml:space="preserve"><value>Use Scryfall images when available (downloads high-resolution images; needs internet once)</value></data>
   <data name="CardSets_DownloadNow" xml:space="preserve"><value>Download images now</value></data>

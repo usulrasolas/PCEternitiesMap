@@ -12,6 +12,12 @@ public sealed record UserSettings
     /// <summary>Spec §9 phase 1: off by default.</summary>
     public bool UseScryfallImages { get; init; }
 
+    /// <summary>The board's stars drift with pan, zoom and planeswalks. On by default.</summary>
+    public bool MovingStars { get; init; } = true;
+
+    /// <summary>Stars twinkle at random (uses more power). Off by default.</summary>
+    public bool TwinklingStars { get; init; }
+
     /// <summary>packId → on/off (absent = manifest default).</summary>
     public IReadOnlyDictionary<string, bool> PackEnabled { get; init; } = new Dictionary<string, bool>();
 
