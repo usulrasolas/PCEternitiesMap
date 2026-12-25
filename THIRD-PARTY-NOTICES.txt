@@ -27,6 +27,8 @@ Planewalker and Planewalker Dings by Neale Davidson (Pixel Sagas) — SIL Open F
 License 1.1, separately licensed (not GPL). Original copyright notices:
   Planewalker © (Neale Davidson). 2011. All Rights Reserved
   Planewalker Dings © (Neale Davidson). 2011-2014. All Rights Reserved
+
+Noto Sans JP — © 2014-2021 Adobe (http://www.adobe.com/) — SIL Open Font License 1.1 (see OFL.txt)
 Full OFL text: OFL.txt (also embedded with the app and kept at
 src/EternitiesMap.App/Assets/Fonts/OFL.txt in the source repository).
 Pixel Sagas licensing policy: https://www.pixelsagas.com/?page_id=8484
