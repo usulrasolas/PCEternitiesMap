@@ -78,6 +78,7 @@ public sealed class LeftoverTests : IDisposable
     [InlineData("es")]
     [InlineData("de")]
     [InlineData("fr")]
+    [InlineData("ja")]
     public void ReviewStatus_AgreesAcrossTheThreeFiles(string language)
     {
         var culture = CultureInfo.GetCultureInfo(language);

@@ -58,7 +58,7 @@
   <data name="Tracker_Remove" xml:space="preserve"><value>Retirer de la partie</value></data>
   <data name="Common_And" xml:space="preserve"><value>{0} et {1}</value></data>
   <data name="Event_PhenomenonOnMap" xml:space="preserve"><value>Le phénomène {0} est sur le plateau</value></data>
-  <data name="Event_Revealed" xml:space="preserve"><value>{0} révélé</value></data>
+  <data name="Event_Revealed" xml:space="preserve"><value>{0} révélée</value></data>
   <data name="Event_HellrodeToTwo" xml:space="preserve"><value>Hellride vers {0} et {1}</value></data>
   <data name="Event_HellrodeTo" xml:space="preserve"><value>Hellride vers {0}</value></data>
   <data name="Event_PlaneswalkedToTwo" xml:space="preserve"><value>Transplanage vers {0} et {1}</value></data>
@@ -81,7 +81,7 @@
   <data name="Event_PutOnTop" xml:space="preserve"><value>{0} placée au-dessus du deck planaire</value></data>
   <data name="Event_PutOnBottom" xml:space="preserve"><value>{0} placée au-dessous du deck planaire</value></data>
   <data name="Event_WalkCancelled" xml:space="preserve"><value>Transplanage annulé</value></data>
-  <data name="Event_Undid" xml:space="preserve"><value>Annulé : {0}</value></data>
+  <data name="Event_Undid" xml:space="preserve"><value>Défait : {0}</value></data>
   <data name="Status_TurnIdle" xml:space="preserve"><value>Tour : {0}. Transplanez-vous, Chaos ou passez (toucher une carte : zoom)</value></data>
   <data name="Status_Idle" xml:space="preserve"><value>Transplanez-vous ou lancez Chaos (touchez une carte pour l'agrandir)</value></data>
   <data name="Status_WalkTarget" xml:space="preserve"><value>Transplanage : touchez un plan lumineux</value></data>
@@ -175,7 +175,7 @@
   <data name="Error_AllReports" xml:space="preserve"><value>Leurs rapports sont dans le dossier des journaux.</value></data>
   <data name="Error_SomeReports" xml:space="preserve"><value>Toutes n'ont pas de rapport ; ceux qui existent sont dans le dossier des journaux.</value></data>
   <data name="Error_NoReports" xml:space="preserve"><value>Elles n'ont pas de rapport propre.</value></data>
-  <data name="Common_ClauseSeparator" xml:space="preserve"><value>; </value></data>
+  <data name="Common_ClauseSeparator" xml:space="preserve"><value> ; </value></data>
   <data name="Error_Summary" xml:space="preserve"><value>{0}. {1}</value></data>
   <data name="Error_LatestWithCode" xml:space="preserve"><value>{0}, code d'erreur {1}</value></data>
   <data name="Error_SavedTo" xml:space="preserve"><value>Rapport d'erreur enregistré dans {0}</value></data>

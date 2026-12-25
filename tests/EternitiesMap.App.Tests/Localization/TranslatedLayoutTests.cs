@@ -31,6 +31,8 @@ public sealed class TranslatedLayoutTests
     [InlineData("de", 1080, 1920)]
     [InlineData("fr", 1280, 720)]
     [InlineData("fr", 1080, 1920)]
+    [InlineData("ja", 1280, 720)]
+    [InlineData("ja", 1080, 1920)]
     public void BoardTextFits(string language, int width, int height)
     {
         var before = CultureInfo.CurrentUICulture;
@@ -85,6 +87,7 @@ public sealed class TranslatedLayoutTests
     [InlineData("de", false)]
     [InlineData("es", false)]
     [InlineData("fr", false)]
+    [InlineData("ja", false)]
     public void HeadingsUseAFontThatCanDrawThem(string language, bool titleFont)
     {
         var before = CultureInfo.CurrentUICulture;
@@ -145,5 +148,15 @@ public sealed class TranslatedLayoutTests
             Assert.Empty(seen.Distinct());
         }
         finally { CultureInfo.CurrentUICulture = before; }
+    }
+
+    /// <summary>Japanese glyphs reach just below their line box; a clipping status line shaves the second row.</summary>
+    [AvaloniaFact]
+    public void TheStatusLine_DoesNotClipItsGlyphs()
+    {
+        using var stack = new ScreenshotTests.Stack();
+        stack.StartGame();
+        Settle(stack.Window);
+        Assert.False(stack.Window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "StatusText").ClipToBounds);
     }
 }

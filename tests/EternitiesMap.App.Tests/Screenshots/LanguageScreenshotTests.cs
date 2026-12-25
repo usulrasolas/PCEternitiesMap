@@ -17,6 +17,7 @@ public sealed class LanguageScreenshotTests
     [InlineData("es")]
     [InlineData("de")]
     [InlineData("fr")]
+    [InlineData("ja")]
     public void Screens(string language)
     {
         var before = CultureInfo.CurrentUICulture;

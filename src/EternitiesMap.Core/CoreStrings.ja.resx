@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Undo_BeginWalk" xml:space="preserve"><value>プレインズウォークの開始</value></data>
+  <data name="Undo_CancelWalk" xml:space="preserve"><value>プレインズウォークの中止</value></data>
+  <data name="Undo_Walk" xml:space="preserve"><value>プレインズウォーク</value></data>
+  <data name="Undo_Counter" xml:space="preserve"><value>カウンターの変更</value></data>
+  <data name="Undo_Chaos" xml:space="preserve"><value>カオス</value></data>
+  <data name="Undo_Choice" xml:space="preserve"><value>選択</value></data>
+  <data name="Undo_NextTurn" xml:space="preserve"><value>次のターン</value></data>
+  <data name="Undo_ExtraTurn" xml:space="preserve"><value>追加ターン</value></data>
+  <data name="Undo_SetActive" xml:space="preserve"><value>手番の変更</value></data>
+  <data name="Undo_RemovePlayer" xml:space="preserve"><value>プレイヤーの削除</value></data>
+  <data name="Game_FinishStep" xml:space="preserve"><value>先に今の手順を終えてください</value></data>
+  <data name="Game_CardNotOnMap" xml:space="preserve"><value>そのカードはマップ上にありません</value></data>
+  <data name="Game_DeckTooSmallForChaos" xml:space="preserve"><value>このカオス能力には次元デッキのカードが足りません</value></data>
+  <data name="Undo_Nothing" xml:space="preserve"><value>元に戻す操作はありません</value></data>
+  <data name="Game_InvalidChoice" xml:space="preserve"><value>その選択肢はありません</value></data>
+  <data name="Game_NothingToChoose" xml:space="preserve"><value>今は選ぶものがありません</value></data>
+  <data name="Turns_Off" xml:space="preserve"><value>ターン管理はオフです</value></data>
+  <data name="Turns_NoPlayer" xml:space="preserve"><value>{0}というプレイヤーはいません</value></data>
+  <data name="Turns_ExtraAlreadySet" xml:space="preserve"><value>{0}の追加ターンはすでに予定されています</value></data>
+  <data name="Turns_LastPlayer" xml:space="preserve"><value>最後のプレイヤーは削除できません</value></data>
+  <data name="Turns_BlankName" xml:space="preserve"><value>プレイヤー名を空にはできません。</value></data>
+  <data name="Turns_DuplicateName" xml:space="preserve"><value>プレイヤー名は重複できません。</value></data>
+  <data name="Turns_PlayerCount" xml:space="preserve"><value>ゲームには2～12人のプレイヤーが必要です。</value></data>
+  <data name="Walk_NotStarted" xml:space="preserve"><value>ゲームはまだ始まっていません</value></data>
+  <data name="Walk_AlreadyStarted" xml:space="preserve"><value>ゲームはすでに始まっています</value></data>
+  <data name="Walk_NoPlanesInDeck" xml:space="preserve"><value>次元を置けませんでした。デッキに次元がありません</value></data>
+  <data name="Walk_Unreachable" xml:space="preserve"><value>行ける次元がありません</value></data>
+  <data name="Walk_NothingToCancel" xml:space="preserve"><value>中止するプレインズウォークはありません</value></data>
+  <data name="Walk_StartFirst" xml:space="preserve"><value>先にプレインズウォークを始めてください</value></data>
+  <data name="Walk_NotFromHere" xml:space="preserve"><value>ここからその次元には行けません</value></data>
+  <data name="Reset_Walk" xml:space="preserve"><value>プレインズウォーク</value></data>
+  <data name="Reset_TooFar" xml:space="preserve"><value>遠すぎます</value></data>
+  <data name="Reset_Returned" xml:space="preserve"><value>デッキに戻りました</value></data>
+  <data name="Walk_NoPlaneDrawn" xml:space="preserve"><value>次元を引けませんでした。プレインズウォークは中止されます</value></data>
+  <data name="Reset_WalkedAway" xml:space="preserve"><value>プレインズウォークで離れました</value></data>
+  <data name="Pick_ToTop" xml:space="preserve"><value>次元デッキの一番上に置く次元を選んでください</value></data>
+  <data name="Forced_Unnamed" xml:space="preserve"><value>{0}にカウンターが{1}個あります。今すぐプレインズウォークしてください</value></data>
+  <data name="Forced_Named" xml:space="preserve"><value>{0}に{2}カウンターが{1}個あります。今すぐプレインズウォークしてください</value></data>
+  <data name="Text_Counters" xml:space="preserve"><value>カウンター</value></data>
+  <data name="Text_ActivePlayer" xml:space="preserve"><value>手番のプレイヤー</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
+</root>

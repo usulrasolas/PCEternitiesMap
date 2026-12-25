@@ -53,6 +53,15 @@
         "contraption": "Steamflogger Workshop (mécanique des appareils)",
         "commanderCards": "Cartes Commander"
       }
+    },
+    "ja": {
+      "description": "テーマ別ファン製作セット",
+      "options": {
+        "ixalanGame": "Ixalan, the Binding Isle（Explorers of Ixalanゲーム）",
+        "monarch": "Throne Room of Paliano（統治者ルール）",
+        "contraption": "Steamflogger Workshop（からくりルール）",
+        "commanderCards": "統率者戦用カード"
+      }
     }
   },
   "cards": [

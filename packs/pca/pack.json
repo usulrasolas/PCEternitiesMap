@@ -86,6 +86,26 @@
         "{card} deals {counters} damage to {player}": "{card} inflige {counters} blessures à {player}",
         "{player} gains {counters} life ({card})": "{player} gagne {counters} points de vie ({card})"
       }
+    },
+    "ja": {
+      "description": "公式セット",
+      "settings": {
+        "aretopolisMax": "Aretopolisの巻物カウンターの上限",
+        "aretopolisReset": "能力が誘発したらAretopolisをリセットする",
+        "naarReset": "プレインズウォークで離れたらNaar Isleのカウンターをリセットする"
+      },
+      "counters": {
+        "charge": "蓄積",
+        "flame": "炎",
+        "pressure": "圧力",
+        "scroll": "巻物"
+      },
+      "messages": {
+        "Draw a card for each {counterName} counter on {card} ({counters})": "{card}の{counterName}カウンター1個につきカードを1枚引く（{counters}個）",
+        "{card} deals {counters} damage to each creature and each planeswalker": "{card}は各クリーチャーと各プレインズウォーカーに{counters}点のダメージを与える",
+        "{card} deals {counters} damage to {player}": "{card}は{player}に{counters}点のダメージを与える",
+        "{player} gains {counters} life ({card})": "{player}は{counters}点のライフを得る（{card}）"
+      }
     }
   },
   "cards": [

@@ -88,6 +88,26 @@
             "{card} deals {counters} damage to {player}": "{card} inflige {counters} blessures à {player}",
             "{player} gains {counters} life ({card})": "{player} gagne {counters} points de vie ({card})"
           }
+        },
+        "ja": {
+          "description": "公式セット",
+          "settings": {
+            "aretopolisMax": "Aretopolisの巻物カウンターの上限",
+            "aretopolisReset": "能力が誘発したらAretopolisをリセットする",
+            "naarReset": "プレインズウォークで離れたらNaar Isleのカウンターをリセットする"
+          },
+          "counters": {
+            "charge": "蓄積",
+            "flame": "炎",
+            "pressure": "圧力",
+            "scroll": "巻物"
+          },
+          "messages": {
+            "Draw a card for each {counterName} counter on {card} ({counters})": "{card}の{counterName}カウンター1個につきカードを1枚引く（{counters}個）",
+            "{card} deals {counters} damage to each creature and each planeswalker": "{card}は各クリーチャーと各プレインズウォーカーに{counters}点のダメージを与える",
+            "{card} deals {counters} damage to {player}": "{card}は{player}に{counters}点のダメージを与える",
+            "{player} gains {counters} life ({card})": "{player}は{counters}点のライフを得る（{card}）"
+          }
         }
       }
     },
@@ -107,6 +127,9 @@
         },
         "fr": {
           "description": "Extension officielle"
+        },
+        "ja": {
+          "description": "公式セット"
         }
       }
     },
@@ -126,6 +149,9 @@
         },
         "fr": {
           "description": "Extension de fans Multiverse Expansion"
+        },
+        "ja": {
+          "description": "ファン製作セット「Multiverse Expansion」"
         }
       }
     },
@@ -145,6 +171,9 @@
         },
         "fr": {
           "description": "Extension de fans Multiverse Expansion (autour du monarque)"
+        },
+        "ja": {
+          "description": "ファン製作セット「Multiverse Expansion」（統治者中心）"
         }
       }
     },
@@ -164,6 +193,9 @@
         },
         "fr": {
           "description": "Extension de fans (surtout des phénomènes)"
+        },
+        "ja": {
+          "description": "ファン製作セット（主に現象）"
         }
       }
     },
@@ -191,6 +223,12 @@
           "description": "Extension de fans hors Magic",
           "messages": {
             "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "Transplanez-vous, puis traitez tout résultat du dé planaire comme chaos et résolvez la capacité de chaos du nouveau plan"
+          }
+        },
+        "ja": {
+          "description": "MTG以外を題材にしたファン製作セット",
+          "messages": {
+            "Planeswalk, then treat any planar die result as chaos and resolve the new plane's chaos ability": "プレインズウォークし、次元ダイスの出目をすべてカオスとして扱い、新しい次元のカオス能力を解決してください"
           }
         }
       }
@@ -250,6 +288,15 @@
             "contraption": "Steamflogger Workshop (mécanique des appareils)",
             "commanderCards": "Cartes Commander"
           }
+        },
+        "ja": {
+          "description": "テーマ別ファン製作セット",
+          "options": {
+            "ixalanGame": "Ixalan, the Binding Isle（Explorers of Ixalanゲーム）",
+            "monarch": "Throne Room of Paliano（統治者ルール）",
+            "contraption": "Steamflogger Workshop（からくりルール）",
+            "commanderCards": "統率者戦用カード"
+          }
         }
       }
     },
@@ -269,6 +316,9 @@
         },
         "fr": {
           "description": "Extension de fans"
+        },
+        "ja": {
+          "description": "ファン製作セット"
         }
       }
     },
@@ -288,6 +338,9 @@
         },
         "fr": {
           "description": "Extension de fans Multiverse Expansion"
+        },
+        "ja": {
+          "description": "ファン製作セット「Multiverse Expansion」"
         }
       }
     },
@@ -307,6 +360,9 @@
         },
         "fr": {
           "description": "Extension de fans Multiverse Expansion"
+        },
+        "ja": {
+          "description": "ファン製作セット「Multiverse Expansion」"
         }
       }
     },
@@ -326,6 +382,9 @@
         },
         "fr": {
           "description": "Extension de fans Multiverse Expansion"
+        },
+        "ja": {
+          "description": "ファン製作セット「Multiverse Expansion」"
         }
       }
     },
@@ -345,6 +404,9 @@
         },
         "fr": {
           "description": "Extension de fans Multiverse Expansion (phénomènes seulement)"
+        },
+        "ja": {
+          "description": "ファン製作セット「Multiverse Expansion」（現象のみ）"
         }
       }
     },
@@ -364,6 +426,9 @@
         },
         "fr": {
           "description": "Extension de fans Multiverse Expansion"
+        },
+        "ja": {
+          "description": "ファン製作セット「Multiverse Expansion」"
         }
       }
     },
@@ -383,6 +448,9 @@
         },
         "fr": {
           "description": "Extension de fans Multiverse Expansion"
+        },
+        "ja": {
+          "description": "ファン製作セット「Multiverse Expansion」"
         }
       }
     }

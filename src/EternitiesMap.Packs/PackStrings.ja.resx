@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Deck_NothingEnabled" xml:space="preserve"><value>有効なカードがありません。カードセットを1つ以上オンにしてください</value></data>
+  <data name="Deck_NoPlanes" xml:space="preserve"><value>有効な次元がありません。次元のあるカードセットをオンにしてください</value></data>
+  <data name="Settings_Reset" xml:space="preserve"><value>設定ファイルを読み込めなかったため、初期設定に戻しました</value></data>
+  <data name="Settings_FieldsReset" xml:space="preserve"><value>一部の設定を初期値に戻しました</value></data>
+  <data name="Settings_IsFolder" xml:space="preserve"><value>{0}がフォルダになっているため設定を保存できません。削除するか名前を変えてください</value></data>
+  <data name="Settings_ResetWithBackup" xml:space="preserve"><value>{0}（元のファイルは{1}として保存しました）</value></data>
+  <data name="Settings_NotBackedUp" xml:space="preserve"><value>設定ファイルをバックアップできなかったため、上書きしませんでした</value></data>
+  <data name="Scryfall_InvalidId" xml:space="preserve"><value>ScryfallのIDが正しくありません</value></data>
+  <data name="Scryfall_NoImage" xml:space="preserve"><value>画像がありません</value></data>
+  <data name="Scryfall_UnexpectedHost" xml:space="preserve"><value>想定外の画像サーバーです</value></data>
+  <data name="Scryfall_NotAnImage" xml:space="preserve"><value>画像ではありません</value></data>
+  <data name="Scryfall_Unreachable" xml:space="preserve"><value>Scryfallに接続できませんでした</value></data>
+  <data name="Scryfall_RateLimited" xml:space="preserve"><value>Scryfallから速度を落とすよう求められました</value></data>
+  <data name="Scryfall_TooLarge" xml:space="preserve"><value>画像が大きすぎます</value></data>
+  <data name="Scryfall_Status" xml:space="preserve"><value>Scryfallの応答：{0}</value></data>
+  <data name="Scryfall_UnreachableFallback" xml:space="preserve"><value>Scryfallに接続できません。同梱の画像を使います</value></data>
+  <data name="Scryfall_RateLimitedFallback" xml:space="preserve"><value>Scryfallから速度を落とすよう求められました。同梱の画像を使います</value></data>
+  <data name="Scryfall_TooMany" xml:space="preserve"><value>一度にダウンロードする画像が多すぎます。同梱の画像を使います</value></data>
+  <data name="Scryfall_CouldNotSave" xml:space="preserve"><value>画像を保存できませんでした</value></data>
+  <data name="Scryfall_CouldNotSaveFallback" xml:space="preserve"><value>ダウンロードした画像を保存できません。同梱の画像を使います</value></data>
+  <data name="Scryfall_RefusedFallback" xml:space="preserve"><value>Scryfallが画像の取得を拒否しました。同梱の画像を使います</value></data>
+  <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
+</root>
