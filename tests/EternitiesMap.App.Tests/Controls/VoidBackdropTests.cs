@@ -1,0 +1,175 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using EternitiesMap.App.Controls;
+using EternitiesMap.App.Layout;
+
+namespace EternitiesMap.App.Tests.Controls;
+
+public class VoidBackdropTests
+{
+    private static Window Show(Control content, double width = 1280, double height = 720)
+    {
+        var window = new Window { Width = width, Height = height, Content = content };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private static List<Border> StarLayers(VoidBackdrop backdrop) =>
+        backdrop.GetVisualDescendants().OfType<Border>().Where(b => b.Background is ImageBrush).ToList();
+
+    private static List<Bitmap?> Tiles(VoidBackdrop backdrop) =>
+        StarLayers(backdrop).Select(b => (Bitmap?)((ImageBrush)b.Background!).Source).ToList();
+
+    private static void AssertCovers(VoidBackdrop backdrop, Size size)
+    {
+        Assert.Equal(size, backdrop.Bounds.Size);
+        var layers = StarLayers(backdrop);
+        Assert.Equal(3, layers.Count);
+        foreach (var layer in layers)
+        {
+            var area = new Rect(layer.Bounds.Size).TransformToAABB(layer.TransformToVisual(backdrop)!.Value);
+            Assert.True(area.Contains(new Rect(size)), $"{area} does not cover {size} at shift {backdrop.Shift}");
+        }
+    }
+
+    [AvaloniaFact]
+    public void StarLayers_CoverTheBackdrop_AtEveryShiftAndAfterAResize()
+    {
+        var backdrop = new VoidBackdrop();
+        var window = Show(backdrop);
+        foreach (var size in new[] { new Size(1280, 720), new Size(1920, 1080) })
+        {
+            window.Width = size.Width;
+            window.Height = size.Height;
+            Dispatcher.UIThread.RunJobs();
+            foreach (var shift in new Vector[] { new(0, 0), new(10000, 10000), new(-10000, 10000), new(10000, -10000), new(-10000, -10000) })
+            {
+                backdrop.SetShift(shift);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(shift, backdrop.Shift);
+                AssertCovers(backdrop, size);
+            }
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SizeZero_DoesNotThrow_AndGrowingCoversTheBackdrop()
+    {
+        var backdrop = new VoidBackdrop();
+        var host = new Panel { Width = 0, Height = 0, Children = { backdrop } };
+        var window = Show(host);
+        Assert.Equal(default, backdrop.Bounds.Size);
+        host.Width = 640;
+        host.Height = 480;
+        Dispatcher.UIThread.RunJobs();
+        AssertCovers(backdrop, new Size(640, 480));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void OversizedLayers_DoNotAffectTheMeasuredSize_AndAreClipped()
+    {
+        var backdrop = new VoidBackdrop();
+        var window = Show(backdrop);
+        backdrop.InvalidateMeasure();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(default, backdrop.DesiredSize);
+        Assert.True(backdrop.ClipToBounds);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void NewSky_ChangesTheSky_AndReplacesTheTiles()
+    {
+        var backdrop = new VoidBackdrop();
+        var window = Show(backdrop);
+        var sky = backdrop.Sky;
+        var tiles = Tiles(backdrop);
+
+        backdrop.NewSky(new Random(3));
+
+        Assert.NotEqual(sky.Layers[0].Stars, backdrop.Sky.Layers[0].Stars);
+        Assert.Equal(Starfield.Create(new Random(3)).Layers[0].Stars, backdrop.Sky.Layers[0].Stars);
+        Assert.All(tiles, AssertDisposed);
+        Assert.All(Tiles(backdrop), tile => Assert.True(tile!.PixelSize.Width > 0));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void EachBackdrop_HasItsOwnSky() =>
+        Assert.NotEqual(new VoidBackdrop().Sky.Layers[0].Stars, new VoidBackdrop().Sky.Layers[0].Stars);
+
+    [AvaloniaFact]
+    public void Detaching_DisposesTheTiles_AndAttachingAgainShowsStars()
+    {
+        var backdrop = new VoidBackdrop();
+        backdrop.NewSky(new Random(4));
+        var window = Show(backdrop);
+        var tiles = Tiles(backdrop);
+        Assert.Equal(3, tiles.Count);
+
+        window.Content = null;
+        Dispatcher.UIThread.RunJobs();
+        Assert.All(tiles, AssertDisposed);
+
+        window.Content = backdrop;
+        Dispatcher.UIThread.RunJobs();
+        AssertBrightStarsAreDrawn(window, backdrop);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Stars_AreDrawnAtTheirPositionPlusTheLayersOffset()
+    {
+        var backdrop = new VoidBackdrop();
+        backdrop.NewSky(new Random(4));
+        var window = Show(backdrop);
+        AssertBrightStarsAreDrawn(window, backdrop);
+        backdrop.SetShift(new Vector(-300, 170));
+        AssertBrightStarsAreDrawn(window, backdrop);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Void_IsCachedAsOneBitmap_AndTheBackdropIgnoresInput()
+    {
+        var backdrop = new VoidBackdrop();
+        var window = Show(backdrop);
+        var cached = Assert.Single(backdrop.GetVisualDescendants().OfType<Panel>(), p => p.CacheMode is BitmapCache);
+        Assert.Equal(5, cached.Children.Count); // gradient, three hazes, vignette
+        Assert.False(backdrop.IsHitTestVisible);
+        Assert.False(backdrop.Focusable);
+        window.Close();
+    }
+
+    private static void AssertDisposed(Bitmap? tile) => Assert.ThrowsAny<Exception>(() => tile!.PixelSize);
+
+    /// <summary>Every bright star whose centre is on screen shows as a light pixel there.</summary>
+    private static void AssertBrightStarsAreDrawn(Window window, VoidBackdrop backdrop)
+    {
+        Dispatcher.UIThread.RunJobs();
+        using var frame = window.CaptureRenderedFrame()!;
+        using var pixels = frame.Lock();
+        var layer = backdrop.Sky.Layers[2];
+        var seen = 0;
+        foreach (var star in layer.Stars)
+        {
+            var x = (int)(star.X + Starfield.Offset(backdrop.Shift.X, layer.Depth));
+            var y = (int)(star.Y + Starfield.Offset(backdrop.Shift.Y, layer.Depth));
+            if (x < 0 || y < 0 || x >= pixels.Size.Width || y >= pixels.Size.Height) continue;
+            seen++;
+            var green = System.Runtime.InteropServices.Marshal.ReadByte(pixels.Address, y * pixels.RowBytes + x * 4 + 1);
+            Assert.True(green > 100, $"no star at {x},{y}: green {green}");
+        }
+        Assert.True(seen > 0, "no bright star on screen");
+    }
+}
