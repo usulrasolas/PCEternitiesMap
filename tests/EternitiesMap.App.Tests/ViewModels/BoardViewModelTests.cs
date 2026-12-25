@@ -139,6 +139,46 @@ public class BoardViewModelTests
     }
 
     [Fact]
+    public void BoardVm_Walked_FiresOncePerPlaneswalk_NotForUndo()
+    {
+        var board = Board(Started());
+        var steps = new List<Coord>();
+        board.Walked += steps.Add;
+
+        board.PlaneswalkCommand.Execute(null);
+        Assert.Empty(steps); // only choosing a target
+        board.CellCommand.Execute(East);
+        Assert.Equal([East], steps);
+
+        board.UndoCommand.Execute(null);
+        Assert.Equal([East], steps);
+
+        board.CellCommand.Execute(new Coord(1, 1));
+        Assert.Equal([East, new Coord(1, 1)], steps);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void BoardVm_StarsTwinkleOnlyWhileTheyMove(bool moving, bool twinkling, bool twinkles)
+    {
+        var board = new BoardViewModel(Started(), new FakeImages(), _clock, _links, () => { },
+            movingStars: moving, twinklingStars: twinkling);
+        Assert.Equal(moving, board.MovingStars);
+        Assert.Equal(twinkles, board.TwinklingStars);
+    }
+
+    [Fact]
+    public void BoardVm_ByDefault_StarsMoveAndDoNotTwinkle()
+    {
+        var board = Board(Started());
+        Assert.True(board.MovingStars);
+        Assert.False(board.TwinklingStars);
+    }
+
+    [Fact]
     public void BoardVm_RefusedAction_ShowsReasonToast()
     {
         var game = Started();

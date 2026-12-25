@@ -18,7 +18,7 @@
   <Panel>
   <!-- Everything behind the modal is disabled while one is open, so Tab and pointer input cannot reach it. -->
   <Panel Name="BoardContent" IsEnabled="{Binding Modal, Converter={x:Static ObjectConverters.IsNull}}">
-  <controls:VoidBackdrop />
+  <controls:VoidBackdrop Name="Backdrop" />
   <!-- Likewise behind an overlay (zoom, pending choice, leave question): a click on its scrim must not let Tab walk
        to Next turn or a player button underneath. -->
   <controls:DiamondPanel Name="Diamond" Inset="{DynamicResource Space.Outer}"

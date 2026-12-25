@@ -28,6 +28,18 @@ public class WalkTests
         Assert.True(r.Ok, r.Reason);
     }
 
+    [Theory]
+    [InlineData(1, 0, false)]
+    [InlineData(1, 1, true)]
+    public void WalkTo_ReportsTheStepTaken(int x, int y, bool hellride)
+    {
+        var game = Started(20);
+        game.BeginWalk();
+        var walked = game.WalkTo(new Coord(x, y)).Events.OfType<Planeswalked>().Single();
+        Assert.Equal(new Coord(x, y), walked.Step);
+        Assert.Equal(hellride, walked.Hellride);
+    }
+
     // 12 planes, culling on: after three walks north the first fill finds one card (north only), then the cull
     // returns the three cards at distance 4. They must fill east and west instead of leaving them unwalkable.
     [Fact]

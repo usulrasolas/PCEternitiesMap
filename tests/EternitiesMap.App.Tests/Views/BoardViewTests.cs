@@ -2400,4 +2400,148 @@ public class BoardViewTests
         Assert.Equal(before.Y + shift.Y, after.Y, 1.0);
         viewport.RaiseEvent(new PinchEndedEventArgs());
     }
+
+    private static VoidBackdrop Backdrop(BoardView view) => view.GetVisualDescendants().OfType<VoidBackdrop>().Single();
+
+    private static void AssertShift(Vector expected, VoidBackdrop backdrop)
+    {
+        Assert.Equal(expected.X, backdrop.Shift.X, 1e-6);
+        Assert.Equal(expected.Y, backdrop.Shift.Y, 1e-6);
+    }
+
+    private static void Walk(BoardViewModel vm, Coord to)
+    {
+        vm.PlaneswalkCommand.Execute(null);
+        vm.CellCommand.Execute(to);
+    }
+
+    /// <summary>The screen distance between neighbouring cells at zoom 1.</summary>
+    private static Vector Pitch(double width, double height)
+    {
+        var layout = ExpectedLayout(width, height);
+        CellRect At(int x, int y) => layout.Cells.Single(c => c.Cell == new Coord(x, y));
+        return new Vector(At(1, 0).X - At(0, 0).X, At(0, 0).Y - At(0, 1).Y);
+    }
+
+    [AvaloniaFact]
+    public void Viewport_SkyShift_StaysWhenZoomingAboutTheCentre_AndFollowsADrag()
+    {
+        var (window, view) = Show(Board(Started()));
+        var viewport = Viewport(view);
+        var changes = 0;
+        viewport.ViewChanged += () => changes++;
+
+        viewport.ZoomAt(new Point(viewport.Bounds.Width / 2, viewport.Bounds.Height / 2), 2);
+        Assert.Equal(2, viewport.Zoom, 1e-9);
+        Assert.Equal(1, changes);
+        Assert.Equal(0, viewport.SkyShift.X, 1e-9);
+        Assert.Equal(0, viewport.SkyShift.Y, 1e-9);
+        AssertShift(default, Backdrop(view));
+
+        var pan = viewport.Pan;
+        Drag(window, VisualRect(viewport, window).Center, new Vector(60, -35));
+        var moved = viewport.Pan - pan;
+        Assert.NotEqual(default, moved);
+        Assert.Equal(moved.X, viewport.SkyShift.X, 1e-9);
+        Assert.Equal(moved.Y, viewport.SkyShift.Y, 1e-9);
+        AssertShift(moved, Backdrop(view)); // the sky follows
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 0)]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    public void Board_Planeswalk_GlidesTheSkyAsTheCardsMove(int x, int y)
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        var backdrop = Backdrop(view);
+        var pitch = Pitch(1920, 1080);
+
+        Walk(vm, new Coord(x, y));
+        Assert.True(backdrop.IsGliding);
+        backdrop.AdvanceGlide(TimeSpan.FromSeconds(1));
+        AssertShift(new Vector(-x * pitch.X, y * pitch.Y), backdrop);
+
+        vm.UndoCommand.Execute(null); // undo does not glide back
+        Assert.False(backdrop.IsGliding);
+        AssertShift(new Vector(-x * pitch.X, y * pitch.Y), backdrop);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Board_MovingStarsOff_NeitherPanNorWalkMovesTheSky_ButEachGameHasANewOne()
+    {
+        BoardViewModel Still() => new(Started(), new FakeImages(), _clock, _links, () => { }, movingStars: false);
+        var vm = Still();
+        var (window, view) = Show(vm);
+        var backdrop = Backdrop(view);
+        var viewport = Viewport(view);
+
+        viewport.ZoomAt(new Point(100, 100), 2);
+        viewport.PanBy(new Vector(-40, -30));
+        Assert.NotEqual(0, viewport.SkyShift.X, 1.0);
+        Walk(vm, East);
+        Assert.Equal(default, backdrop.Shift);
+        Assert.False(backdrop.IsGliding);
+        Assert.False(backdrop.IsFrameRequested);
+
+        var sky = backdrop.Sky;
+        view.DataContext = Still();
+        Assert.NotEqual(sky.Layers[0].Stars, backdrop.Sky.Layers[0].Stars);
+        Assert.Equal(default, backdrop.Shift);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Board_NewGame_HasANewUnmovedSky_AndIgnoresTheOldGame()
+    {
+        var old = Board(Started());
+        var (window, view) = Show(old);
+        var backdrop = Backdrop(view);
+        Viewport(view).ZoomAt(new Point(100, 100), 2);
+        Walk(old, East);
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(200));
+        Assert.True(Math.Abs(backdrop.Shift.X) > 1);
+        var sky = backdrop.Sky;
+
+        var next = Board(Started());
+        view.DataContext = next;
+        Assert.NotEqual(sky.Layers[0].Stars, backdrop.Sky.Layers[0].Stars);
+        AssertShift(default, backdrop);
+        Assert.False(backdrop.IsGliding);
+
+        Walk(old, East);
+        Assert.False(backdrop.IsGliding);
+        Walk(next, East);
+        backdrop.AdvanceGlide(TimeSpan.FromSeconds(1));
+        AssertShift(new Vector(-Pitch(1920, 1080).X, 0), backdrop); // one step, not two
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Board_Detached_NoLongerMovesTheSky_AndFollowsAgainWhenAttached()
+    {
+        var vm = Board(Started());
+        var (window, view) = Show(vm);
+        var backdrop = Backdrop(view);
+        var viewport = Viewport(view);
+
+        window.Content = null;
+        Walk(vm, East);
+        viewport.ZoomAt(new Point(100, 100), 2);
+        AssertShift(default, backdrop);
+        Assert.False(backdrop.IsGliding);
+
+        window.Content = view;
+        window.UpdateLayout();
+        AssertShift(viewport.SkyShift, backdrop);
+        Assert.NotEqual(0, backdrop.Shift.X, 1.0);
+        viewport.ResetView();
+        Walk(vm, East);
+        backdrop.AdvanceGlide(TimeSpan.FromSeconds(1));
+        AssertShift(new Vector(-Pitch(1920, 1080).X, 0), backdrop); // one subscription, not two
+        window.Close();
+    }
 }

@@ -4,6 +4,7 @@ using EternitiesMap.App.ViewModels;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Core.Randomness;
 using EternitiesMap.Packs;
+using EternitiesMap.Packs.Settings;
 
 namespace EternitiesMap.App.Tests.ViewModels;
 
@@ -208,5 +209,21 @@ public sealed class MainWindowViewModelTests : IDisposable
         Assert.Equal(1, newImages.Subscribers);
         main.Dispose();
         Assert.True(newImages.Disposed);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void MainWindow_ShowGame_PassesTheStarSettingsToTheBoard(bool moving, bool twinkling)
+    {
+        _f.Store = new StartMenuFixture.FakeStore(new UserSettings { MovingStars = moving, TwinklingStars = twinkling });
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        main.ShowGame(TestGames.Create(TestCards.Planes(5), start: true), _f.Services(), []);
+
+        var board = Assert.IsType<BoardViewModel>(main.Current);
+        Assert.Equal(moving, board.MovingStars);
+        Assert.Equal(twinkling, board.TwinklingStars);
+        main.Dispose();
     }
 }

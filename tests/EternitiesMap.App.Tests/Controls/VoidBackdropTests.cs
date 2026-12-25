@@ -151,7 +151,200 @@ public class VoidBackdropTests
         window.Close();
     }
 
-    private static void AssertDisposed(Bitmap? tile) => Assert.ThrowsAny<Exception>(() => tile!.PixelSize);
+    [AvaloniaFact]
+    public void StarLayers_UseTheThemesStarOpacity()
+    {
+        var backdrop = new VoidBackdrop();
+        var window = Show(backdrop);
+        Assert.True(Application.Current!.TryGetResource("Void.StarOpacity", Application.Current.ActualThemeVariant, out var token));
+        var layers = StarLayers(backdrop);
+        Assert.Equal(3, layers.Count);
+        Assert.All(layers, layer => Assert.Equal(Assert.IsType<double>(token), layer.Background!.Opacity));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void BrightStar_HasAFaintHalo()
+    {
+        var backdrop = new VoidBackdrop();
+        backdrop.NewSky(new Random(4));
+        var window = Show(backdrop);
+        var star = backdrop.Sky.Layers[2].Stars.First(s => s.X < 1200 && s.Y < 700);
+        var (x, y) = ((int)star.X + 3, (int)star.Y); // outside the star's radius (1.3), inside the halo's (4)
+
+        var with = Green(window, x, y);
+        StarLayers(backdrop)[2].IsVisible = false;
+        var without = Green(window, x, y);
+
+        // Alpha 40/255 × the layer's opacity 0.85 of a nearly white tint over the dark void.
+        Assert.InRange(with - without, 15, 40);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Glide_EasesOutOver400Milliseconds()
+    {
+        var (window, backdrop) = ShowForGlide();
+        backdrop.Glide(new Vector(100, 0));
+        Assert.True(backdrop.IsGliding);
+
+        AssertShift(0, 0, backdrop);
+        backdrop.AdvanceGlide(TimeSpan.Zero);
+        AssertShift(0, 0, backdrop);
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(200));
+        AssertShift(87.5, 0, backdrop);
+        Assert.True(backdrop.IsGliding);
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(400));
+        AssertShift(100, 0, backdrop);
+        Assert.False(backdrop.IsGliding);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Glide_DuringAGlide_ContinuesWithoutAJump_AndEndsAtTheSum()
+    {
+        var (window, backdrop) = ShowForGlide();
+        backdrop.Glide(new Vector(100, 0));
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(200));
+
+        backdrop.Glide(new Vector(50, 0));
+        AssertShift(87.5, 0, backdrop);
+        backdrop.AdvanceGlide(TimeSpan.Zero);
+        AssertShift(87.5, 0, backdrop);
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(200));
+        AssertShift(87.5 + 0.875 * 62.5, 0, backdrop);
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(1000));
+        AssertShift(150, 0, backdrop);
+        Assert.False(backdrop.IsGliding);
+
+        // Several walks in one action: no frame between them.
+        backdrop.Glide(new Vector(10, 0));
+        backdrop.Glide(new Vector(0, -20));
+        backdrop.Glide(new Vector(30, 5));
+        AssertShift(150, 0, backdrop);
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(400));
+        AssertShift(190, -15, backdrop);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SetView_AddsToTheGlide()
+    {
+        var (window, backdrop) = ShowForGlide();
+        backdrop.SetView(new Vector(5, 7));
+        AssertShift(5, 7, backdrop);
+        backdrop.Glide(new Vector(100, 0));
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(200));
+        AssertShift(92.5, 7, backdrop);
+
+        backdrop.SetView(new Vector(-10, 20));
+        AssertShift(77.5, 20, backdrop);
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(400));
+        AssertShift(90, 20, backdrop);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task NewSky_StartsUnmoved_AndDropsTheGlide()
+    {
+        var (window, backdrop) = ShowForGlide();
+        backdrop.SetView(new Vector(5, 7));
+        backdrop.Glide(new Vector(100, 0));
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(200));
+
+        backdrop.NewSky();
+        Assert.Equal(default, backdrop.Shift);
+        Assert.False(backdrop.IsGliding);
+        await PumpUntilNoFrameIsRequested(backdrop);
+        Assert.Equal(default, backdrop.Shift);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Glide_IsDrivenByFrames_AndRequestsNoneAfterwards()
+    {
+        var (window, backdrop) = ShowForGlide();
+        Assert.False(backdrop.IsFrameRequested);
+        backdrop.SetView(new Vector(5, 7));
+        Assert.False(backdrop.IsFrameRequested);
+
+        backdrop.Glide(new Vector(100, 0));
+        Assert.True(backdrop.IsFrameRequested);
+        await PumpUntilNoFrameIsRequested(backdrop);
+
+        AssertShift(105, 7, backdrop);
+        Assert.False(backdrop.IsGliding);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task DetachingDuringAGlide_EndsItAtItsTarget_AndTheFrameLoopStops()
+    {
+        var (window, backdrop) = ShowForGlide();
+        backdrop.Glide(new Vector(100, 0));
+        backdrop.AdvanceGlide(TimeSpan.FromMilliseconds(200));
+
+        window.Content = null;
+        Assert.False(backdrop.IsGliding);
+        AssertShift(100, 0, backdrop);
+        Tick(); // the one request already made; it must not ask for another
+        Assert.False(backdrop.IsFrameRequested);
+
+        backdrop.Glide(new Vector(10, 0)); // not on screen: nothing to animate
+        Assert.False(backdrop.IsGliding);
+        Assert.False(backdrop.IsFrameRequested);
+        AssertShift(110, 0, backdrop);
+
+        window.Content = backdrop;
+        backdrop.Glide(new Vector(10, 0));
+        await PumpUntilNoFrameIsRequested(backdrop);
+        AssertShift(120, 0, backdrop);
+        window.Close();
+    }
+
+    private static (Window, VoidBackdrop) ShowForGlide()
+    {
+        var backdrop = new VoidBackdrop();
+        return (Show(backdrop), backdrop);
+    }
+
+    private static void AssertShift(double x, double y, VoidBackdrop backdrop)
+    {
+        Assert.Equal(x, backdrop.Shift.X, 1e-9);
+        Assert.Equal(y, backdrop.Shift.Y, 1e-9);
+    }
+
+    private static void Tick()
+    {
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Awaits, because frames are paced by a dispatcher timer, which RunJobs alone never fires.</summary>
+    private static async Task PumpUntilNoFrameIsRequested(VoidBackdrop backdrop)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (backdrop.IsFrameRequested)
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), "frames are still being requested");
+            Tick();
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static int Green(Window window, int x, int y)
+    {
+        Dispatcher.UIThread.RunJobs();
+        using var frame = window.CaptureRenderedFrame()!;
+        using var pixels = frame.Lock();
+        return System.Runtime.InteropServices.Marshal.ReadByte(pixels.Address, y * pixels.RowBytes + x * 4 + 1);
+    }
+
+    private static void AssertDisposed(Bitmap? tile)
+    {
+        Assert.NotNull(tile);
+        Assert.ThrowsAny<Exception>(() => tile.PixelSize);
+    }
 
     /// <summary>Every bright star whose centre is on screen shows as a light pixel there.</summary>
     private static void AssertBrightStarsAreDrawn(Window window, VoidBackdrop backdrop)

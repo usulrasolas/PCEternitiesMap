@@ -18,8 +18,18 @@ public partial class VoidBackdrop : UserControl
     private const double HaloRadius = 4;
     private const byte HaloAlpha = 40;
 
+    private static readonly TimeSpan GlideTime = TimeSpan.FromMilliseconds(400);
+
     private readonly List<LayerView> _layers = [];
     private bool _attached;
+
+    // Shift = the board view's part + the planeswalks' part, which glides to its target.
+    private Vector _view;
+    private Vector _walk;
+    private Vector _glideFrom;
+    private Vector _glideTo;
+    private TimeSpan? _glideStart; // the time of the glide's first frame
+    private TopLevel? _frameSource; // where a frame is requested and has not come yet
 
     public VoidBackdrop()
     {
@@ -48,11 +58,68 @@ public partial class VoidBackdrop : UserControl
     /// <summary>How far the sky has moved, in pixels; each layer follows by its depth.</summary>
     internal Vector Shift { get; private set; }
 
-    /// <summary>Replaces the stars with a new random sky.</summary>
+    internal bool IsGliding { get; private set; }
+
+    /// <summary>An animation frame is on its way; only ever while gliding (the last one may come just after).</summary>
+    internal bool IsFrameRequested => _frameSource is not null;
+
+    /// <summary>Replaces the stars with a new random sky that has not moved.</summary>
     public void NewSky(Random? random = null)
     {
         Sky = Starfield.Create(random ?? Random.Shared);
         if (_attached) ShowTiles();
+        IsGliding = false;
+        _view = _walk = default;
+        SetShift(default);
+    }
+
+    /// <summary>Moves the sky with the board view; a glide goes on independently.</summary>
+    public void SetView(Vector shift)
+    {
+        _view = shift;
+        SetShift(_view + _walk);
+    }
+
+    /// <summary>
+    /// Moves the sky by <paramref name="delta"/> over 400 ms. During a glide the rest of it is added, and the sky goes
+    /// on from where it is. While the backdrop is not on screen the move is immediate.
+    /// </summary>
+    public void Glide(Vector delta)
+    {
+        _glideTo = (IsGliding ? _glideTo : _walk) + delta;
+        _glideFrom = _walk;
+        _glideStart = null;
+        IsGliding = true;
+        if (_attached) RequestFrame();
+        else AdvanceGlide(GlideTime);
+    }
+
+    /// <summary>Puts the sky where it is <paramref name="elapsed"/> after the glide started (cubic ease-out).</summary>
+    internal void AdvanceGlide(TimeSpan elapsed)
+    {
+        if (!IsGliding) return;
+        IsGliding = elapsed < GlideTime;
+        var left = 1 - elapsed / GlideTime;
+        _walk = IsGliding ? _glideFrom + (_glideTo - _glideFrom) * (1 - left * left * left) : _glideTo;
+        SetShift(_view + _walk);
+    }
+
+    /// <summary>Asks for one frame, unless one is already on its way: a request can't be withdrawn.</summary>
+    private void RequestFrame()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } source || ReferenceEquals(source, _frameSource)) return;
+        _frameSource = source;
+        source.RequestAnimationFrame(time => OnFrame(source, time));
+    }
+
+    private void OnFrame(TopLevel source, TimeSpan time)
+    {
+        if (!ReferenceEquals(source, _frameSource)) return; // from a window the backdrop has left
+        _frameSource = null;
+        if (!IsGliding) return;
+        _glideStart ??= time;
+        AdvanceGlide(time - _glideStart.Value);
+        if (IsGliding) RequestFrame();
     }
 
     internal void SetShift(Vector shift)
@@ -71,6 +138,7 @@ public partial class VoidBackdrop : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = false;
+        AdvanceGlide(GlideTime); // nobody sees the rest of a glide
         foreach (var view in _layers) SetTile(view, null);
         base.OnDetachedFromVisualTree(e);
     }

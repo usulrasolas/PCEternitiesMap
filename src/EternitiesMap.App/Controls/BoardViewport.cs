@@ -85,6 +85,19 @@ public sealed class BoardViewport : Panel
     /// <summary>Translation in board-area pixels applied after scaling (origin = board area's top-left).</summary>
     public Vector Pan { get; private set; }
 
+    /// <summary>Raised after <see cref="Zoom"/>, <see cref="Pan"/> or <see cref="Layout"/> was set.</summary>
+    public event Action? ViewChanged;
+
+    /// <summary>How far the view moves the sky: it follows a pan, and zooming about the centre leaves it in place.</summary>
+    public Vector SkyShift
+    {
+        get
+        {
+            var size = _layout?.Board.Size ?? Bounds.Size;
+            return Pan + new Vector(size.Width, size.Height) * ((Zoom - 1) / 2);
+        }
+    }
+
     /// <summary>
     /// The board geometry for the current window size. Setting it re-clamps the view so a resize can never leave
     /// the grid off-screen.
@@ -166,8 +179,11 @@ public sealed class BoardViewport : Panel
         ApplyTransform();
     }
 
-    private void ApplyTransform() =>
+    private void ApplyTransform()
+    {
         _transform.Matrix = new Matrix(Zoom, 0, 0, Zoom, Pan.X, Pan.Y);
+        ViewChanged?.Invoke();
+    }
 
     private Vector ClampPan(Vector pan, double zoom)
     {

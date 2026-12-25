@@ -306,6 +306,32 @@ public sealed class StartMenuViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void MainWindow_TheStartMenuHasADifferentSkyAfterAGame()
+    {
+        var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());
+        var menu = _f.Menu();
+        main.ShowMenu(menu);
+        var window = new MainWindow { DataContext = main, Width = 1280, Height = 800 };
+        window.Show();
+        EternitiesMap.App.Controls.VoidBackdrop Backdrop() =>
+            window.GetVisualDescendants().OfType<EternitiesMap.App.Controls.VoidBackdrop>().Single();
+        var first = Backdrop().Sky.Layers[0].Stars;
+
+        main.ShowGame(TestGames.Create(TestCards.Planes(5), start: true), menu.Services, []);
+        window.UpdateLayout();
+        var game = Backdrop().Sky.Layers[0].Stars;
+        main.ShowMenu(menu);
+        window.UpdateLayout();
+        var second = Backdrop().Sky.Layers[0].Stars;
+
+        Assert.NotEqual(first, game);
+        Assert.NotEqual(game, second);
+        Assert.NotEqual(first, second);
+        window.Close();
+        main.Dispose();
+    }
+
+    [AvaloniaFact]
     public void MainWindow_ErrorCard_CoversTheMenu_OkCloses()
     {
         var main = new MainWindowViewModel(new FakeClock(), _f.Links, (_, _) => new FakeImages());

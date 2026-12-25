@@ -136,7 +136,7 @@ internal sealed class WalkEngine(
 
         // 8. arrival is logged before enter hooks so effects and forced-planeswalk messages follow it
         state.Pending = null;
-        events.Add(new Planeswalked([.. state.Active], hellride));
+        events.Add(new Planeswalked([.. state.Active], hellride, target));
         OnEnterPlanes(events);
     }
 
