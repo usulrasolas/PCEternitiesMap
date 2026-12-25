@@ -95,4 +95,20 @@ public class PackTranslationTests
 
         Assert.False(Load(json, "es").Cards.Single().HasNamedCounter);
     }
+
+    [Fact]
+    public void KeysForTextThatIsDeclaredButSkipped_AreNotReportedAsMistyped()
+    {
+        var json = """
+            { "formatVersion": 1, "id": "p", "name": "Set",
+              "settings": [ { "id": "bad", "label": "Bad", "type": "int", "default": "x" } ],
+              "cards": [ { "id": "x", "name": "X", "kind": "plane", "image": "a.jpg" },
+                         { "id": "y", "name": "Y", "kind": "plane", "image": "a.jpg", "status": "unsupported", "counterName": "doom",
+                           "behaviours": [ { "type": "chaosReminder", "message": "Later" } ] } ],
+              "strings": { "es": { "settings": { "bad": "b" }, "counters": { "doom": "d" }, "messages": { "Later": "l" },
+                                   "options": { "includePlanes": "i" } } } }
+            """;
+
+        Assert.DoesNotContain(Load(json, "es").Warnings, w => w.Contains("matches nothing"));
+    }
 }

@@ -22,7 +22,8 @@ crash reports, the app log and pack-author warnings.
 | Planar deck | Weltendeck | mazo planar | deck planaire | printed cards |
 | Planar die | Weltenwürfel | dado planar | dé planaire | printed cards |
 | Counter | Marke | contador | marqueur | printed cards |
-| The map (of the table) | Spielfeld | mapa | carte | ours: German "Karte" already means card |
+| The map (of the table) | Spielfeld | mapa | plateau | ours: "Karte" and "carte" already mean card |
+| Contraption | Gerät | Aparato | appareil | printed card (Steamflogger Boss) |
 | Hellride | Hellride | hellride | hellride | ours: no printed term found |
 
 "Printed cards" means the Planechase and March of the Machine printings in that language on Scryfall.

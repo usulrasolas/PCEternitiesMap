@@ -32,7 +32,7 @@
       "options": {
         "ixalanGame": "Ixalan, the Binding Isle (partida Explorers of Ixalan)",
         "monarch": "Throne Room of Paliano (mecánica del monarca)",
-        "contraption": "Steamflogger Workshop (mecánica de artilugios)",
+        "contraption": "Steamflogger Workshop (mecánica de Aparatos)",
         "commanderCards": "Cartas de Commander"
       }
     },
@@ -41,7 +41,7 @@
       "options": {
         "ixalanGame": "Ixalan, the Binding Isle (Spiel „Explorers of Ixalan“)",
         "monarch": "Throne Room of Paliano (Monarch-Mechanik)",
-        "contraption": "Steamflogger Workshop (Apparatur-Mechanik)",
+        "contraption": "Steamflogger Workshop (Geräte-Mechanik)",
         "commanderCards": "Commander-Karten"
       }
     },
@@ -50,7 +50,7 @@
       "options": {
         "ixalanGame": "Ixalan, the Binding Isle (partie Explorers of Ixalan)",
         "monarch": "Throne Room of Paliano (mécanique du monarque)",
-        "contraption": "Steamflogger Workshop (mécanique des machins)",
+        "contraption": "Steamflogger Workshop (mécanique des appareils)",
         "commanderCards": "Cartes Commander"
       }
     }

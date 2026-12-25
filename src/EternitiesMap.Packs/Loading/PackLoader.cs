@@ -168,7 +168,7 @@ public static partial class PackLoader
         }
 
         // Last, once everything is validated against the English text (reserved options compare labels).
-        if (m.Translation is { } translation) (cleaned, cards) = Translate(cleaned, cards, translation, warnings);
+        if (m.Translation is { } translation) (cleaned, cards) = Translate(m, cleaned, cards, translation, warnings);
 
         var all = new List<string>();
         foreach (var warning in ReaderWarnings(m.Id, read.Warnings, skippedFieldByIndex, cardIdsByIndex)
@@ -181,8 +181,10 @@ public static partial class PackLoader
     }
 
     /// <summary>The pack's shown text in the UI language; ids, card names and behaviour wiring are untouched.</summary>
-    private static (PackManifest, List<CardDef>) Translate(PackManifest m, List<CardDef> cards, PackTranslation t,
-        List<string> warnings)
+    /// <param name="declared">The manifest as written: a key is mistyped only when nothing there has it, not when what it
+    /// names was skipped (unsupported or broken cards and settings).</param>
+    private static (PackManifest, List<CardDef>) Translate(PackManifest declared, PackManifest m, List<CardDef> cards,
+        PackTranslation t, List<string> warnings)
     {
         static string Or(IReadOnlyDictionary<string, string> map, string key, string english) =>
             map.TryGetValue(key, out var value) ? value : english;
@@ -207,10 +209,11 @@ public static partial class PackLoader
             foreach (var key in keys.Except(known.OfType<string>(), StringComparer.Ordinal))
                 Warn(warnings, $"{m.Id}: translated {section} \"{key}\" matches nothing in the pack");
         }
-        Unmatched("option", t.Options.Keys, m.Options.Select(o => o.Id));
-        Unmatched("setting", t.Settings.Keys, m.Settings.Select(s => s.Id));
-        Unmatched("counter", t.Counters.Keys, cards.Select(c => c.CounterName));
-        Unmatched("message", t.Messages.Keys, cards.SelectMany(c => c.Behaviours).Select(b => b.Params.GetValueOrDefault("message")));
+        Unmatched("option", t.Options.Keys, declared.Options.Select(o => o.Id).Concat(StandardPackOptions.All.Select(o => o.Id)));
+        Unmatched("setting", t.Settings.Keys, declared.Settings.Select(x => x.Id));
+        Unmatched("counter", t.Counters.Keys, declared.Cards.Select(c => c.CounterName));
+        Unmatched("message", t.Messages.Keys,
+            declared.Cards.SelectMany(c => c.Behaviours).Select(b => b.Params.GetValueOrDefault("message")));
 
         var manifest = m with
         {

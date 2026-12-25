@@ -31,7 +31,7 @@
   <data name="StartMenu_TabCardSets" xml:space="preserve"><value>Extensions</value></data>
   <data name="StartMenu_TabPlayers" xml:space="preserve"><value>Joueurs</value></data>
   <data name="StartMenu_TabCredits" xml:space="preserve"><value>Crédits</value></data>
-  <data name="Settings_PersistentMap" xml:space="preserve"><value>Carte persistante (conserver les plans hors de vue)</value></data>
+  <data name="Settings_PersistentMap" xml:space="preserve"><value>Plateau persistant (conserver les plans hors de vue)</value></data>
   <data name="Settings_DistanceReset" xml:space="preserve"><value>Réinitialiser les marqueurs quand ils ne sont plus visibles ?</value></data>
   <data name="Settings_PreTranslateReset" xml:space="preserve"><value>Réinitialiser les marqueurs du plan actif en le quittant ?</value></data>
   <data name="Settings_ResetOnReturn" xml:space="preserve"><value>Réinitialiser les marqueurs au retour dans le deck ?</value></data>
@@ -57,7 +57,7 @@
   <data name="Tracker_TakesNextTurn" xml:space="preserve"><value>Joue le prochain tour</value></data>
   <data name="Tracker_Remove" xml:space="preserve"><value>Retirer de la partie</value></data>
   <data name="Common_And" xml:space="preserve"><value>{0} et {1}</value></data>
-  <data name="Event_PhenomenonOnMap" xml:space="preserve"><value>Le phénomène {0} est sur la carte</value></data>
+  <data name="Event_PhenomenonOnMap" xml:space="preserve"><value>Le phénomène {0} est sur le plateau</value></data>
   <data name="Event_Revealed" xml:space="preserve"><value>{0} révélé</value></data>
   <data name="Event_HellrodeToTwo" xml:space="preserve"><value>Hellride vers {0} et {1}</value></data>
   <data name="Event_HellrodeTo" xml:space="preserve"><value>Hellride vers {0}</value></data>
@@ -141,7 +141,7 @@
   <data name="Phenomena_Off" xml:space="preserve"><value>Désactivés</value></data>
   <data name="Phenomena_Classic" xml:space="preserve"><value>Au hasard (classique)</value></data>
   <data name="Phenomena_Official" xml:space="preserve"><value>Dans le deck (officiel)</value></data>
-  <data name="Phenomena_OnMap" xml:space="preserve"><value>Sur la carte (visibles)</value></data>
+  <data name="Phenomena_OnMap" xml:space="preserve"><value>Sur le plateau (visibles)</value></data>
   <data name="Cache_UnderSize" xml:space="preserve"><value>moins de 0,1 Mo</value></data>
   <data name="Cache_Megabytes" xml:space="preserve"><value>{0:0.#} Mo</value></data>
   <data name="Cache_None" xml:space="preserve"><value>Aucune image téléchargée sur cet ordinateur</value></data>

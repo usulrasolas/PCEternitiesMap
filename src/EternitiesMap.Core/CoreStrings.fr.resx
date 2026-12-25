@@ -15,7 +15,7 @@
   <data name="Undo_SetActive" xml:space="preserve"><value>Choix du joueur actif</value></data>
   <data name="Undo_RemovePlayer" xml:space="preserve"><value>Retrait d'un joueur</value></data>
   <data name="Game_FinishStep" xml:space="preserve"><value>Terminez d'abord l'étape en cours</value></data>
-  <data name="Game_CardNotOnMap" xml:space="preserve"><value>Cette carte n'est pas sur la carte du plateau</value></data>
+  <data name="Game_CardNotOnMap" xml:space="preserve"><value>Cette carte n'est pas sur le plateau</value></data>
   <data name="Game_DeckTooSmallForChaos" xml:space="preserve"><value>Le deck planaire a trop peu de cartes pour cette capacité de chaos</value></data>
   <data name="Undo_Nothing" xml:space="preserve"><value>Rien à annuler</value></data>
   <data name="Game_InvalidChoice" xml:space="preserve"><value>Ce n'est pas l'un des choix</value></data>
