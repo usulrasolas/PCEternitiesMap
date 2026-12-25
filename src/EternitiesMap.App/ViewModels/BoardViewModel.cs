@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EternitiesMap.App.Presentation;
@@ -70,7 +71,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         _stayCommand = new RelayCommand(() => { if (NoModal()) SetConfirming(false); }, NoModal);
         _closeZoomCommand = new RelayCommand(() => { if (NotBlocked()) Zoom(null); }, NotBlocked);
 
-        if (game.State.Turns is not null) Tracker = new TrackerViewModel(game, Run, () => BlockReason);
+        if (game.State.Turns is not null) Tracker = new TrackerViewModel(game, action => Run(action, "a turn action"), () => BlockReason);
         if (initialEvents is not null) Show(initialEvents);
         Refresh();
         _images.ImageChanged += OnImageChanged;
@@ -122,13 +123,10 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private IReadOnlyList<CardDef> _persistentPhenomena = [];
 
     /// <summary>The latest events and refusals, newest first, in the report's own words (never translated).</summary>
-    private readonly LinkedList<string> _recent = new();
+    // Replaced whole, never changed in place: a crash on another thread may be reading it for its report.
+    private string[] _recent = [];
 
-    private void Record(string line)
-    {
-        _recent.AddFirst(line);
-        if (_recent.Count > 30) _recent.RemoveLast();
-    }
+    private void Record(string line) => _recent = [line, .. _recent.Take(29)];
 
     /// <summary>The game's state for a crash report: planes, map, deck, pending step, players and the latest events.</summary>
     public string Describe()
@@ -218,7 +216,8 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private bool NotBlocked() => BlockReason is null;
 
     /// <summary>Runs a game action and shows its outcome; refused while <see cref="BlockReason"/> is set.</summary>
-    private void Run(Func<ActionResult> action)
+    /// <param name="what">The call's source text, filled in by the compiler: names a refused action in the report.</param>
+    private void Run(Func<ActionResult> action, [CallerArgumentExpression(nameof(action))] string what = "")
     {
         if (BlockReason is { } blocked)
         {
@@ -233,7 +232,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         {
             var result = action();
             acted = true;
-            if (!result.Ok) Record("refused");
+            if (!result.Ok) Record($"refused: {what}");
             if (!result.Ok) ShowReason(result.Reason ?? Strings.Board_CantDoThat);
             // The engine has already changed: whatever happens while announcing it, the board must show the new state.
             try { Show(result.Events); }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using EternitiesMap.Core.Cards;
 using EternitiesMap.Packs.Manifest;
 using EternitiesMap.Packs.Settings;
@@ -5,12 +6,19 @@ using EternitiesMap.Packs.Settings;
 namespace EternitiesMap.Packs;
 
 /// <param name="Reason">Non-null exactly when <paramref name="Cards"/> is empty.</param>
-public sealed record AssembledDeck(IReadOnlyList<CardDef> Cards, string? Reason);
+public sealed record AssembledDeck(IReadOnlyList<CardDef> Cards, string? Reason)
+{
+    /// <summary><see cref="Reason"/> for the error card, whose text is English whatever the language.</summary>
+    public string? ReasonInEnglish { get; init; }
+}
 
 public static class DeckAssembler
 {
-    private static string NothingEnabled => PackStrings.Deck_NothingEnabled;
-    private static string NoPlanes => PackStrings.Deck_NoPlanes;
+    private static AssembledDeck Refused(string key) =>
+        new([], PackStrings.ResourceManager.GetString(key, CultureInfo.CurrentUICulture))
+        {
+            ReasonInEnglish = PackStrings.ResourceManager.GetString(key, CultureInfo.GetCultureInfo("en")),
+        };
 
     /// <summary>
     /// Cards of enabled packs in catalog order, without those whose required option or standard kind toggle
@@ -42,8 +50,8 @@ public static class DeckAssembler
     public static AssembledDeck Assemble(PackCatalog catalog, ResolvedPackSettings settings)
     {
         var cards = EnabledCards(catalog, settings);
-        if (cards.Count == 0) return new AssembledDeck([], NothingEnabled);
-        if (!cards.Any(c => c.Kind == CardKind.Plane)) return new AssembledDeck([], NoPlanes);
+        if (cards.Count == 0) return Refused(nameof(PackStrings.Deck_NothingEnabled));
+        if (!cards.Any(c => c.Kind == CardKind.Plane)) return Refused(nameof(PackStrings.Deck_NoPlanes));
         return new AssembledDeck(cards, null);
     }
 }

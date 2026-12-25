@@ -54,7 +54,7 @@
           "settings": {
             "aretopolisMax": "Höchstzahl an Spruchrollenmarken auf Aretopolis",
             "aretopolisReset": "Aretopolis wird zurückgesetzt, wenn die Fähigkeit auslöst",
-            "naarReset": "Naar Isle setzt die Marken beim Weltenwandern zurück"
+            "naarReset": "Naar Isle setzt seine Marken zurück, wenn du von dort weltenwanderst"
           },
           "counters": {
             "charge": "Ladung",
@@ -63,10 +63,10 @@
             "scroll": "Spruchrolle"
           },
           "messages": {
-            "Draw a card for each {counterName} counter on {card} ({counters})": "Ziehe eine Karte für jede {counterName}-Marke auf {card} ({counters})",
+            "Draw a card for each {counterName} counter on {card} ({counters})": "Ziehe eine Karte für jede Marke ({counterName}) auf {card} ({counters})",
             "{card} deals {counters} damage to each creature and each planeswalker": "{card} fügt jeder Kreatur und jedem Planeswalker {counters} Schadenspunkte zu",
             "{card} deals {counters} damage to {player}": "{card} fügt {player} {counters} Schadenspunkte zu",
-            "{player} gains {counters} life ({card})": "{player} erhält {counters} Lebenspunkte ({card})"
+            "{player} gains {counters} life ({card})": "{player} erhält {counters} Lebenspunkte dazu ({card})"
           }
         }
       }

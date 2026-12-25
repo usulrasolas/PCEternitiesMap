@@ -78,4 +78,21 @@ public class PackTranslationTests
         Assert.Equal("scroll", p.Cards.Single().CounterName);
         Assert.NotEmpty(p.Warnings);
     }
+
+    [Fact]
+    public void AKeyThatMatchesNothing_IsReported()
+    {
+        var p = Load(Pack("""{ "es": { "options": { "extr": "x" }, "counters": { "scrol": "y" }, "messages": { "typo": "z" }, "settings": { "mx": "w" } } }"""), "es");
+
+        Assert.Equal(["\"extr\"", "\"mx\"", "\"scrol\"", "\"typo\""],
+            p.Warnings.Select(w => System.Text.RegularExpressions.Regex.Match(w, "\"[^\"]*\"").Value).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void AnUnnamedCounter_StaysUnnamed()
+    {
+        var json = Pack("""{ "es": { "counters": { "counters": "contadores raros" } } }""").Replace("\"counterName\": \"scroll\"", "\"counterName\": \"counters\"");
+
+        Assert.False(Load(json, "es").Cards.Single().HasNamedCounter);
+    }
 }

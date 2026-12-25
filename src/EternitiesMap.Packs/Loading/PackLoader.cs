@@ -201,6 +201,17 @@ public static partial class PackLoader
             return new BehaviourDef(b.Type, new Dictionary<string, string>(b.Params) { ["message"] = message });
         }
 
+        // A mistyped key would otherwise just leave that text English, with nothing to say why.
+        void Unmatched(string section, IEnumerable<string> keys, IEnumerable<string?> known)
+        {
+            foreach (var key in keys.Except(known.OfType<string>(), StringComparer.Ordinal))
+                Warn(warnings, $"{m.Id}: translated {section} \"{key}\" matches nothing in the pack");
+        }
+        Unmatched("option", t.Options.Keys, m.Options.Select(o => o.Id));
+        Unmatched("setting", t.Settings.Keys, m.Settings.Select(s => s.Id));
+        Unmatched("counter", t.Counters.Keys, cards.Select(c => c.CounterName));
+        Unmatched("message", t.Messages.Keys, cards.SelectMany(c => c.Behaviours).Select(b => b.Params.GetValueOrDefault("message")));
+
         var manifest = m with
         {
             Name = t.Name ?? m.Name,
@@ -210,7 +221,8 @@ public static partial class PackLoader
         };
         return (manifest, cards.Select(c => c with
         {
-            CounterName = c.CounterName is { } name ? Or(t.Counters, name, name) : null,
+            // An unnamed counter ("counters") stays unnamed: a translation would read as a name.
+            CounterName = c.HasNamedCounter ? Or(t.Counters, c.CounterName!, c.CounterName!) : c.CounterName,
             Behaviours = c.Behaviours.Select(Behaviour).ToList(),
         }).ToList());
     }

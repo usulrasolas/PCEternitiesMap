@@ -134,9 +134,9 @@
   <data name="Cell_HellrideTarget" xml:space="preserve"><value>Hellride-Ziel</value></data>
   <data name="Common_ListSeparator" xml:space="preserve"><value>, </value></data>
   <data name="Common_ErrorCardReplacing" xml:space="preserve"><value>{0}, Fehlerkarte als Ersatz für {1}</value></data>
-  <data name="Counter_AddNamed" xml:space="preserve"><value>{0}-Marke zu {1} hinzufügen</value></data>
+  <data name="Counter_AddNamed" xml:space="preserve"><value>Marke ({0}) auf {1} legen</value></data>
   <data name="Counter_Add" xml:space="preserve"><value>Marke zu {0} hinzufügen</value></data>
-  <data name="Counter_RemoveNamed" xml:space="preserve"><value>{0}-Marke von {1} entfernen</value></data>
+  <data name="Counter_RemoveNamed" xml:space="preserve"><value>Marke ({0}) von {1} entfernen</value></data>
   <data name="Counter_Remove" xml:space="preserve"><value>Marke von {0} entfernen</value></data>
   <data name="Phenomena_Off" xml:space="preserve"><value>Aus</value></data>
   <data name="Phenomena_Classic" xml:space="preserve"><value>Zufällig (klassisch)</value></data>
@@ -179,7 +179,7 @@
   <data name="Error_Summary" xml:space="preserve"><value>{0}. {1}</value></data>
   <data name="Error_LatestWithCode" xml:space="preserve"><value>{0}, Fehlercode {1}</value></data>
   <data name="Error_SavedTo" xml:space="preserve"><value>Absturzbericht gespeichert unter {0}</value></data>
-  <data name="Error_Copied" xml:space="preserve"><value>Bericht kopiert – füge ihn in deine Fehlermeldung ein</value></data>
+  <data name="Error_Copied" xml:space="preserve"><value>Bericht kopiert – füge ihn in deinen Fehlerbericht ein</value></data>
   <data name="Error_NoClipboard" xml:space="preserve"><value>Der Bericht konnte nicht kopiert werden – die Zwischenablage ist nicht verfügbar</value></data>
   <data name="Error_CopyFailed" xml:space="preserve"><value>Der Bericht konnte nicht kopiert werden: {0}</value></data>
   <data name="Error_CantOpenFolder" xml:space="preserve"><value>Der Protokollordner konnte nicht geöffnet werden</value></data>

@@ -78,6 +78,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (!ReferenceEquals(Current, old)) return;
         // Card packs carry translated text too.
         old.Services.Reload();
+        if (CrashReporter.Current?.AppLog is { } log)
+            foreach (var warning in old.Services.LogWarnings) log.Write("Reload warning: " + warning);
         var menu = recreate();
         menu.ContinueFrom(old);
         // Through a different screen first: the view would otherwise be reused, keeping its x:Static text.

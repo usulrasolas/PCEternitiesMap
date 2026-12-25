@@ -41,7 +41,7 @@
   <data name="Reset_WalkedAway" xml:space="preserve"><value>Beim Weltenwandern verlassen</value></data>
   <data name="Pick_ToTop" xml:space="preserve"><value>Wähle die Welt, die oben auf das Weltendeck kommt</value></data>
   <data name="Forced_Unnamed" xml:space="preserve"><value>Auf {0} liegen {1} Marken – jetzt weltenwandern</value></data>
-  <data name="Forced_Named" xml:space="preserve"><value>Auf {0} liegen {1} {2}-Marken – jetzt weltenwandern</value></data>
+  <data name="Forced_Named" xml:space="preserve"><value>Auf {0} liegen {1} Marken ({2}) – jetzt weltenwandern</value></data>
   <data name="Text_Counters" xml:space="preserve"><value>Marken</value></data>
   <data name="Text_ActivePlayer" xml:space="preserve"><value>der aktive Spieler</value></data>
   <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
