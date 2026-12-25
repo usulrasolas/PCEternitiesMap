@@ -101,8 +101,8 @@
   <data name="Count_Cards_One" xml:space="preserve"><value>{0}枚</value></data>
   <data name="Count_Cards_Other" xml:space="preserve"><value>{0}枚</value></data>
   <data name="Deck_InDeck" xml:space="preserve"><value>次元デッキ：{0}（{1}、{2}）</value></data>
-  <data name="Deck_Classic" xml:space="preserve"><value>次元デッキ：{0}・{1}は別に抽選（クラシック）</value></data>
-  <data name="Deck_Off" xml:space="preserve"><value>次元デッキ：{0}・現象なし</value></data>
+  <data name="Deck_Classic" xml:space="preserve"><value>次元デッキ：{0}（{1}は別に抽選：クラシック）</value></data>
+  <data name="Deck_Off" xml:space="preserve"><value>次元デッキ：{0}（現象なし）</value></data>
   <data name="Deck_LeftEmpty" xml:space="preserve"><value>デッキ：なし</value></data>
   <data name="Deck_Left" xml:space="preserve"><value>デッキ：{0}</value></data>
   <data name="Board_AcknowledgeFirst" xml:space="preserve"><value>先にメッセージを確認してください</value></data>

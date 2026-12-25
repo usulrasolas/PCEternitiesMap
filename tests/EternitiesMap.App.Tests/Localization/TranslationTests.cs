@@ -88,3 +88,12 @@ public class FrenchWordingTests
         Assert.EndsWith("révélée", App("Event_Revealed"));
     }
 }
+
+public class JapaneseWordingTests
+{
+    /// <summary>"A・B" joins A and B, which would say the planes are drawn separately as well.</summary>
+    [Fact]
+    public void ClassicDeckSummary_SaysOnlyPhenomenaAreDrawnSeparately() =>
+        Assert.Equal("次元デッキ：{0}（{1}は別に抽選：クラシック）",
+            Strings.ResourceManager.GetString("Deck_Classic", System.Globalization.CultureInfo.GetCultureInfo("ja")));
+}
