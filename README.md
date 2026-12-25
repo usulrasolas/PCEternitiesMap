@@ -45,7 +45,7 @@ Each archive is self-contained (no .NET install required), works offline with th
 
 ## Run from source, build and test
 
-Source builds require the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Python 3 (standard library only) for the contrast check. Regenerating the starfield asset with `tools/gen-starfield.py` additionally requires [Pillow](https://python-pillow.org/) (`pip install pillow`).
+Source builds require the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Python 3 (standard library only) for the contrast check.
 
 ```bash
 dotnet test EternitiesMap2.sln --configuration Release --filter "Category!=Network"

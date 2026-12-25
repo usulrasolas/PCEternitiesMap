@@ -95,6 +95,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
         WalkChance = g.PhenomenonWalkChance;
         HellrideChance = g.PhenomenonHellrideChance;
         UseScryfallImages = services.Settings.UseScryfallImages;
+        MovingStars = services.Settings.MovingStars;
+        TwinklingStars = services.Settings.TwinklingStars;
         _loading = false;
 
         LoadPacks();
@@ -129,6 +131,14 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     /// <summary>Spec §9: prefer downloaded Scryfall images over the bundled ones (saved at once).</summary>
     [ObservableProperty]
     private bool _useScryfallImages;
+
+    /// <summary>The board's stars drift with pan, zoom and planeswalks (saved at once).</summary>
+    [ObservableProperty]
+    private bool _movingStars;
+
+    /// <summary>Stars twinkle at random; the view disables it while the stars don't move (saved at once).</summary>
+    [ObservableProperty]
+    private bool _twinklingStars;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDownloadProgress))]
@@ -384,6 +394,8 @@ public sealed partial class StartMenuViewModel : ViewModelBase
     partial void OnDistanceResetChanged(bool value) => UpdateGame(g => g with { DistanceReset = value });
     partial void OnPreTranslateResetChanged(bool value) => UpdateGame(g => g with { PreTranslateReset = value });
     partial void OnResetOnReturnChanged(bool value) => UpdateGame(g => g with { ResetOnReturn = value });
+    partial void OnMovingStarsChanged(bool value) => Update(s => s with { MovingStars = value });
+    partial void OnTwinklingStarsChanged(bool value) => Update(s => s with { TwinklingStars = value });
     partial void OnPhenomenonModeChanged(PhenomenonMode value) => UpdateGame(g => g with { PhenomenonMode = value });
 
     partial void OnWalkChanceChanged(int value) =>

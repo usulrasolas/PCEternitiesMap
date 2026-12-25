@@ -173,7 +173,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         BoardViewModel board;
         try
         {
-            board = new BoardViewModel(game, images, _clock, _links, BackToMenu, startEvents);
+            board = new BoardViewModel(game, images, _clock, _links, BackToMenu, startEvents,
+                services.Settings.MovingStars, services.Settings.TwinklingStars);
         }
         catch
         {

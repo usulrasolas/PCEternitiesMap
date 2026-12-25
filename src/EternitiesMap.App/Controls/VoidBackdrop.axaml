@@ -1,20 +1,24 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:EternitiesMap.App.Controls"
              x:Class="EternitiesMap.App.Controls.VoidBackdrop"
-             IsHitTestVisible="False" Focusable="False">
-  <!-- "Blind Eternities": deep indigo fading to near-black, a sparse starfield and a few aether-haze blobs.
-       Every brush is a Void.* / Haze.* token from Styles/Theme.axaml; starfield.png is made by tools/gen-starfield.py. -->
+             IsHitTestVisible="False" Focusable="False" ClipToBounds="True">
+  <!-- "Blind Eternities": deep indigo fading to near-black and a few aether-haze blobs, with a random starfield on top.
+       Every brush is a Void.* / Haze.* token from Styles/Theme.axaml; the stars are drawn by the code-behind. -->
   <Panel>
-    <Border Background="{DynamicResource Void.Gradient}" />
-    <Border Background="{DynamicResource Haze.Violet}" />
-    <Border Background="{DynamicResource Haze.Teal}" />
-    <Border Background="{DynamicResource Haze.Orchid}" />
-    <Border Opacity="{DynamicResource Void.StarOpacity}">
-      <Border.Background>
-        <ImageBrush Source="avares://EternitiesMap.App/Assets/starfield.png" TileMode="Tile"
-                    DestinationRect="0,0,768,768" Stretch="None" />
-      </Border.Background>
-    </Border>
-    <Border Background="{DynamicResource Void.Vignette}" />
+    <!-- Cached as one bitmap: the gradients are slow to draw and only change with the window size. -->
+    <Panel>
+      <Panel.CacheMode>
+        <BitmapCache />
+      </Panel.CacheMode>
+      <Border Background="{DynamicResource Void.Gradient}" />
+      <Border Background="{DynamicResource Haze.Violet}" />
+      <Border Background="{DynamicResource Haze.Teal}" />
+      <Border Background="{DynamicResource Haze.Orchid}" />
+      <Border Background="{DynamicResource Void.Vignette}" />
+    </Panel>
+    <!-- A Canvas, because the star layers are larger than the window and must not affect its layout. -->
+    <Canvas x:Name="StarLayers" />
+    <controls:TwinkleLayer x:Name="Twinkles" />
   </Panel>
 </UserControl>

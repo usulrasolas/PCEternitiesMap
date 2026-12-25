@@ -35,6 +35,8 @@
   <data name="Settings_DistanceReset" xml:space="preserve"><value>Réinitialiser les marqueurs quand ils ne sont plus visibles ?</value></data>
   <data name="Settings_PreTranslateReset" xml:space="preserve"><value>Réinitialiser les marqueurs du plan actif en le quittant ?</value></data>
   <data name="Settings_ResetOnReturn" xml:space="preserve"><value>Réinitialiser les marqueurs au retour dans le deck ?</value></data>
+  <data name="Settings_MovingStars" xml:space="preserve"><value>Ciel étoilé mobile (les étoiles se déplacent avec le plateau)</value></data>
+  <data name="Settings_TwinklingStars" xml:space="preserve"><value>Étoiles scintillantes (consomme plus d'énergie)</value></data>
   <data name="Phenomena_Heading" xml:space="preserve"><value>Phénomènes</value></data>
   <data name="CardSets_UseScryfall" xml:space="preserve"><value>Utiliser les images Scryfall si disponibles (télécharge des images en haute résolution ; internet nécessaire une fois)</value></data>
   <data name="CardSets_DownloadNow" xml:space="preserve"><value>Télécharger les images</value></data>

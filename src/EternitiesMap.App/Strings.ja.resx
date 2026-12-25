@@ -193,4 +193,6 @@
   <data name="ReviewStatus" xml:space="preserve"><value>NotCheckedByNativeSpeaker</value></data>
   <data name="Language_Heading" xml:space="preserve"><value>言語</value></data>
   <data name="Language_System" xml:space="preserve"><value>システムの言語</value></data>
+  <data name="Settings_MovingStars" xml:space="preserve"><value>星空を動かす</value></data>
+  <data name="Settings_TwinklingStars" xml:space="preserve"><value>星をまたたかせる（消費電力が増えます）</value></data>
 </root>

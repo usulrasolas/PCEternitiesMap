@@ -48,9 +48,13 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     private readonly HashSet<string> _undescribed = [];
 
     /// <param name="initialEvents">The events of <c>Game.Start()</c>, shown like an action's events.</param>
+    /// <param name="movingStars">The sky drifts with pan, zoom and planeswalks.</param>
+    /// <param name="twinklingStars">Stars twinkle; ignored while <paramref name="movingStars"/> is off (then nothing in the sky moves).</param>
     public BoardViewModel(Game game, IImageSource images, IClock clock, ILinkOpener links, Action backToMenu,
-        IReadOnlyList<GameEvent>? initialEvents = null)
+        IReadOnlyList<GameEvent>? initialEvents = null, bool movingStars = true, bool twinklingStars = false)
     {
+        MovingStars = movingStars;
+        TwinklingStars = movingStars && twinklingStars;
         _game = game;
         _images = images;
         _clock = clock;
@@ -76,6 +80,12 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
         Refresh();
         _images.ImageChanged += OnImageChanged;
     }
+
+    public bool MovingStars { get; }
+    public bool TwinklingStars { get; }
+
+    /// <summary>Raised for each completed planeswalk with the step taken (not for undo).</summary>
+    public event Action<Coord>? Walked;
 
     /// <summary>Stops listening for image changes and cancels the toast timers (the image source outlives the board).</summary>
     public void Dispose()
@@ -284,6 +294,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
             // A chaos ability the engine can't automate: zoom the card so the players can read it. While a Pending
             // is open the zoom waits in the queue until it resolves with nothing pending.
             if (e is ChaosRolled { Automated: false } chaos) _deferredZoom.Add(chaos.Card.Id);
+            if (e is Planeswalked { Step: var step } && step != Coord.Origin) Walked?.Invoke(step);
             if (Describe(e) is not { } message) continue;
             Toasts.Add(message);
             if (message.Kind == MessageKind.MustAcknowledge) _modals.Enqueue(message);
