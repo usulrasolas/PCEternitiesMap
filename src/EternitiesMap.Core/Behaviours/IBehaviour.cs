@@ -16,6 +16,9 @@ public interface IBehaviour
     void OnLeaveActive(IBehaviourContext ctx, CardDef self) { }
     void OnCounterChanged(IBehaviourContext ctx, CardDef self, int from, int to) { }
 
+    /// <summary>Runs after a pending step resolves, for active cards that deferred something while it was open.</summary>
+    void OnStepResolved(IBehaviourContext ctx, CardDef self) { }
+
     /// <summary>Returns true when the behaviour set its own Pending.</summary>
     bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self) => false;
 

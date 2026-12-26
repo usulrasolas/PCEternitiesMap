@@ -289,14 +289,29 @@ public sealed class Game
         }
     }
 
-    /// <summary>After a successful step: once nothing is pending, runs the chaos abilities still queued.</summary>
+    /// <summary>
+    /// After a successful step: once nothing is pending, forces any planeswalk a threshold deferred, then (if that
+    /// left nothing pending) runs the chaos abilities still queued.
+    /// </summary>
     private ActionResult ContinueChaos(ActionResult result)
     {
-        if (!result.Ok || State.Pending is not null || State.Walk is not null || State.ChaosQueue.Count == 0)
+        if (!result.Ok || State.Pending is not null || State.Walk is not null
+            || (State.ChaosQueue.Count == 0 && State.DeferredThresholds.Count == 0))
             return result;
         var events = result.Events.ToList();
-        RunChaos(State.ChaosQueue, events);
+        ResolveDeferred(events);
+        if (State.Pending is null && State.ChaosQueue.Count > 0) RunChaos(State.ChaosQueue, events);
         return result with { Events = events };
+    }
+
+    /// <summary>Re-checks the cards that deferred a threshold; those no longer active are forgotten.</summary>
+    private void ResolveDeferred(List<GameEvent> events)
+    {
+        var waiting = State.DeferredThresholds;
+        State.DeferredThresholds = [];
+        var ctx = CreateContext(events);
+        foreach (var card in waiting.Where(State.Active.Contains))
+            foreach (var b in Behaviours.For(card)) b.OnStepResolved(ctx, card);
     }
 
     /// <summary>Resolves the current Pending choice; each Pending type accepts its own ids.</summary>
