@@ -473,6 +473,25 @@ public class BoardViewModelTests
     }
 
     [Fact]
+    public void Reminders_IdenticalInARow_ShowHowManyAreStillWaiting()
+    {
+        BehaviourDef Leave() =>
+            B("onLeaveReminder", ("message", "Same"), ("onlyIfCounters", "false"), ("resetAfter", "false"));
+        var planes = Planes(12, from: 1).Select(p => p with { CounterName = "scroll" }).ToList();
+        var game = TestGames.Create([Plane("Mount", null, Leave(), Leave()), .. planes], start: true);
+        var board = Board(game);
+        board.PlaneswalkCommand.Execute(null);
+        board.CellCommand.Execute(East);
+
+        Assert.Equal("Same", board.Modal?.Text);
+        Assert.Equal("+1", board.ModalsWaiting);
+
+        board.AcknowledgeModalCommand.Execute(null);
+        Assert.Equal("Same", board.Modal?.Text);
+        Assert.Null(board.ModalsWaiting);
+    }
+
+    [Fact]
     public void Reminders_DoubleAcknowledgeWithinGuard_IsIgnored()
     {
         BehaviourDef Leave(string text) =>

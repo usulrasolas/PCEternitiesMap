@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -129,6 +130,12 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
 
     /// <summary>The front of the must-acknowledge queue; while set, every other command is disabled.</summary>
     [ObservableProperty] private PlayerMessage? _modal;
+
+    /// <summary>
+    /// "+2" while two more reminders wait behind <see cref="Modal"/>, else null. Without it, acknowledging one of two
+    /// identical reminders changes nothing on screen. Digits only, so there is nothing to translate.
+    /// </summary>
+    [ObservableProperty] private string? _modalsWaiting;
 
     [ObservableProperty] private IReadOnlyList<CardDef> _persistentPhenomena = [];
 
@@ -412,6 +419,7 @@ public sealed partial class BoardViewModel : ViewModelBase, IDisposable
     {
         var state = _game.State;
         Modal = _modals.Count > 0 ? _modals.Peek() : null;
+        ModalsWaiting = _modals.Count > 1 ? string.Create(CultureInfo.InvariantCulture, $"+{_modals.Count - 1}") : null;
 
         var map = state.Map;
         var walk = state.Pending as ChoosingWalkTarget;

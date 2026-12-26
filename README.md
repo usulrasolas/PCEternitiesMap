@@ -2,11 +2,11 @@
 
 A free, open-source companion app for the **Blind Eternities Map** variant of Magic: The Gathering Planechase. It runs the map on a TV or monitor so the table does not need a second table of cards.
 
-The current release is **Eternities Map 2.0**, a cross-platform .NET 10 / C# / Avalonia desktop app. The original 1.x VB.NET WinForms app is still kept under `EternitiesMap/` until 2.0 real-machine verification is complete; it is not part of `EternitiesMap2.sln` and will be removed in Plan 5.
+The current release is **Eternities Map 2.1**, a cross-platform .NET 10 / C# / Avalonia desktop app. The original 1.x VB.NET WinForms app is still kept under `EternitiesMap/` until 2.0 real-machine verification is complete; it is not part of `EternitiesMap2.sln` and will be removed in Plan 5.
 
 ## Download
 
-Download the latest **Eternities Map 2.0** release from [GitHub Releases](https://github.com/usulrasolas/PCEternitiesMap/releases/latest) (release notes are also kept in [`docs/release-notes/`](docs/release-notes/)):
+Download the latest **Eternities Map 2.1** release from [GitHub Releases](https://github.com/usulrasolas/PCEternitiesMap/releases/latest) (release notes are also kept in [`docs/release-notes/`](docs/release-notes/)):
 
 | Platform | Architecture | Archive |
 |---|---|---|

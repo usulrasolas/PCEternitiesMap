@@ -149,6 +149,8 @@
               HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="{DynamicResource DrawerWidth}">
         <StackPanel Spacing="{DynamicResource Space.XL}">
           <TextBlock Name="ModalText" Classes="gold" FontWeight="SemiBold" Text="{Binding Modal.Text}" TextWrapping="Wrap" FontSize="{DynamicResource StatusFontSize}" />
+          <TextBlock Name="ModalWaitingText" Classes="gold" Text="{Binding ModalsWaiting}" HorizontalAlignment="Center"
+                     IsVisible="{Binding ModalsWaiting, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="{DynamicResource StatusFontSize}" />
           <Button Name="ModalOkButton" Content="{x:Static app:Strings.Common_Ok}" Command="{Binding AcknowledgeModalCommand}" HorizontalAlignment="Center" MinWidth="{DynamicResource Size.DialogButtonMinWidth}" />
         </StackPanel>
       </Border>

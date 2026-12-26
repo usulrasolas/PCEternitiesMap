@@ -176,9 +176,57 @@ public class ChaosPickTests
         CardCount.AssertConserved(game, total);
 
         Assert.True(game.Choose("done").Ok);
-        Assert.Null(game.State.Pending);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending); // the deferred forced walk
         Assert.Equal(deckBefore.Skip(2).Concat(deckBefore.Take(2)), game.State.Deck.Cards);
         CardCount.AssertConserved(game, total);
+    }
+
+    /// <summary>A card whose threshold is met by its own chaos while its reveal is still pending.</summary>
+    private static CardDef RevealThenThreshold() => Special(
+        B("chaosRevealResolve", ("count", "2")),
+        B("counterOnChaos", ("amount", "1")),
+        B("thresholdPlaneswalk", ("count", "1")));
+
+    [Fact]
+    public void Threshold_ReachedWhilePending_ForcesWalkOnceTheStepResolves()
+    {
+        var card = RevealThenThreshold();
+        var game = StartedWith(card, 5);
+        game.RollChaos();
+
+        var done = game.Choose("done");
+
+        Assert.True(done.Ok, done.Reason);
+        Assert.IsType<ChoosingWalkTarget>(game.State.Pending);
+        Assert.Equal(card, Assert.Single(done.Events.OfType<ForcedPlaneswalk>()).Source);
+    }
+
+    [Fact]
+    public void Threshold_DeferredThenForced_IsNotForcedAgainAfterCancel()
+    {
+        var game = StartedWith(RevealThenThreshold(), 5);
+        game.RollChaos();
+        game.Choose("done");
+
+        var cancel = game.CancelWalk();
+
+        Assert.True(cancel.Ok, cancel.Reason);
+        Assert.Null(game.State.Pending);
+        Assert.DoesNotContain(cancel.Events, e => e is ForcedPlaneswalk);
+    }
+
+    [Fact]
+    public void Threshold_Deferred_SurvivesUndoOfTheResolvingChoice()
+    {
+        var game = StartedWith(RevealThenThreshold(), 5);
+        game.RollChaos();
+        game.Choose("done");
+
+        Assert.True(game.Undo().Ok);
+        Assert.IsType<RevealResolve>(game.State.Pending);
+        var again = game.Choose("done");
+
+        Assert.Contains(again.Events, e => e is ForcedPlaneswalk);
     }
 
     [Fact]

@@ -26,6 +26,8 @@ internal sealed class GuardedBehaviour(CardDef card, IBehaviour inner, Func<bool
     public void OnCounterChanged(IBehaviourContext ctx, CardDef self, int from, int to) =>
         Run(() => inner.OnCounterChanged(ctx, self, from, to), nameof(OnCounterChanged));
 
+    public void OnStepResolved(IBehaviourContext ctx, CardDef self) => Run(() => inner.OnStepResolved(ctx, self), nameof(OnStepResolved));
+
     public bool OnEncounteredAsPhenomenon(IBehaviourContext ctx, CardDef self) =>
         Get(() => inner.OnEncounteredAsPhenomenon(ctx, self), false, nameof(OnEncounteredAsPhenomenon));
 

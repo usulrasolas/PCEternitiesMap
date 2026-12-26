@@ -45,6 +45,12 @@ public sealed class GameState
     /// </summary>
     internal IReadOnlyList<CardDef> ChaosQueue { get; set; } = [];
 
+    /// <summary>
+    /// Cards that reached their counter threshold while another step was pending; their forced planeswalk is checked
+    /// again once that step resolves. Always replaced, never mutated in place.
+    /// </summary>
+    internal IReadOnlyList<CardDef> DeferredThresholds { get; set; } = [];
+
     // ---- internal mutators (engine only) ----
 
     internal void AddToCell(Coord at, CardDef card)
@@ -106,6 +112,7 @@ public sealed class GameState
         Turns = c.Turns;
         Walk = c.Walk;
         ChaosQueue = c.ChaosQueue;
+        DeferredThresholds = c.DeferredThresholds;
     }
 
     /// <summary>Structural comparison, used to avoid pushing an undo snapshot for a successful no-op action.</summary>
@@ -124,12 +131,12 @@ public sealed class GameState
         if (Turns is { } turns && other.Turns is { } otherTurns
             && (turns.Active != otherTurns.Active || turns.NextOverride != otherTurns.NextOverride
                 || !turns.Players.SequenceEqual(otherTurns.Players))) return false;
-        return ChaosQueue.SequenceEqual(other.ChaosQueue);
+        return ChaosQueue.SequenceEqual(other.ChaosQueue) && DeferredThresholds.SequenceEqual(other.DeferredThresholds);
     }
 
     public GameState Clone()
     {
-        var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns?.Clone(), Walk = Walk, ChaosQueue = ChaosQueue };
+        var c = new GameState(Deck.Clone()) { Pending = Pending, Turns = Turns?.Clone(), Walk = Walk, ChaosQueue = ChaosQueue, DeferredThresholds = DeferredThresholds };
         foreach (var (k, v) in _map) c._map[k] = [.. v];
         foreach (var (k, v) in _counters) c._counters[k] = v;
         c._pool.AddRange(_pool);
